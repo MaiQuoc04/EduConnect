@@ -6,6 +6,7 @@ import { hashPassword } from '../../utils/password.js';
 import { open as openSecret } from '../../utils/secretBox.js';
 import { generateTemporaryPassword } from '../../utils/tempPassword.js';
 import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
+import { forgetRoleLocks, LOCKABLE_ROLES, roleIsLocked } from '../../utils/roleLock.js';
 import { isValidUsername } from '../../utils/username.js';
 import { findDuplicates, readAccountInput, ROLE_CODES } from './accounts.service.js';
 import { applyDepartment, listDepartments, needsDepartments } from './departments.js';
@@ -246,13 +247,40 @@ async function loadAccount(db, id) {
             u.created_at AS "createdAt", u.updated_at AS "updatedAt",
             COALESCE(ARRAY(SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
                            WHERE ur.user_id = u.user_id ORDER BY r.role_id), '{}') AS roles,
+            COALESCE(ARRAY(SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
+                           WHERE ur.user_id = u.user_id AND ${roleIsLocked('ur')} ORDER BY r.role_id), '{}') AS "lockedRoles",
             (SELECT json_build_object('id', q.request_id, 'reason', q.reason, 'createdAt', q.created_at)
              FROM password_reset_requests q WHERE q.user_id = u.user_id AND q.status = 'PENDING') AS "pendingResetRequest"
      FROM users u WHERE u.user_id = $1`,
     [id],
   );
   if (!rows.length) throw notFound('NOT_FOUND', 'Account not found.');
-  return rows[0];
+  return { ...rows[0], lockInfo: await loadLockInfo(db, rows[0]) };
+}
+
+// Who locked what, when and why (29/11/2026): the newest ACCOUNT_LOCK entry of the activity log for the account and for
+// each locked role. Only filled while something is locked; System Admin / School Manager within their scope see it.
+// { account: { at, by, reason } | null, roles: { TEACHER?: { at, by, reason }, PARENT?: … } }
+async function loadLockInfo(db, { id, status, lockedRoles }) {
+  const info = { account: null, roles: {} };
+  if (status !== 'LOCKED' && !lockedRoles.length) return info;
+  const { rows } = await db.query(
+    `SELECT l.created_at AS at, u.full_name AS "by", l.detail
+     FROM activity_logs l LEFT JOIN users u ON u.user_id = l.user_id
+     WHERE l.action = 'ACCOUNT_LOCK' AND l.target_type = 'USER' AND l.target_id = $1
+     ORDER BY l.log_id DESC LIMIT 50`,
+    [id],
+  );
+  for (const row of rows) {
+    const detail = typeof row.detail === 'string' ? JSON.parse(row.detail) : (row.detail ?? {});
+    const entry = { at: row.at, by: row.by, reason: detail.reason ?? null };
+    if (detail.type === 'ROLE') {
+      if (lockedRoles.includes(detail.role)) info.roles[detail.role] ??= entry;
+    } else if (status === 'LOCKED') {
+      info.account ??= entry;
+    }
+  }
+  return info;
 }
 
 // School Manager (23/11/2026): student, teacher and parent accounts only, for the email / phone edit.
@@ -433,6 +461,96 @@ export async function resetPassword({ idParam, actor, ip }) {
   };
 }
 
+// A teacher who is locked (whole account or the Teacher role): every School Manager is asked to reassign.
+async function notifyManagers(client, title, teacherUserId, actorId) {
+  const { rows } = await client.query(
+    `INSERT INTO notifications (type, title, detail, is_personal, target_type, target_id, created_by)
+     VALUES ('SYSTEM', $1, $2, TRUE, 'USER', $3, $4) RETURNING notification_id`,
+    [title, 'Vui lòng phân công lại giáo viên chủ nhiệm và giáo viên bộ môn cho các lớp của giáo viên này.', teacherUserId, actorId],
+  );
+  await client.query(
+    // FE-09 (Quoc, 18/11/2026): shown under the SCHOOL_MANAGER role (notification_recipients.role_code).
+    `INSERT INTO notification_recipients (notification_id, user_id, role_code)
+     SELECT $1, u.user_id, 'SCHOOL_MANAGER' FROM users u
+     JOIN user_roles ur ON ur.user_id = u.user_id JOIN roles r ON r.role_id = ur.role_id
+     WHERE r.role_code = 'SCHOOL_MANAGER' AND u.status = 'ACTIVE'`,
+    [rows[0].notification_id],
+  );
+}
+
+// ---------------------------------------------------------------- lock one role (Teacher + Parent accounts, 29/11/2026)
+
+const ROLE_NAMES = { TEACHER: 'giáo viên', PARENT: 'phụ huynh' };
+const roleStateError = (code, message) => new AppError(409, code, message);
+
+async function setRoleLock({ idParam, role, lock, actor, reason, ip }) {
+  const id = readId(idParam);
+  const account = await loadAccount(pool, id);
+  assertScope(actor, account);
+  if (!LOCKABLE_ROLES.includes(role) || !LOCKABLE_ROLES.every((r) => account.roles.includes(r))) {
+    throw roleStateError('MSG_ROLE_LOCK_STATE', 'Only the Teacher or Parent role of an account that has both can be locked.');
+  }
+  if (id === actor.userId) throw forbidden('MSG_CANNOT_LOCK_SELF', 'You cannot lock your own account.');
+  const why = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 255) : null;
+
+  try {
+    await withTransaction(async (client) => {
+      // FOR UPDATE: two admins locking the two roles at once are applied one after the other.
+      await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE', [id]);
+      const { rows } = await client.query(
+        `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
+         WHERE ur.user_id = $1 AND ${roleIsLocked('ur')}`,
+        [id],
+      );
+      const locked = rows.map((r) => r.role_code);
+      if (locked.includes(role) === lock) {
+        throw roleStateError('MSG_ACCOUNT_STATE', lock ? 'The role is already locked.' : 'The role is not locked.');
+      }
+      if (lock && LOCKABLE_ROLES.some((r) => r !== role && locked.includes(r))) {
+        throw roleStateError('MSG_ROLE_LOCK_LAST', 'The other role is already locked: lock the account instead.');
+      }
+      await client.query(
+        `UPDATE user_roles SET locked_at = CASE WHEN $3::boolean THEN NOW() END, locked_by = CASE WHEN $3::boolean THEN $4::bigint END
+         WHERE user_id = $1 AND role_id = (SELECT role_id FROM roles WHERE role_code = $2)`,
+        [id, role, lock, actor.userId],
+      );
+      // The school teacher group goes with the Teacher role (a School Manager stays in it). Class groups are kept: the
+      // person may be in them as a parent too, and teaching is reassigned by the School Manager.
+      if (role === 'TEACHER' && !account.roles.includes('SCHOOL_MANAGER')) {
+        if (lock) {
+          await client.query(
+            `UPDATE group_members m SET left_at = NOW() FROM groups g
+             WHERE g.group_id = m.group_id AND g.group_type = 'TEACHER_SCHOOL' AND m.user_id = $1 AND m.left_at IS NULL`,
+            [id],
+          );
+        } else {
+          await joinSchoolGroup(client, [id]);
+        }
+      }
+      if (role === 'TEACHER' && lock) {
+        await notifyManagers(client, `Vai trò ${ROLE_NAMES[role]} của ${account.fullName} đã bị khoá`, id, actor.userId);
+      }
+    });
+  } catch (err) {
+    // undefined_column: database/patch_v0.3_role_lock.sql has not been run on this database.
+    if (err.code === '42703') throw roleStateError('MSG_ROLE_LOCK_UNAVAILABLE', 'Run patch_v0.3_role_lock.sql first.');
+    throw err;
+  }
+  forgetRoleLocks(id);
+  await logActivity({
+    userId: actor.userId,
+    action: lock ? 'ACCOUNT_LOCK' : 'ACCOUNT_UNLOCK',
+    targetType: 'USER',
+    targetId: id,
+    detail: { by: actor.activeRole, username: account.username, type: 'ROLE', role, ...(lock && { reason: why }) },
+    ip,
+  });
+  return loadAccount(pool, id);
+}
+
+export const lockRole = (args) => setRoleLock({ ...args, lock: true });
+export const unlockRole = (args) => setRoleLock({ ...args, lock: false });
+
 // UC-101 Lock: the user can no longer sign in; nothing is deleted. A locked teacher is announced to every School
 // Manager so they reassign homeroom and teaching (business-rules §3).
 export async function lockAccount({ idParam, actor, reason, ip }) {
@@ -446,24 +564,7 @@ export async function lockAccount({ idParam, actor, reason, ip }) {
   await withTransaction(async (client) => {
     await client.query(`UPDATE users SET status = 'LOCKED' WHERE user_id = $1`, [id]);
     if (account.roles.includes('TEACHER')) {
-      const { rows } = await client.query(
-        `INSERT INTO notifications (type, title, detail, is_personal, target_type, target_id, created_by)
-         VALUES ('SYSTEM', $1, $2, TRUE, 'USER', $3, $4) RETURNING notification_id`,
-        [
-          `Tài khoản giáo viên ${account.fullName} đã bị khoá`,
-          'Vui lòng phân công lại giáo viên chủ nhiệm và giáo viên bộ môn cho các lớp của giáo viên này.',
-          id,
-          actor.userId,
-        ],
-      );
-      await client.query(
-        // FE-09 (Quoc, 18/11/2026): shown under the SCHOOL_MANAGER role (notification_recipients.role_code).
-        `INSERT INTO notification_recipients (notification_id, user_id, role_code)
-         SELECT $1, u.user_id, 'SCHOOL_MANAGER' FROM users u
-         JOIN user_roles ur ON ur.user_id = u.user_id JOIN roles r ON r.role_id = ur.role_id
-         WHERE r.role_code = 'SCHOOL_MANAGER' AND u.status = 'ACTIVE'`,
-        [rows[0].notification_id],
-      );
+      await notifyManagers(client, `Tài khoản giáo viên ${account.fullName} đã bị khoá`, id, actor.userId);
     }
   });
   await logActivity({
@@ -520,9 +621,9 @@ export async function clearTemporaryLock({ idParam, actor, ip }) {
 export async function getSecurityState({ idParam, actor }) {
   const account = await loadAccount(pool, readId(idParam));
   assertScope(actor, account);
-  const { id, username, fullName, phone, status, tempLocked, lockedUntil, mustChangePassword, roles, pendingResetRequest } =
+  const { id, username, fullName, phone, status, tempLocked, lockedUntil, mustChangePassword, roles, lockedRoles, lockInfo, pendingResetRequest } =
     account;
-  return { id, username, fullName, phone, status, tempLocked, lockedUntil, mustChangePassword, roles, pendingResetRequest };
+  return { id, username, fullName, phone, status, tempLocked, lockedUntil, mustChangePassword, roles, lockedRoles, lockInfo, pendingResetRequest };
 }
 
 // ---------------------------------------------------------------- add a role (24/11/2026, option 2)

@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { forbidden, unauthorized } from '../utils/AppError.js';
+import { isActiveRoleLocked } from '../utils/roleLock.js';
 
 function verifyAccessToken(req) {
   const header = req.headers.authorization || '';
@@ -20,10 +21,14 @@ function verifyAccessToken(req) {
 // Verifies "Authorization: Bearer <token>" and sets req.user = { userId, roles, activeRole, mustChangePassword }.
 // UC-01: while the account still has a temporary password, every API except the few that use
 // requireAuthAllowingPasswordChange answers 403 PASSWORD_CHANGE_REQUIRED.
-export function requireAuth(req, _res, next) {
+// A role locked after the token was issued ends that session: signing in again gives the other role.
+export async function requireAuth(req, _res, next) {
   req.user = verifyAccessToken(req);
   if (req.user.mustChangePassword) {
     return next(forbidden('PASSWORD_CHANGE_REQUIRED', 'Please change your temporary password first.'));
+  }
+  if (await isActiveRoleLocked(req.user)) {
+    return next(unauthorized('AUTH_INVALID', 'This role has been locked. Please sign in again.'));
   }
   next();
 }

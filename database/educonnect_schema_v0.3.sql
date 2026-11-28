@@ -120,9 +120,12 @@ CREATE TABLE user_roles (
   user_id     BIGINT NOT NULL,
   role_id     BIGINT NOT NULL,
   assigned_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  locked_at   TIMESTAMPTZ NULL,                 -- this one role is locked (Teacher + Parent accounts)
+  locked_by   BIGINT NULL,
   PRIMARY KEY (user_id, role_id),
   FOREIGN KEY (user_id) REFERENCES users(user_id),
-  FOREIGN KEY (role_id) REFERENCES roles(role_id)
+  FOREIGN KEY (role_id) REFERENCES roles(role_id),
+  FOREIGN KEY (locked_by) REFERENCES users(user_id)
 );
 
 CREATE TABLE students (

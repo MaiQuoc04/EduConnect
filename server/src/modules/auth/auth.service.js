@@ -6,6 +6,7 @@ import { logActivity } from '../../utils/activityLog.js';
 import { sendMail } from '../../utils/mailer.js';
 import { assertNewPassword, hashPassword } from '../../utils/password.js';
 import { normalizeSignInName } from '../../utils/phone.js';
+import { roleIsOpen } from '../../utils/roleLock.js';
 import { getNumberSetting } from '../../utils/settings.js';
 import { signAccessToken, signPurposeToken, verifyPurposeToken } from '../../utils/token.js';
 import { closeRequestsAfterSignIn, issueRequestPassword, resetToTemporaryPassword } from '../admin/resetRequests.js';
@@ -17,7 +18,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function getRoles(userId) {
   const { rows } = await pool.query(
     `SELECT r.role_code FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
-     WHERE ur.user_id = $1 ORDER BY r.role_id`,
+     WHERE ur.user_id = $1 AND ${roleIsOpen('ur')} ORDER BY r.role_id`,
     [userId],
   );
   return rows.map((r) => r.role_code);
