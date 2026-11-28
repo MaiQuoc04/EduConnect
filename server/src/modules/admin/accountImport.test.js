@@ -26,7 +26,7 @@ async function templateFile(type, rows, { without } = {}) {
 const code = (prefix, n) => `${prefix}${String(n).padStart(6, '0')}`;
 const an = { fullName: 'Nguyễn Văn An', studentCode: 'HS000101', dob: '05/09/2010', gender: 'Nam' };
 const binh = { fullName: 'Trần Thị Bình', studentCode: 'HS000102' };
-const students = (n) => Array.from({ length: n }, (_, i) => ({ fullName: `Học Sinh ${i + 1}`, studentCode: code('HS', 200000 + i) }));
+const students = (n) => Array.from({ length: n }, (_, i) => ({ fullName: `Học Sinh ${'A'.repeat(1 + (i % 3))}`, studentCode: code('HS', 200000 + i) }));
 
 describe('importAccounts', { skip: skipReason }, () => {
   rollbackEachTest({ beforeEach, afterEach, after });

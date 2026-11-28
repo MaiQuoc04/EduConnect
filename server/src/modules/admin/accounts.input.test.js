@@ -63,6 +63,22 @@ describe('readAccountInput', () => {
   });
 
   it('UTC005 full name of 150 characters', () => assert.deepEqual(read(manager({ fullName: 'a'.repeat(150) })).errors, {}));
+  it('full name: Vietnamese, ethnic and hyphenated names are accepted', () => {
+    for (const fullName of ['Nguyễn Thế Anh', "Ksor H'Bơr", 'Lê Hoàng-Nam', 'An', 'Lê Ý', 'Y Bhim Niê', 'Nguyễn'.normalize('NFD')]) {
+      assert.deepEqual(read(manager({ fullName })).errors, {}, fullName);
+    }
+  });
+  it('full name: digits, other signs and fewer than 2 letters are refused', () => {
+    for (const fullName of ['123', 'Nam123', '!!!', 'An@', 'An 😀', 'A', "-'.", 'An_Binh']) {
+      assert.deepEqual(read(manager({ fullName })).errors, { fullName: 'INVALID' }, fullName);
+    }
+  });
+  it('full name: an unchanged older name is kept, a changed one is checked', () => {
+    const edit = (fullName) => readAccountInput(manager({ fullName }), { keep: { fullName: 'Học Sinh Thử 3' } }).errors;
+    assert.deepEqual(edit('Học Sinh Thử 3'), {});
+    assert.deepEqual(edit('Học Sinh Thử 4'), { fullName: 'INVALID' });
+  });
+
   refused('UTC006', 'full name of 151 characters', manager({ fullName: 'a'.repeat(151) }), { fullName: 'TOO_LONG' });
   it('UTC007 address of 500 and email of 149 characters', () =>
     assert.deepEqual(read(manager({ address: 'x'.repeat(500), email: email(149) })).errors, {}));

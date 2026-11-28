@@ -24,6 +24,7 @@ const GENERIC = {
 };
 
 const BY_FIELD = {
+  fullName: { INVALID: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).' },
   roles: {
     REQUIRED: 'Vui lòng chọn ít nhất một vai trò.',
     EXCLUSIVE: 'Học sinh không thể kết hợp với vai trò khác.',
