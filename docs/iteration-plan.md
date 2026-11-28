@@ -29,13 +29,152 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-- **FE-11 academic level needs every subject the class studies (27/11/2026, Linh, `feature/fe-11-grade-management`,
-  **not merged yet – lead to approve**; UC-88):** before, a subject of the class type with no grade structure was
+- **business-rules.md aligned with the code (28/11/2026, lead, docs only):** §5 pin limit 5 → **3** pinned posts per
+  group (code `MAX_PINNED = 3` since 17/11, agreed by Khanh and Anh; `MSG_PIN_LIMIT` says 3); §11 `grade_histories` keeps
+  only changes of an existing score / result (edit or clear), not first entries (`gradebook.service.js` `applyChanges`).
+  Found while checking R3 v2 I.3.3 / V.1 against the repo; R3 BR-37 / GBR-13 and 7 other rows get replacement text
+  (local `docs/final/drafts/R3_v2_paste_BusinessRules_28-11.html`).
+
+- **Schema file: `notification_recipients.role_code` folded in (28/11/2026, lead, not committed yet):**
+  `patch_v0.3_notification_roles.sql` (FE-09, run on the shared DB 18/11) was never copied into
+  `educonnect_schema_v0.3.sql`, so a database built from the schema file alone had no `role_code` and no real-time
+  trigger. The schema file now has the column (NOT NULL, FK `roles.role_code`), the primary key
+  (notification_id, user_id, role_code), index `idx_notification_recipients_user_role_read`, the function
+  `notify_new_notification_recipients()` and trigger `trg_notification_recipients_notify`; the patch header says it is
+  only for databases created before; `server/scripts/dev-local-db.js` no longer runs the patch. Shared DB untouched.
+  **Not yet tested on a fresh database:** `dev-local-db.js` cannot start on this machine because the repo path has
+  non-ASCII characters ("Đồ án" breaks initdb of embedded-postgres) – to test from an ASCII path.
+
+- **FE-11 sub-feature renamed "Academic Results" (28/11/2026, lead decision, docs only):** ranking is gone (UC-89 /
+  SCR-48 removed 23/11), so the sub-feature of UC-88, UC-89 (removed) and UC-128 in `docs/use-cases.md` is now
+  "Academic Results" instead of "Results & Ranking" (Linh's proposal in `docs/report-fixes-fe11-linh.md` item 5).
+  Owed (Linh): R3 III.11.3 heading and the I.4.2 rows of UC-88 / UC-128.
+
+- **All ASSUMPTIONs approved by the lead (27/11/2026, decision, no code change):** every `ASSUMPTION` up to
+  `develop` `9716357` is the agreed behaviour – about 178 in `server/src` + `client/src` (list:
+  `git grep -n "ASSUMPTION" 9716357 -- server/src client/src`), 22 in business-rules.md, 1 in the seed; noted at the
+  top of business-rules.md. They include, among others: earliest attendance deadline 12:00 on SCR-86 (the default
+  stays 23:59), chat message 2000 characters, 10 files per post / message, drafts kept 30 days, the FE-11 "to
+  confirm" grade rules, the FE-06 direct chat questions Q1/Q2/Q6/Q9/Q10, copying class types refused as a whole when
+  over the period limits. The `// ASSUMPTION:` marks stay in the code (owners may reword them). Owed by each owner:
+  describe the ones of their FE in R3–R5. Three leftovers fixed the same day by the lead (comments / docs only):
+  `schoolSettings.service.js` now names UC-133 / SCR-86; `students.service.js` notes that `WARN_STUDENT_HAS_NO_CLASS`
+  is translated by the three pages that receive it (no `messages.js` entry needed); `database/README-storage.md`
+  avatar path = `avatars/<uuid>.<ext>` as `utils/storage.js` does.
+
+- **Attendance deadline patch approved (27/11/2026, lead):** `patch_v0.3_school_settings_attendance.sql` (Dung, 24/11)
+  is approved: it moves `attendance.edit_deadline_time` from `system_settings` to `school_settings` (value kept,
+  default 23:59; the School Manager may set 12:00–23:59 on SCR-86). App behaviour is the same before and after it.
+  **RUN on the shared DB 27/11/2026 by the lead for Dung:** before – `system_settings` 23:59, no `school_settings`
+  row; after – `system_settings` row gone, `school_settings` `attendance.edit_deadline_time` = 23:59 (FE-12
+  `deadlineTime()` reads it from there). The moderation notice: the chat box already shows one line (`CHAT_MODERATION_NOTE`, `utils/moderation.js`,
+  Anh) – "Tin nhắn được kiểm tự động … Ban giám hiệu có thể xem nội dung hội thoại liên quan."; comments and group
+  posts show none before something is hidden or blocked. **Decided by the lead 27/11/2026: kept as it is** – the
+  line stays on the chat box only; no such line under comments or the post form.
+
+- **FE-02 enrollment status labels after a promotion (27/11/2026, Anh, `fix/fe-02-enrollment-status-label`;
+  merged into `develop` 27/11/2026 by Anh on GitHub, PR #26, merge `12f65a9` – reviewed by the lead before the merge:
+  server `npm test` 87/87 and client build pass on the merge result, not clicked through in a browser; defect fix,
+  no schema or data change):** UC-11 keeps the old year's enrollment `STUDYING` (business-rules §4, unchanged), so
+  SCR-08 showed "Đang học" in two years and "Từ <date>" for a year not started. Now the label follows
+  the school year: "Đã xếp lớp" (not started; "Bắt đầu <first day>", "Xếp lớp ngày <date>"), "Đang học" (current),
+  "Đã hoàn thành" (ended; until its last day). Server `students.service.js` only adds fields: `yearState`
+  (`UPCOMING` | `CURRENT` | `ENDED`, from `CURRENT_DATE`), `schoolYearStart`, `schoolYearEnd` on `enrollmentHistory`
+  and on `findCurrentEnrollments`, `yearState` on each UC-07 list row. Client: new `pages/students/enrollmentView.js`,
+  used by SCR-08, SCR-07, the transfer page's history and the promotion roster. FE-14 (also Anh): `parents.service.js`
+  UC-105 children get `yearState`, and `ParentDetailPage.jsx` (SCR-10, child card) uses the same rule for its chip
+  ("Đã xếp lớp" / "Đã hoàn thành"; no chip while studying in the current year, as before).
+
+- **FE-09 `COMMENT_REPORT` link goes straight to the moderation tab (27/11/2026, Quoc, on `develop`, server only, no
+  schema change):** after PR #25 the "Cần được hỗ trợ" notification on a school post comment opens
+  `/moderation?tab=comments&source=school` (`notifications.service.js` `LINK_SQL`) instead of the old
+  `/comment-reports`, which only redirected there. Tested on the local throw-away DB: a NEEDS_SUPPORT report on a
+  school post comment gives the School Manager that link.
+
+- **FE-10 class week limit: default 38 kept – approved by the lead 27/11/2026 (decision only, no logic change):** the
+  most periods a class has a week (SCR-86, UC-133, `teaching.class_max_week`) stays **38 by default** (5 days × 7 +
+  3; Công văn 4567 sets no weekly cap). The School Manager may set it up to 7 × 6 = **42** (already enforced by
+  `schoolSettings.service.js` and SCR-86). The `ASSUMPTION` mark is removed: `timetable.constants.js` comment
+  (it also says 38 is not the highest value, unlike the other defaults) and business rules §10. Still owed by Dung:
+  R5 cases 5.1–5.3 rewritten for the period limits + 1 FE-10 case + 1 subject-week case (warning only), R3 10.1.11
+  "id pending" → UC-133 / SCR-86 with a screenshot, R4 table `school_settings`.
+
+- **FE-08 comment reports in "Quy chuẩn cộng đồng" (27/11/2026, Anh, `feature/fe-08-moderation-comment-reports`
+  `c52dd7d`; merged into `develop` 27/11/2026 by Anh on GitHub, PR #25, merge `3ad1b46` – reviewed by the lead
+  afterwards, see "Lead review" at the end of this entry):** client only – no server, API or schema change. School Manager: one moderation item in the menu ("Báo
+  cáo bình luận" and "Báo cáo bình luận nhóm" removed); `/moderation` gets tab 5 "Báo cáo bình luận"
+  (`?tab=comments&source=school|teacher`) with school post comments (`/comment-reports`) and teacher group comments
+  (`/group-comment-reports`), exact merged paging under "Tất cả"; menu badge = message + comment reports waiting,
+  highlighted on any "Cần được hỗ trợ" (existing APIs, `pageSize=1`). `/comment-reports` and, for the School Manager,
+  `/group-comment-reports` redirect to the tab. `pages/schoolfeed/CommentReportsPage.jsx` removed (its card and dialog
+  are now `pages/schoolfeed/CommentReportCard.jsx`). Docs: screens.md SCR-83/84/91, permissions.md note 31,
+  business-rules §5 / §17, moderation-plan.md tab 5. Tested on the local throw-away DB.
+  - **Khanh:** `GroupCommentReportsPage.jsx` (FE-05) only had its card and delete dialog moved into the shared
+    `CommentReportCard.jsx` (same markup, ids `gcr-*`, same texts); behaviour for homeroom teachers unchanged.
+  - **Quoc (FE-09):** the `COMMENT_REPORT` notification link should now be `/moderation?tab=comments` (today
+    `/comment-reports`, which still works through the client redirect).
+  - **Recalled / deleted by the author after a report (27/11/2026, same branch, merged with PR #25; server + client, no schema
+    change, no new endpoint):** business-rules §17. A message recalled by its sender after a report: "Xác nhận vi phạm"
+    (action HIDE) writes the REPORT violation without touching the message, tells the sender (new text,
+    `moderationNotify.notifyContentHidden` `alreadyRemoved`), log detail `alreadyRemoved: true`; "Không vi phạm" (KEEP)
+    dismisses. A comment its author deletes keeps its pending reports; queue item flag `deletedByAuthorAfterReport`;
+    DELETE = "Xác nhận vi phạm" (violation + notice, no second delete), DISMISS = "Không vi phạm". Files:
+    `modules/moderation/moderation.service.js`, `utils/commentReports.js` (shared with FE-05: `findReportedComment`,
+    `STILL_THERE`, `listReports`, `resolvePendingReports`, `resolveReport`), `utils/moderationNotify.js`,
+    `schoolposts.service.js`, client `MessageReportsTab.jsx`, `CommentReportCard.jsx`, both comment report pages.
+    Tested on the local throw-away DB; `npm test` 87/87.
+    - **Khanh:** `posts.service.js` – `deleteComment` unchanged (only a comment line: `resolvePendingReports` itself now
+      skips a comment deleted by its author), `resolveGroupCommentReport` sends the new notice when
+      `violationConfirmed` and returns that flag. `GroupCommentReportsPage.jsx`: the toast comes from the shared
+      `decisionToast`; the card shows the pill and the two buttons for such a comment. Homeroom teachers now see, in
+      their queue, class comments the author deleted after a report.
+  - **System Admin settings page (27/11/2026, same branch, merged with PR #25):** the "Khác" group is gone – only the keys in
+    `META` are shown and sent; `moderation.enabled` / `moderation.context_window` added to `NOT_ON_PAGE` (not listed,
+    `PATCH` refuses them with `MSG_SETTINGS_INVALID` / `UNKNOWN`); values in the DB unchanged. **Linh:** touches
+    `SystemSettingsPage.jsx` and `settings.service.js` (FE-13).
+  - **Lead review (27/11/2026, on `develop` `b01e99d`):** server `npm test` 87/87, client build passes. Checked:
+    a sender's recall / an author's delete no longer closes the reports (`resolvePendingReports` reads
+    `deleted_by = author_id` inside the same transaction as the delete; a moderator's delete still closes them);
+    "Xác nhận vi phạm" on such content writes one REPORT violation and touches nothing else; NEEDS_SUPPORT-only reports
+    still refuse HIDE / DELETE; `listReports` `$1` is the status as the code says; the System Admin page now matches the
+    rule that moderation settings stay fixed in the DB (no one edits them in the app). No blocker. Notes: (1) a new
+    `system_settings` key now only shows on the System Admin page after it gets a `META` entry (Linh, FE-13);
+    (2) FE-09 link for `COMMENT_REPORT` – done 27/11/2026 by the lead, see the FE-09 entry at the top;
+    (3) not clicked through in a browser by the lead. Owed by Anh: Change Log and R3/R4/R5 for tab 5 and the
+    "violation or not" decision.
+
+- **FE-04 SCR-23 "Loại lớp áp dụng" as a summary + pop-up (27/11/2026, Khanh, client only, on
+  `feature/fe-05-group-feed` `af73107`, with docs `75ae9df` – parent chat label per child, SCR-26 / SCR-35 wording;
+  merged into `develop` 27/11/2026 by the lead, merge `e6ddb70`; UC-22):** with one class type
+  per grade (20/11) a subject could show 12 chips
+  in its row. The cell now reads "12 loại lớp (Khối 10–12) · Xem chi tiết" (grades in number order; "Khối 10, 12" when
+  they do not follow each other; still "Chưa thiết lập cho năm học này" when the subject has no type that year).
+  "Xem chi tiết" opens a pop-up (`subjects/SubjectScopePopover.jsx`) with the types grouped by grade and their
+  periods per week, the filtered type in bold, and a link to SCR-70 for the same year; it does not open SCR-24, and
+  closes on outside click, Esc, ✕, scroll, or when the year / filters change. Other columns, row click and filters
+  unchanged. **No API or schema change.** Client `npm run build` passes (also on the merge result, lead check);
+  not yet clicked through in a browser. Nit: a type with no grade goes under "Khác" in the pop-up and is left out of
+  the grades in the summary.
+
+- **FE-11 academic level needs every subject the class studies (27/11/2026, Linh, `feature/fe-11-grade-management`
+  `681dcbc`, with `f0f1e63` / `e84d094` – comment subjects say "lần đánh giá" / "kết quả", not "điểm"; merged into
+  `develop` 27/11/2026 by the lead, merge `73f7bef`; UC-85, UC-88):** before, a subject of the class type with no grade structure was
   skipped, so a class studying 11 subjects with only 2 configured already got a level. Now the subject list is every
   subject of the class type for the year (`track_subjects`); one without a structure shows "–" and leaves the level
   empty. A class type with no subjects set keeps the old rule. business-rules §11. No schema change, server only.
-  Tested on the local DB: `npm test` 87/87, level scenario 11/11, student result screen checked.
+  Rule change after the R5 submission – **approved by the lead 27/11/2026, with Linh's plan below**.
+  Tested on the local DB: `npm test` 87/87, level scenario 11/11, student result screen checked. Lead check of the
+  merge result: server `npm test` 87/87, client `npm run build` passes; on the shared DB every subject of a class type
+  already has a grade structure (14 subjects, read-only check), so no level disappears on the current data.
   Owed (Linh): R3 academic level wording; R5.3 SYS-BF11-017/-018/-022/-023 preconditions, then run them again.
+
+- **FE-09 links for the moderation notifications (27/11/2026, Quoc; owed from PR #24; committed to `develop`
+  `f3cb5c0`):** `notifications.service.js`
+  `LINK_SQL` + `CHAT` → `/chat/<groupId>` (author's "message hidden / shown again"), `MESSAGE_REPORT` →
+  `/moderation?tab=reports` and `COMMENT_REPORT` → `/comment-reports` (School Managers' "Cần được hỗ trợ"); before,
+  these bell rows opened nothing. Server only, no schema change. Tested on the local throw-away DB: a hidden message,
+  a NEEDS_SUPPORT message report and a NEEDS_SUPPORT school comment report each return the right `link` in
+  `GET /notifications`.
 
 - **FE-11 subjects assessed by comments – Đạt / Chưa đạt (27/11/2026, Linh, `feature/fe-11-grade-management`, merged
   into `develop` 27/11/2026 by the lead, merge `2a3a48e`):** SM chooses per structure "Điểm số"
@@ -127,7 +266,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
     rules, 2 settings, RLS on the 3 tables, `comments.hidden_at`, `comment_reports.support_note`, both CHECKs).
     Both are safe to run twice (tested). Order on deploy: patch, then seed, **then** pull / restart (the code reads
     `comments.hidden_at` on every comment read). `educonnect_schema_v0.3.sql` already has the definitions.
-  - **Touches other features (additions only; to be reviewed by their owners):** FE-05 `posts.service.js` / `posts.controller.js`
+  - **Touches other features (additions only; FE-05 / FE-06 parts reviewed and accepted by Khanh, told the lead
+    27/11/2026):** FE-05 `posts.service.js` / `posts.controller.js`
     (viewerId, hidden comment, supportNote), FE-06 `conversations.service.js` (check in `sendMessage`, `isModerated`,
     sender reads own hidden message) and chat client (hidden bubble, report dialog, `message:restored`), shared
     `utils/feedInteractions.js`, `utils/commentReports.js`, `components/CommentThread.jsx`, `AppLayout.jsx` (menu badge).
@@ -136,10 +276,6 @@ reactions, attachments) is merged into one place after both are on `develop`.
     - FE-09 (Quoc): links for the new notification target types `CHAT` (hidden / shown again message → the chat),
       `MESSAGE_REPORT` and `COMMENT_REPORT` (support request → the School Manager's queues); today clicking them opens
       nothing (`notifications.service.js` LINK_SQL).
-    - FE-05 (Khanh): notify the homeroom teacher at once when a group comment gets a "Cần được hỗ trợ" report (today it
-      only goes first in "Báo cáo bình luận nhóm").
-    - FE-06 (Khanh): refuse "delete for everyone" of a message with a pending report (today covered by
-      `recalledAfterReport`: the School Manager still reads the reported message recalled after its first report).
     - `server/scripts/check-db.js` still prints "expected 47 tables"; it is 59 with the moderation patch.
     - `utils/moderationRules.js` loads the rules when imported (importing `routes.js` sends one SELECT to the DB in
       `.env`); to fix: a `startModeration()` called from `server.js`.
@@ -152,7 +288,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
     { category, terms }`), no notification, not a violation; edited clean it is posted as a new post (business rules
     §5, §17; UC-38 / UC-39; `docs/moderation-plan.md` "Bài đăng nhóm"). DB: step 6 of `patch_v0.3_moderation.sql`
     (CHECK of `posts.approval_status` + `BLOCKED`, now named `posts_approval_status_check`; tested twice on the local
-    DB from an unnamed CHECK). Code: additions in FE-05 `posts.service.js` (Khanh to review: `createPost`,
+    DB from an unnamed CHECK). Code: additions in FE-05 `posts.service.js` (accepted by Khanh 27/11: `createPost`,
     `updatePost`, `openPost`, `decorate`, `listPosts` hidden view / counter, `moderate`), `utils/moderationRules.js`
     (`moderationTermsOf`), `utils/commentReports.js` (no excerpt of a BLOCKED post in the report queue), client
     `GroupPostFormPage.jsx`, `groupFeedShared.jsx`, `GroupFeed.css`, `utils/moderation.js`. Tested on the local
@@ -178,7 +314,9 @@ reactions, attachments) is merged into one place after both are on `develop`.
     run 27/11). Anh's documents for it stay as written and are now the agreed rules: business rules §17 (+ §1, §5,
     §13), CLAUDE.md (School Manager reads chat content only through a report / violation), permissions 26–30,
     UC-134..UC-139, SCR-87..SCR-93, `docs/moderation-plan.md`. Owed: Change Log rows and R3 / R4 / R5 parts for
-    UC-134..UC-139 (Anh), FE-09 links for the new notification types (Quoc), FE-05 / FE-06 follow-ups above (Khanh).
+    UC-134..UC-139 (Anh), FE-09 links for the new notification types (Quoc, done `f3cb5c0`). Anh's two proposals for
+    Khanh (notify the homeroom teacher of a group comment "Cần được hỗ trợ" report; refuse recalling a reported
+    message) are **dropped by the lead 27/11/2026** – business rules §17 stay as written.
   - PR #22 (`chore/deploy-config`, Anh, merge `5c9b5ab`, by Anh on GitHub 27/11): `DEPLOY.md` only (+74 lines, no
     secret in it – `JWT_SECRET=<…>` placeholder).
 
@@ -203,8 +341,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
 - **FE-10 / FE-03 period limits replace the teacher norms (26/11/2026, Dung, `feature/fe-10-system-limits` on top of
   `feature/fe-10-timetable-quota`, merged into `develop` 27/11, merge `72ebd65`; changes business rules §10 – approved by
   the lead 27/11/2026 after the R5 submission because the business rules needed it; client build and server `npm test`
-  (35/35) pass. Owed (Dung): one value for the legal cap of a class week – `timetable.constants.js` says the default 38
-  is also the highest, the settings allow 7 × 6 = 42, business rules say 42; R3/R4/R5 parts on the norms and UC-133):** "Cài đặt hệ thống"
+  (35/35) pass. Class week: default 38, highest 42 – approved by the lead 27/11/2026 (see the entry at the top). Owed
+  (Dung): R3/R4/R5 parts on the norms and UC-133):** "Cài đặt hệ thống"
   (SCR-86) now has three school-wide values instead of the norms: most periods a teacher teaches a week (25), most
   periods a class has a day (7, Công văn 4567) and a week (38). New `school_settings` keys `teaching.teacher_max_week`,
   `teaching.class_max_day`, `teaching.class_max_week` (rows written on the first save, no schema change); the old
@@ -394,7 +532,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
   instead of the System Admin. FE-12 `deadlineTime()` (`attendance.scope.js`, Quoc's module – one function changed)
   reads `school_settings` first, then the old `system_settings` row, then 23:59, so nothing changes before the patch.
   **DB: `patch_v0.3_school_settings_attendance.sql` (copies the value into `school_settings`, deletes the
-  `system_settings` row so the SA screen stops showing it) – NOT run, waiting for the lead.** Schema file updated.
+  `system_settings` row so the SA screen stops showing it) – approved and run 27/11/2026, see the top entry.** Schema
+  file updated.
   Open: the earliest time 12:00 is an assumption; the SA page label for the key (Linh, `SystemSettingsPage.jsx`) can be
   removed after the patch.
 - **FE-10 automatic scheduling: draft edited by hand before "Áp dụng" (21/11/2026, Dung, same branch, not merged
@@ -669,7 +808,9 @@ It2: Anh FE-08 + FE-14, Khanh FE-05 + FE-06).
     (same look; their CSS keeps only search, pin colour, news padding and the audience line) – checked by Anh 18/11:
     true until 17/11, then the long-post rules copied `.gf-more`; cleaned up 18/11 (see the 18/11 entry above).
     FE-05 rebuilt on it: cards with a kind line (Bài viết / Đã ghim / Chờ duyệt / Đã bị từ chối / Đã ẩn + left bar),
-    pager (10 per page), "Có nội dung mới — Tải lại" pill, right column "Bài đã ghim" + "Duyệt bài"; SCR-37 as the
+    pager (10 per page), "Có nội dung mới — Tải lại" pill, right column "Bài đã ghim" + "Duyệt bài" (15/11: the
+    "Bài đã ghim" panel was dropped – pinned posts already lead the feed with the "Đã ghim" kind line – so the right
+    column keeps only "Duyệt bài"); SCR-37 as the
     school reading canvas with the actions at the top; SCR-36/38 in the school form shell (`SchoolPostForm.css`
     `.spf-*`) with a live preview; confirm dialogs in the `.sf-dialog` style.
   - **14/11 (Khanh, not committed yet): FE-05 pop-up and long posts.** A click on a card opens the post in a pop-up

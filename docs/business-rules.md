@@ -4,6 +4,11 @@ These rules override anything you might assume from "typical" school apps. When 
 older document (Report 1–3 v1.0, old ERD images), **this file wins**. If something is not covered, ask the team
 instead of inventing a rule.
 
+**Assumptions approved (27/11/2026, lead):** every `ASSUMPTION` written in this file, in the code (`// ASSUMPTION:`
+in `server/src`, `client/src`) and in `database/` up to `develop` `9716357` is approved by the lead as the agreed
+behaviour. Each owner documents the ones of their FE in Reports 3–5. A new `ASSUMPTION` after that commit still needs
+the lead's OK.
+
 The app serves **one high school** (grades 10–12). Users never self-register.
 
 ## 1. Actors and roles
@@ -157,6 +162,9 @@ Boundaries that are easy to get wrong:
 - Classes are created **per school year** (10A1 of 2026–2027 is a different row from 10A1 of 2027–2028).
   Promotion = new enrollment in the new class; transfer = old enrollment `TRANSFERRED` + new enrollment (back to a
   class already studied in that year: its old enrollment is reopened, see Transfer below).
+  Display (27/11/2026): a `STUDYING` enrollment of a year not started yet is shown "Đã xếp lớp" (from the first day of
+  the year), of an ended year "Đã hoàn thành" (until its last day); only the current year's reads "Đang học". Data
+  unchanged: the old year's row stays `STUDYING` after a promotion.
 - **Who puts a student in a class** (agreed 03/11/2026) – one path per case, so the rules live in one place:
   - Students who studied in a class **the previous school year** go to the new year only by **promotion (UC-11,
     FE-02)**: from the school year **right before** the destination year, into a destination year that has not
@@ -339,7 +347,8 @@ Boundaries that are easy to get wrong:
     report hides nothing (the moderator decides: delete or keep). **Nobody learns who reported**, the moderator neither.
   - **"Báo cáo bình luận nhóm"** (menu, `/group-comment-reports`): the moderator's queue – the homeroom teacher sees
     the comments reported in their class's feed, the School Manager those of the teacher group (never a school post:
-    that queue is FE-08's "Báo cáo bình luận"). One card per comment with the number of reports, the reasons and
+    that queue is FE-08's "Báo cáo bình luận"). Since 27/11/2026 the School Manager handles the teacher group's
+    reports in "Quy chuẩn cộng đồng" › Báo cáo bình luận (§17); this page is the homeroom teacher's. One card per comment with the number of reports, the reasons and
     notes, the group and the post. **Xoá bình luận** deletes it (soft) and closes its reports; its author gets a
     personal notification that names nobody. **Bỏ qua** keeps it and closes the reports. A comment deleted from the
     thread (author, post author, moderator) closes its pending reports too – except "Cần được hỗ trợ" reports, which
@@ -381,8 +390,9 @@ Boundaries that are easy to get wrong:
     it no longer shows "Đã chỉnh sửa"; its likes and comments stay. A first approval, unhiding without an edit and an
     edit with approval off keep the post's time and place. The pending queue is first sent, first shown (an edited
     post counts from when it was sent again).
-  - **Pin:** at most **5 pinned posts per group**; pinning a 6th is refused ("Đã đạt giới hạn 5 bài ghim. Vui lòng
-    bỏ ghim bài cũ trước khi ghim bài mới."). Hiding a post unpins it; unhiding does not pin it again.
+  - **Pin:** at most **3 pinned posts per group** (5 → 3 on 17/11/2026, agreed by Khanh and Anh; `MAX_PINNED` in
+    `posts.service.js`); pinning a 4th is refused (`MSG_PIN_LIMIT`: "Đã đạt giới hạn 3 bài ghim. Vui lòng bỏ ghim bài cũ
+    trước khi ghim bài mới."). Hiding a post unpins it; unhiding does not pin it again.
   - **Turning approval on / off** (`groups.require_approval`): the homeroom teacher for the class general group, the
     School Manager for the teacher group, with a switch on the group detail screen (SCR-21); no new screen. The School
     Manager still does not see class feeds (§2).
@@ -406,6 +416,9 @@ Boundaries that are easy to get wrong:
   - When the two are no longer in reach (transfer, promotion, assignment ended), the old 1-1 chat stays readable and
     sending is closed. Locked accounts are not offered and cannot be written to; their old chats stay readable.
   - 1-1 chats show full names, never the class nickname.
+  - Who someone is to me (contact list and chat header, UC-49): a parent is labelled per child with that child's
+    class, children in name order – "Mẹ của Lê Minh Tuấn (10A1) · Mẹ của Phạm Gia Khánh (11D1)" – followed only by
+    the shared classes not already named after a child (Khanh, 17/11/2026).
   - A message has at most 2000 characters. Messages cannot be edited (deleting: UC-113, below). No `CHAT`
     notifications (lead, 18/11/2026: the chat list already shows unread messages).
   - A student who transfers back to a class does not rejoin its teams (only GENERAL + STUDENT); the old team's chat
@@ -727,8 +740,8 @@ Boundaries that are easy to get wrong:
     norm, no teacher limit a day):** School Manager settings "Cài đặt hệ thống" (SCR-86, UC-133), one value for the
     whole school: most periods a teacher teaches a week (default 25 = norm 17 of Thông tư 05/2025 + at most 50 % over
     it, 25.5 rounded down), most periods a class has a day (default 7 – Công văn 4567/BGDĐT-GDPT 2025: at most 7
-    periods of 45 minutes a day, at least 5 days and at most 11 sessions a week) and a week (default 38, ASSUMPTION:
-    the dispatch sets no weekly cap – 5 days × 7 + 3; at most the day limit × 6). The School Manager may lower these
+    periods of 45 minutes a day, at least 5 days and at most 11 sessions a week) and a week (default 38, approved by the lead
+    27/11/2026: the dispatch sets no weekly cap – 5 days × 7 + 3; at most the day limit × 6). The School Manager may lower these
     values but not raise them above the legal caps (teacher 25, class 7 a day, 42 a week).
     27/11/2026 (Khanh, FE-04): the same page also holds the most periods of one subject a week (default 10, 1–12, not
     above the class week) and the class size settings (§4); the class types of SCR-70 are checked against the class
@@ -829,8 +842,11 @@ Boundaries that are easy to get wrong:
   system; SM **unlocks** (UC-86, optional reason ≤ 255 characters in the log, the teacher is not notified); the
   teacher edits and finalizes again. A grade book is OPEN (never finalized), LOCKED (finalized) or UNLOCKED (unlocked
   by SM). SM views a book read only with tabs Học kỳ 1 / Học kỳ 2 / Cả năm.
-- Every grade entry and change is logged in `grade_histories` (first entry has `old_score` NULL). Grade rows are never
-  deleted; clearing a score = `score` NULL.
+- Every change of an existing score or result (edit or clear) is logged in `grade_histories` (`old_score` /
+  `new_score`, or `old_result` / `new_result` for a comment structure), in the same transaction as the grades
+  (`gradebook.service.js` `applyChanges`). Typing into an empty cell is an entry, not a change, and is not logged
+  (aligned with the code 28/11/2026; this line used to say every entry was logged). Grade rows are never deleted;
+  clearing a score = `score` NULL.
 - Viewing: students / parents only their own / child's; teachers see all grades of classes they teach; SM sees the
   whole school (read only). Students / parents see only their own results.
 - **Students and parents see only finalized grade books (14/11/2026).** A book never finalized is "not published":
@@ -998,7 +1014,9 @@ and videos are not checked.
   - Matching is by whole word or exact phrase after normalising Vietnamese (accents, letters spread out, repeated
     letters, digits used as letters); never by substring. Accent-free matching only for rules that ask for it.
   - The check never blocks sending: an error in it, or rules not loaded yet, lets the content through (logged).
-    `system_settings` `moderation.enabled` turns the whole check off.
+    `system_settings` `moderation.enabled` turns the whole check off. The moderation settings are not on the System
+    Admin settings page (27/11/2026): `moderation.enabled` and `moderation.context_window` stay in the database with
+    their values (on, 6) and the settings API refuses them.
 - **Checked when sent only** (Anh, 27/11/2026): comments, messages and group posts are checked when they are sent or
   saved. Adding, changing or switching a rule back on never re-checks content already sent; older content is handled
   by reports and by the moderator (§5). Reasons: a wrong rule cannot hide old content in bulk, posts already approved are
@@ -1026,8 +1044,10 @@ and videos are not checked.
   else's message – not their own, not a system line, not a message deleted for everyone or hidden. Reasons:
   inappropriate language, harassment, spam, false information, other (note required, ≤ 500 characters), and
   **"Cần được hỗ trợ"** (`NEEDS_SUPPORT`: self-harm, bullying, abuse, a crisis). Once per person per message (again
-  changes nothing); **nobody learns who reported**. The School Manager handles every message report ("Quy chuẩn cộng
-  đồng" › Báo cáo tin nhắn): one decision per message closes all its pending reports – **Ẩn tin nhắn** (hidden like
+  changes nothing); **nobody learns who reported**. School Manager handles every report it may act on from the
+  moderation page (27/11/2026): "Quy chuẩn cộng đồng" › Báo cáo tin nhắn, and › Báo cáo bình luận for school post
+  and teacher group comments (one queue, filter by source; never a class feed). The School Manager handles every
+  message report ("Quy chuẩn cộng đồng" › Báo cáo tin nhắn): one decision per message closes all its pending reports – **Ẩn tin nhắn** (hidden like
   an automatic hide, a `REPORT` violation, the sender is told the category) or **Giữ nguyên** (nothing changes,
   nobody is told).
 - **"Cần được hỗ trợ" (`NEEDS_SUPPORT`)**, for messages and comments alike – three rules:
@@ -1042,6 +1062,16 @@ and videos are not checked.
      the moderator's queue (§5).
   A `NEEDS_SUPPORT` report **stays open when the content is deleted** another way (author, moderator): deleting does
   not help the person, so it waits for a "Kết quả hỗ trợ".
+- **Recalled / deleted by the author after a report** (27/11/2026): a message its sender recalls, or a comment its
+  author deletes, after it was reported keeps its pending reports (any reason) – recalling or deleting must not erase
+  the evidence. The moderator of that content (School Manager for messages, school post and teacher group comments;
+  the homeroom teacher for class group comments) still reads it and decides **"violation or not"**: **Xác nhận vi
+  phạm** writes the `REPORT` violation, closes the reports (`RESOLVED`) and tells the author ("Tin nhắn bạn đã thu hồi
+  … / Bình luận bạn đã xoá … được xác nhận vi phạm quy chuẩn cộng đồng (<loại>)", no content); **Không vi phạm**
+  closes them (`DISMISSED`), nobody is told. **Nothing becomes visible again** either way. The `NEEDS_SUPPORT` rules
+  above are the same. A comment deleted by someone else (the moderator in the thread, the post's author) closes its
+  reports as before (except `NEEDS_SUPPORT`). Told apart with existing data: `comments.deleted_by = author_id`;
+  `messages.deleted_for_everyone_by = sender_id`.
 - **Counting violations** – only `moderation_violations` with status `ACTIVE`: hidden automatically = 1; removed by a
   moderator after reports = 1; reports kept = 0; hidden then unhidden = 0 (one wrong hit of the rules);
   `NEEDS_SUPPORT` = never. The class of a violation is the student's class **at that time**.
