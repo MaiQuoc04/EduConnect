@@ -13,7 +13,7 @@ import { isSchoolManager, onlySchoolRoles } from './scope.js';
 // FE-13 System Administration – accounts (owner: Linh).
 
 export const ROLE_CODES = ['SYSTEM_ADMIN', 'SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'];
-const EXCLUSIVE_ROLES = ['SYSTEM_ADMIN', 'STUDENT']; // business-rules §1: no other role next to these
+const EXCLUSIVE_ROLES = ['SYSTEM_ADMIN', 'STUDENT', 'SCHOOL_MANAGER']; // no other role next to these (29/11/2026)
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

@@ -55,11 +55,16 @@ describe('addRole', { skip: skipReason }, () => {
     assert.equal((await lastLog('ROLE_CHANGE')).detail.added, 'TEACHER');
   });
 
-  it('UTC045 adds School Manager to a teacher, still one group membership', async () => {
-    const account = await addTo('lannt', { role: 'SCHOOL_MANAGER' });
-    assert.ok(account.roles.includes('SCHOOL_MANAGER'));
-    assert.equal(await memberships('lannt'), 1);
-    assert.equal((await lastLog('ROLE_CHANGE')).detail.added, 'SCHOOL_MANAGER');
+  it('UTC045 School Manager cannot be added to a teacher', async () => {
+    await assert.rejects(addTo('lannt', { role: 'SCHOOL_MANAGER' }), invalid({ role: 'EXCLUSIVE' }));
+  });
+
+  it('a School Manager account takes no other role', async () => {
+    await assert.rejects(
+      addTo('vinhpq', { role: 'TEACHER', teacher: { teacherCode: 'GV000107' } }),
+      invalid({ role: 'EXCLUSIVE' }),
+    );
+    await assert.rejects(addTo('binhnv', { role: 'PARENT' }), invalid({ role: 'EXCLUSIVE' }));
   });
 
   it('UTC046 a School Manager may add Teacher', async () => {

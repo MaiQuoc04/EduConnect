@@ -528,18 +528,20 @@ export async function getSecurityState({ idParam, actor }) {
 // ---------------------------------------------------------------- add a role (24/11/2026, option 2)
 // An account is created or imported with the one role of its page; a combinable role is added afterwards from the
 // account detail (System Admin) or the teacher / parent detail page (School Manager). Roles are only added, never
-// removed (user_roles has no soft delete). Business rules §1: Student and System Admin stand alone; other roles combine.
-// System Admin adds Teacher, Parent or School Manager; School Manager adds Teacher or Parent to a teacher / parent
-// account (scope.js). The role profile is created in the same transaction: a teacher code (+ department), a parent
+// removed (user_roles has no soft delete). Only Teacher and Parent combine (29/11/2026): System Admin and School Manager
+// add one to an account of the other; School Manager stays within its scope (scope.js). The role profile is created in the same transaction: a teacher code (+ department), a parent
 // occupation and a phone number (required for a parent, typed here when the account has none).
 
+// Only Teacher and Parent combine with each other (FE-13 owner, 29/11/2026): School Manager stands alone like Student and
+// System Admin. SCHOOL_MANAGER stays a known value so the refusal below says why. Accounts that already combine it keep
+// their roles.
 export const ADDABLE_ROLES = ['TEACHER', 'PARENT', 'SCHOOL_MANAGER'];
+const COMBINABLE_ROLES = ['TEACHER', 'PARENT'];
 
-// Roles the actor may add to an account with `roles` (empty: none). Shared with the client rule in profileKinds.js.
-export function addableRoles(roles, actor) {
-  if (roles.some((r) => r === 'STUDENT' || r === 'SYSTEM_ADMIN')) return [];
-  const allowed = isSchoolManager(actor) ? ['TEACHER', 'PARENT'] : ADDABLE_ROLES;
-  return allowed.filter((r) => !roles.includes(r));
+// Roles that may be added to an account with `roles` (empty: none). Same rule as the client's AddRoleDialog.
+export function addableRoles(roles) {
+  if (roles.some((r) => !COMBINABLE_ROLES.includes(r))) return [];
+  return COMBINABLE_ROLES.filter((r) => !roles.includes(r));
 }
 
 export async function addRole({ idParam, body = {}, actor, ip }) {
@@ -553,7 +555,7 @@ export async function addRole({ idParam, body = {}, actor, ip }) {
     throw badRequest('MSG_ACCOUNT_INVALID', 'Some fields are missing or invalid.', { fields });
   };
   if (account.roles.includes(role)) fail({ role: 'ALREADY_ASSIGNED' });
-  if (!addableRoles(account.roles, actor).includes(role)) fail({ role: 'EXCLUSIVE' });
+  if (!addableRoles(account.roles).includes(role)) fail({ role: 'EXCLUSIVE' });
 
   // Same field rules as UC-95 for the new role's profile; the phone is the account's unless it has none.
   const newPhone = !account.phone && role === 'PARENT';

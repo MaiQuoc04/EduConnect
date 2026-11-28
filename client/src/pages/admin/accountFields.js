@@ -27,7 +27,7 @@ const BY_FIELD = {
   fullName: { INVALID: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).' },
   roles: {
     REQUIRED: 'Vui lòng chọn ít nhất một vai trò.',
-    EXCLUSIVE: 'Học sinh không thể kết hợp với vai trò khác.',
+    EXCLUSIVE: 'Chỉ giáo viên và phụ huynh kiêm nhiệm được với nhau.',
     SYSTEM_ADMIN_NOT_ALLOWED: 'Không thể tạo tài khoản Quản trị hệ thống tại màn hình này.',
     SCHOOL_ROLES_ONLY: 'Bạn chỉ tạo được tài khoản học sinh, giáo viên và phụ huynh.',
     ONE_ROLE: 'Mỗi tài khoản được tạo với một vai trò; vai trò kiêm nhiệm thêm ở trang chi tiết tài khoản.',
@@ -36,7 +36,7 @@ const BY_FIELD = {
   role: {
     INVALID: 'Vui lòng chọn vai trò cần thêm.',
     ALREADY_ASSIGNED: 'Tài khoản đã có vai trò này.',
-    EXCLUSIVE: 'Không thể thêm vai trò này cho tài khoản (học sinh và quản trị hệ thống không kiêm vai trò khác).',
+    EXCLUSIVE: 'Không thể thêm vai trò này: chỉ giáo viên và phụ huynh kiêm nhiệm được với nhau.',
   },
   email: { INVALID: 'Email không hợp lệ.', DUPLICATE: 'Email này đã được dùng cho tài khoản khác.' },
   phone: {

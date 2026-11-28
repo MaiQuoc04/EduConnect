@@ -26,7 +26,7 @@ const PAGE_ERRORS = {
 };
 // Shown when the server rejects a value with a code messages.js has no text for (same idea as UpdateStudentPage).
 const SERVER_FIELD_ERRORS = {
-  fullName: 'Họ và tên không hợp lệ.',
+  fullName: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).',
   occupation: 'Nghề nghiệp không hợp lệ.',
   address: 'Địa chỉ không hợp lệ.',
 };

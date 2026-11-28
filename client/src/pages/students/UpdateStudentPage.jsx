@@ -21,7 +21,7 @@ const CONTACT_HELP = 'Sửa ở thẻ Tài khoản đăng nhập của trang chi
 // Shown when the server rejects a value with a code messages.js does not have yet (MSG_INVALID_PARAM is waiting for
 // approval). The age range is the server's to decide, so it is not repeated here.
 const SERVER_FIELD_ERRORS = {
-  fullName: 'Họ và tên không hợp lệ.',
+  fullName: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).',
   dob: 'Ngày sinh không hợp lệ hoặc nằm ngoài độ tuổi học sinh cho phép.',
   gender: 'Giới tính không hợp lệ.',
   address: 'Địa chỉ không hợp lệ.',
