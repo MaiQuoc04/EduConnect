@@ -230,8 +230,19 @@ export async function transfer(req, res) {
 
 // --- UC-11 ---------------------------------------------------------------------------------------------------
 
-const PROMOTE_FIELDS = ['fromSchoolYearId', 'toSchoolYearId', 'groups', 'confirmOverWarning'];
+const PROMOTE_FIELDS = ['fromSchoolYearId', 'toSchoolYearId', 'fromClassId', 'groups', 'notPromoted', 'confirmOverWarning'];
 const PROMOTE_GROUP_FIELDS = ['toClassId', 'studentIds'];
+const NOT_PROMOTED_FIELDS = ['studentId', 'reason'];
+const MAX_REASON_LENGTH = 255; // UC-140: the reason is kept in activity_logs.detail only
+
+// UC-140 reason: optional; a string, NFC, trimmed, at most MAX_REASON_LENGTH characters (code points). Empty → null.
+function parseReason(value, field) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw invalid(field);
+  const reason = value.normalize('NFC').trim();
+  if ([...reason].length > MAX_REASON_LENGTH) throw invalid(field);
+  return reason || null;
+}
 
 const isId = (value) => Number.isSafeInteger(value) && value >= 1;
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -246,20 +257,26 @@ function rejectUnknownKeys(object, allowed) {
 // UC-11 Promote Students: enrol students into classes of a later school year, in groups (one target class per
 // group, so an old class can be split and a student repeating a year can go to a class of the same grade).
 // The whole body is checked here before the DB is touched; per-student problems are SKIPPED results (service).
+// UC-140 (30/11/2026): fromClassId is required and every STUDYING student of that class is either in groups (promoted
+// / repeating) or in notPromoted ([{ studentId, reason? }], recorded as leaving) – the service checks the class roster.
 export async function promote(req, res) {
   const body = req.body ?? {};
   if (!isPlainObject(body)) {
     throw badRequest('MSG_INVALID_PARAM', 'The request body must be a JSON object.', { field: 'body' });
   }
   rejectUnknownKeys(body, PROMOTE_FIELDS);
-  const { fromSchoolYearId, toSchoolYearId, groups } = body;
+  const { fromSchoolYearId, toSchoolYearId, fromClassId, groups } = body;
+  const notPromoted = body.notPromoted ?? [];
   if (!isId(fromSchoolYearId)) throw invalid('fromSchoolYearId');
   if (!isId(toSchoolYearId)) throw invalid('toSchoolYearId');
+  if (!isId(fromClassId)) throw invalid('fromClassId');
   if (fromSchoolYearId === toSchoolYearId) {
     throw badRequest('MSG_SAME_SCHOOL_YEAR',
       'The destination school year must differ from the source school year. Use transfer (UC-10) within a year.');
   }
-  if (!Array.isArray(groups) || groups.length === 0) throw invalid('groups');
+  if (!Array.isArray(notPromoted)) throw invalid('notPromoted');
+  // groups may be empty when every student of the class is recorded as not promoted (rare, but valid).
+  if (!Array.isArray(groups) || (groups.length === 0 && notPromoted.length === 0)) throw invalid('groups');
   const confirmOverWarning = confirmFlag(body.confirmOverWarning);
 
   const seen = new Set();
@@ -281,6 +298,21 @@ export async function promote(req, res) {
     throw badRequest('MSG_DUPLICATE_STUDENT_IN_REQUEST', 'A student appears more than once in the request.',
       { studentIds: [...duplicates] });
   }
+  // Not promoted (UC-140): a student is never both promoted and not promoted, nor listed twice here.
+  const promotedIds = seen;
+  const notPromotedSeen = new Set();
+  const notPromotedItems = notPromoted.map((item, index) => {
+    if (!isPlainObject(item)) throw invalid(`notPromoted[${index}]`);
+    rejectUnknownKeys(item, NOT_PROMOTED_FIELDS);
+    if (!isId(item.studentId)) throw invalid(`notPromoted[${index}].studentId`);
+    if (promotedIds.has(item.studentId) || notPromotedSeen.has(item.studentId)) {
+      throw badRequest('MSG_INVALID_PARAM', 'A student is listed both as promoted and as not promoted, or twice.',
+        { field: `notPromoted[${index}].studentId`, studentId: item.studentId });
+    }
+    notPromotedSeen.add(item.studentId);
+    return { studentId: item.studentId, reason: parseReason(item.reason, `notPromoted[${index}].reason`) };
+  });
+  total += notPromotedItems.length;
   if (total > studentsService.MAX_PROMOTE_STUDENTS) {
     throw badRequest('MSG_TOO_MANY_STUDENTS', `At most ${studentsService.MAX_PROMOTE_STUDENTS} students per request.`,
       { max: studentsService.MAX_PROMOTE_STUDENTS, total });
@@ -289,9 +321,45 @@ export async function promote(req, res) {
   res.json(await studentsService.promoteStudents({
     fromSchoolYearId,
     toSchoolYearId,
+    fromClassId,
     groups: groups.map(({ toClassId, studentIds }) => ({ toClassId, studentIds })),
+    notPromoted: notPromotedItems,
     confirmOverWarning,
-  }));
+  }, { actorId: req.user.userId, ip: req.ip }));
+}
+
+// --- UC-140 --------------------------------------------------------------------------------------------------
+
+const DROP_FIELDS = ['schoolYearId', 'reason'];
+const RESTORE_FIELDS = ['enrollmentId'];
+
+function bodyObject(req) {
+  const body = req.body ?? {};
+  if (!isPlainObject(body)) {
+    throw badRequest('MSG_INVALID_PARAM', 'The request body must be a JSON object.', { field: 'body' });
+  }
+  return body;
+}
+
+// UC-140 Record Student Leaving: { schoolYearId?, reason? }. schoolYearId defaults to the current school year.
+export async function drop(req, res) {
+  const studentId = parseStudentId(req.params.studentId);
+  const body = bodyObject(req);
+  rejectUnknownKeys(body, DROP_FIELDS);
+  if (body.schoolYearId !== undefined && !isId(body.schoolYearId)) throw invalid('schoolYearId');
+  const reason = parseReason(body.reason, 'reason');
+  res.json(await studentsService.dropStudent(studentId, { schoolYearId: body.schoolYearId, reason },
+    { actorId: req.user.userId, ip: req.ip }));
+}
+
+// UC-140 Undo Student Leaving: { enrollmentId } – the DROPPED enrollment to reopen (from UC-08 enrollmentHistory).
+export async function restore(req, res) {
+  const studentId = parseStudentId(req.params.studentId);
+  const body = bodyObject(req);
+  rejectUnknownKeys(body, RESTORE_FIELDS);
+  if (!isId(body.enrollmentId)) throw invalid('enrollmentId');
+  res.json(await studentsService.restoreStudent(studentId, { enrollmentId: body.enrollmentId },
+    { actorId: req.user.userId, ip: req.ip }));
 }
 
 // --- UC-14 ---------------------------------------------------------------------------------------------------

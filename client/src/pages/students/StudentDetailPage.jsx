@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { getStudent } from '../../api/students.js';
+import { dropStudent, getStudent, restoreStudent } from '../../api/students.js';
 import Avatar from '../../components/Avatar.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, GENDER_LABELS, RELATIONSHIP_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import { clearHandedOverDetail, peekHandedOverDetail } from './detailHandoff.js';
-import { enrollmentView } from './enrollmentView.js';
+import { ENROLLMENT_LABELS, enrollmentView } from './enrollmentView.js';
 import './StudentDetailPage.css';
 import SchoolAccountCard from '../admin/SchoolAccountCard.jsx';
 
@@ -144,9 +144,138 @@ function AccountPills({ student }) {
   );
 }
 
+const MAX_REASON_LENGTH = 255; // UC-140: the server's limit of the leaving reason
+const LEAVE_ERROR = 'Không ghi nhận được. Vui lòng thử lại.';
+
+// UC-140 Record / Undo Student Leaving (30/11/2026), in a dialog of this screen (no new screen). mode: 'drop' | 'restore';
+// enrollment: the history row concerned. Renders only while asking: opens when mounted, closes when unmounted.
+function LeaveDialog({ mode, enrollment, studentId, studentName, onCancel, onDone }) {
+  const ref = useRef(null);
+  const titleId = useId();
+  const descId = useId();
+  const reasonId = useId();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const drop = mode === 'drop';
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
+    return () => dialog.open && dialog.close();
+  }, []);
+
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (drop) await dropStudent(studentId, { schoolYearId: enrollment.schoolYearId, reason: reason.trim() });
+      else await restoreStudent(studentId, enrollment.enrollmentId);
+      onDone(drop ? `Đã ghi nhận ${studentName} nghỉ học.` : `Đã huỷ ghi nhận nghỉ học của ${studentName}.`);
+    } catch (err) {
+      const text = errorText({ code: err.code, details: err.details });
+      setError(text === errorText({ code: 'SERVER_ERROR' }) && err.code !== 'NETWORK_ERROR' ? LEAVE_ERROR : text);
+      setBusy(false);
+    }
+  }
+
+  const place = `lớp ${enrollment.className}, năm học ${yearLabel(enrollment.schoolYearName)}`;
+  return (
+    <dialog
+      ref={ref}
+      className="sf-dialog student-detail-leave-dialog"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onCancel();
+      }}
+    >
+      <div className="sf-dialog-head">
+        <Icon name={drop ? 'person_off' : 'undo'} />
+        <h2 id={titleId} className="title-sm">
+          {drop ? 'Ghi nhận nghỉ học' : 'Huỷ ghi nhận nghỉ học'}
+        </h2>
+      </div>
+      <div id={descId}>
+        {drop ? (
+          <>
+            <p>
+              Ghi nhận <span className="strong">{studentName}</span> nghỉ học ở {place}.
+            </p>
+            <ul className="caption student-detail-leave-effects">
+              <li>Học sinh rời các nhóm của lớp, kể cả nhóm nhỏ.</li>
+              <li>Phụ huynh rời nhóm chung và nhóm phụ huynh của lớp, trừ khi còn con khác học ở lớp này.</li>
+              <li>Điểm và điểm danh được giữ nguyên.</li>
+              <li>Có thể huỷ ghi nhận sau ở trang này.</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <p>
+              <span className="strong">{studentName}</span> trở lại học ở {place}.
+            </p>
+            <div className="notice">
+              <Icon name="info" size="sm" />
+              <p>
+                Học sinh và phụ huynh trở lại các nhóm của lớp và xem lại được lịch sử nhóm. Nhóm nhỏ đã rời không được khôi
+                phục.
+              </p>
+            </div>
+          </>
+        )}
+        {drop && (
+          <div className="field student-detail-leave-reason">
+            <label className="field-label" htmlFor={reasonId}>
+              <span>Lý do (không bắt buộc)</span>
+            </label>
+            <textarea
+              id={reasonId}
+              className="input"
+              rows={2}
+              value={reason}
+              maxLength={MAX_REASON_LENGTH}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={busy}
+            />
+            <span className="field-help">
+              Tối đa {MAX_REASON_LENGTH} ký tự. Lý do chỉ được lưu trong nhật ký hệ thống.
+            </span>
+          </div>
+        )}
+        {error && (
+          <div className="form-error" role="alert">
+            <Icon name="error" size="sm" />
+            <p>{error}</p>
+          </div>
+        )}
+      </div>
+      <div className="sf-dialog-actions">
+        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy} autoFocus>
+          Quay lại
+        </button>
+        <button type="button" className="btn btn-primary" onClick={confirm} disabled={busy}>
+          <Icon name={busy ? 'progress_activity' : drop ? 'person_off' : 'undo'} size="sm" className={busy ? 'sf-spin' : undefined} />
+          {busy ? 'Đang lưu…' : drop ? 'Ghi nhận nghỉ học' : 'Huỷ ghi nhận'}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+// Which history rows offer a UC-140 action. "Ghi nhận nghỉ học": a STUDYING row of the latest school year the student
+// has a class in – an older STUDYING row is the history kept by a promotion (business-rules §4), not a class the student
+// still has to leave. ASSUMPTION (UI only; the server accepts any STUDYING row of a year). "Huỷ ghi nhận": every
+// DROPPED row; the server refuses it while the student studies in another class of that year (MSG_ALREADY_STUDYING).
+function leaveActionOf(e, history) {
+  if (e.status === 'DROPPED') return 'restore';
+  if (e.status !== 'STUDYING') return null;
+  return history.some((other) => other.schoolYearStart > e.schoolYearStart) ? null : 'drop';
+}
+
 // Class history, newest first. A transfer leaves a TRANSFERRED row next to the new one (business-rules §4), so one
-// school year can have several entries; they are not merged.
-function ClassTimeline({ current, history }) {
+// school year can have several entries; they are not merged. onLeaveAction(mode, enrollment): UC-140 buttons.
+function ClassTimeline({ current, history, onLeaveAction }) {
   return (
     <section className="card card-outline student-detail-timeline">
       <h2 className="card-title title-sm">
@@ -208,6 +337,18 @@ function ClassTimeline({ current, history }) {
                     </div>
                   )}
                 </dl>
+                {leaveActionOf(e, history) === 'drop' && (
+                  <button type="button" className="btn btn-tertiary student-detail-leave-btn" onClick={() => onLeaveAction('drop', e)}>
+                    <Icon name="person_off" size="sm" />
+                    Ghi nhận nghỉ học
+                  </button>
+                )}
+                {leaveActionOf(e, history) === 'restore' && (
+                  <button type="button" className="btn btn-tertiary student-detail-leave-btn" onClick={() => onLeaveAction('restore', e)}>
+                    <Icon name="undo" size="sm" />
+                    Huỷ ghi nhận
+                  </button>
+                )}
               </li>
             );
           })}
@@ -347,7 +488,8 @@ function NotFound({ backTo }) {
   );
 }
 
-// SCR-08 Student Detail (UC-08 View Student Detail), School Manager only. Read only: updating is UC-09 (SCR-09,
+// SCR-08 Student Detail (UC-08 View Student Detail), School Manager only. UC-140 (30/11/2026) adds two dialogs under
+// the class history: "Ghi nhận nghỉ học" / "Huỷ ghi nhận". Otherwise read only: updating is UC-09 (SCR-09,
 // UpdateStudentPage),
 // parents UC-12 / UC-13 (SCR-12 / SCR-13), reset password and lock / unlock FE-13 (UC-100 / UC-101).
 export default function StudentDetailPage() {
@@ -365,6 +507,8 @@ export default function StudentDetailPage() {
   const [loading, setLoading] = useState(validId && !handedOver);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [leaveAction, setLeaveAction] = useState(null); // UC-140 dialog: { mode, enrollment }
+  const toast = useToast();
 
   useEffect(() => clearHandedOverDetail(), []);
 
@@ -437,7 +581,7 @@ export default function StudentDetailPage() {
           </Link>
           {/* UC-10 Transfer Student (SCR-11). Only offered while the student studies in a class this year: the
               server refuses anyone else (MSG_NO_ACTIVE_ENROLLMENT); the page itself explains it when opened directly. */}
-          {current && (
+          {current?.status === 'STUDYING' && (
             <Link
               to={`/students/${student.studentId}/transfer`}
               state={{ fromDetail: true, listSearch: location.state?.listSearch }}
@@ -469,6 +613,7 @@ export default function StudentDetailPage() {
             ) : (
               <span className="chip">Chưa xếp lớp</span>
             )}
+            {current?.status === 'DROPPED' && <span className="pill">{ENROLLMENT_LABELS.DROPPED}</span>}
             <AccountPills student={student} />
           </div>
           <ul className="student-detail-meta caption">
@@ -542,7 +687,11 @@ export default function StudentDetailPage() {
         </section>
 
         <div className="student-detail-side">
-          <ClassTimeline current={current} history={enrollmentHistory} />
+          <ClassTimeline
+            current={current}
+            history={enrollmentHistory}
+            onLeaveAction={(mode, enrollment) => setLeaveAction({ mode, enrollment })}
+          />
           <ParentsCard
             parents={parents}
             studentId={studentId}
@@ -554,6 +703,20 @@ export default function StudentDetailPage() {
           <SchoolAccountCard userId={student.userId} username={student.username} />
         </div>
       </div>
+      {leaveAction && (
+        <LeaveDialog
+          mode={leaveAction.mode}
+          enrollment={leaveAction.enrollment}
+          studentId={student.studentId}
+          studentName={student.fullName}
+          onCancel={() => setLeaveAction(null)}
+          onDone={(text) => {
+            setLeaveAction(null);
+            toast(text);
+            setAttempt((n) => n + 1); // reload: the class history and the current class changed
+          }}
+        />
+      )}
     </div>
   );
 }

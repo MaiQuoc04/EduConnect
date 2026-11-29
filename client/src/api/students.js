@@ -63,12 +63,29 @@ export async function transferStudent(studentId, toClassId, { confirmOverWarning
   return data;
 }
 
-// UC-11 POST /students/promote -> { summary: { total, promoted, skipped }, results, warnings }. Answers 200 even when
-// some students are SKIPPED (each result says why); only a problem with the whole request is an error.
-// body: { fromSchoolYearId, toSchoolYearId, groups: [{ toClassId, studentIds }], confirmOverWarning? } – no other key
-// is accepted. confirmOverWarning (27/11/2026): sent after the School Manager confirmed a 409 MSG_CLASS_OVER_WARNING.
+// UC-11 POST /students/promote -> { summary: { total, promoted, notPromoted, skipped }, results, warnings }. Answers
+// 200 even when some students are SKIPPED (each result says why); only a problem with the whole request is an error.
+// body: { fromSchoolYearId, toSchoolYearId, fromClassId, groups: [{ toClassId, studentIds }],
+// notPromoted?: [{ studentId, reason? }], confirmOverWarning? } – no other key is accepted. UC-140 (30/11/2026): every
+// STUDYING student of fromClassId not yet in the destination year is in groups or notPromoted, else 400
+// MSG_PROMOTE_INCOMPLETE (details.studentIds). confirmOverWarning (27/11/2026): sent after a 409 MSG_CLASS_OVER_WARNING.
 export async function promoteStudents(body) {
   const { data } = await api.post('/students/promote', body);
+  return data;
+}
+
+// UC-140 POST /students/:studentId/drop { schoolYearId?, reason? } -> { student, enrollment, leftGroups, warnings }.
+export async function dropStudent(studentId, { schoolYearId, reason } = {}) {
+  const { data } = await api.post(`/students/${encodeURIComponent(studentId)}/drop`, {
+    ...(schoolYearId && { schoolYearId }),
+    ...(reason && { reason }),
+  });
+  return data;
+}
+
+// UC-140 POST /students/:studentId/restore { enrollmentId } -> { student, enrollment, joinedGroups, warnings }.
+export async function restoreStudent(studentId, enrollmentId) {
+  const { data } = await api.post(`/students/${encodeURIComponent(studentId)}/restore`, { enrollmentId });
   return data;
 }
 

@@ -99,6 +99,31 @@
 .promote-students-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .promote-students .promote-students-group-select { height: 36px; width: auto; min-width: 160px; padding-right: 28px; cursor: pointer; }
 
+/* UC-140 (30/11/2026): one decision per student – two segmented radio choices; the reason field of "Không lên lớp". */
+.promote-students-count.is-missing { color: var(--amber); }
+.promote-students-decision { display: inline-flex; padding: 2px; border-radius: var(--radius-control); background: var(--graphite-100); }
+.promote-students-decision label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--graphite-600);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.promote-students-decision input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink-600); cursor: pointer; }
+.promote-students-decision label.active { background: var(--white); color: var(--ink-700); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 27, 25, 0.08); }
+.promote-students-decision label.active.leave { color: var(--graphite-900); }
+.promote-students-decision label:has(input:focus-visible) { outline: 2px solid var(--ink-600); outline-offset: 1px; }
+.promote-students .promote-students-reason { height: 36px; min-width: 200px; }
+.promote-students .table tr.is-leaving td { background: var(--graphite-50); }
+.promote-students .table tr.is-undecided td { background: var(--amber-bg); }
+.promote-students .table tr.is-undecided td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+
 /* ---------- groups ---------- */
 .promote-students-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .promote-students-group {
@@ -119,6 +144,7 @@
 
 /* ---------- confirmation ---------- */
 .promote-students-dialog-groups { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.promote-students-dialog-counts { display: grid; gap: 4px; margin: 0 0 12px; padding-left: 20px; }
 .promote-students-dialog-groups li {
   display: flex;
   flex-wrap: wrap;
@@ -134,7 +160,7 @@
 .promote-students .promote-students-result { display: grid; gap: 20px; min-width: 0; }
 /* TransferStudentPage.css is loaded after this file, so this beats its green ".transfer-student-result-head > .icon". */
 .promote-students .transfer-student-result-head > .promote-students-none { color: var(--amber); }
-.promote-students-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.promote-students-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .promote-students-summary > div {
   display: grid;
   gap: 4px;
@@ -195,6 +221,9 @@
   .promote-students-check { width: 44px; height: 44px; }
   .promote-students-check input { width: 20px; height: 20px; }
   .promote-students .promote-students-group-select { height: 44px; }
+  .promote-students-decision label { min-height: 44px; }
+  .promote-students .promote-students-reason { height: 44px; }
+  .promote-students-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .promote-students .table td { height: 52px; }
   .promote-students .promote-students-remove { height: 44px; }
   .promote-students .promote-students-add { justify-self: stretch; height: 44px; }

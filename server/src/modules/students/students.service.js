@@ -1,5 +1,6 @@
 import { pool, withTransaction } from '../../config/db.js';
-import { badRequest, notFound } from '../../utils/AppError.js';
+import { AppError, badRequest, notFound } from '../../utils/AppError.js';
+import { logActivity } from '../../utils/activityLog.js';
 import { assertFullName } from '../../utils/fullName.js';
 import { vietnameseNameOrder } from '../../utils/nameSort.js';
 import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
@@ -287,7 +288,8 @@ export async function getStudentDetail(studentId) {
   // The nickname is left out: it only means something inside its class (§4) and is shown in currentEnrollment.
   // As in UC-07, class_tracks.deleted_at is not filtered; soft-deleted classes are left out (business-rules §14).
   const { rows: enrollmentHistory } = await pool.query(
-    `SELECT ce.enrollment_id AS "enrollmentId", sy.year_name AS "schoolYearName", c.class_name AS "className",
+    `SELECT ce.enrollment_id AS "enrollmentId", sy.school_year_id AS "schoolYearId", sy.year_name AS "schoolYearName",
+            c.class_id AS "classId", c.class_name AS "className",
             gl.grade_level_name AS "gradeLevelName", t.track_name AS "trackName", ce.status,
             ce.enrolled_at AS "enrolledAt", ce.left_at AS "leftAt",
             sy.start_date AS "schoolYearStart", sy.end_date AS "schoolYearEnd", ${YEAR_STATE} AS "yearState"
@@ -433,11 +435,12 @@ export async function saveParentLinks(client, links) {
   return warnings;
 }
 
-// Locks the student row (404 when missing). Every UC-13 call and UC-10 / UC-11 lock it first, so links of the same
-// student, and a link racing a transfer, run one after the other.
+// Locks the student row (404 when missing) and returns the student's user_id. Every UC-13 call, UC-10 / UC-11 and
+// UC-140 lock it first, so links of the same student, and a link racing a transfer, run one after the other.
 async function lockStudent(client, studentId) {
-  const { rows } = await client.query('SELECT student_id FROM students WHERE student_id = $1 FOR UPDATE', [studentId]);
+  const { rows } = await client.query('SELECT user_id FROM students WHERE student_id = $1 FOR UPDATE', [studentId]);
   if (!rows[0]) throw notFound('MSG_STUDENT_NOT_FOUND', 'The student does not exist.');
+  return rows[0].user_id;
 }
 
 // UC-13 Link Parent–Student (School Manager), SCR-13. Adds one student_parents row and puts the parent into the
@@ -722,14 +725,31 @@ const GROUP_MEMBER_COLUMNS = `g.group_id AS "groupId", g.group_type AS "groupTyp
 async function moveClassGroups(client, { studentId, studentUserId, fromClassId, toClassId }) {
   // ASSUMPTION: business-rules §6 only names the student. Their linked parents (student_parents) follow them:
   // they leave the old class's GENERAL and PARENT groups and join the new class's GENERAL and PARENT groups.
-  const { rows: parentRows } = await client.query(
+  const parentUserIds = await linkedParentUserIds(client, studentId);
+  const { leftGroups } = await leaveClassGroups(client, { studentId, studentUserId, parentUserIds, classId: fromClassId });
+
+  const memberTypeByUser = new Map([[studentUserId, 'STUDENT']]);
+  for (const parentUserId of parentUserIds) memberTypeByUser.set(parentUserId, 'PARENT');
+  const { joinedGroups, warnings } = await joinClassGroups(client, toClassId, memberTypeByUser);
+
+  return { leftGroups, joinedGroups, warnings };
+}
+
+// user_id of every parent linked to the student (student_parents), in user_id order.
+async function linkedParentUserIds(client, studentId) {
+  const { rows } = await client.query(
     `SELECT p.user_id FROM student_parents sp JOIN parents p ON p.parent_id = sp.parent_id
      WHERE sp.student_id = $1 ORDER BY p.user_id`,
     [studentId],
   );
-  const parentUserIds = parentRows.map((row) => row.user_id);
+  return rows.map((row) => row.user_id);
+}
 
-  // Old class, student: leaves every group of the class.
+// A student stops studying in a class (UC-10 transfer, UC-140 leaving): inside the caller's transaction, the student
+// leaves every group of the class and the linked parents leave its GENERAL and PARENT groups (left_at, rows kept,
+// business-rules §4 / §6). Returns leftGroups with the memberType of each row.
+async function leaveClassGroups(client, { studentId, studentUserId, parentUserIds, classId }) {
+  // Student: leaves every group of the class.
   // ASSUMPTION: this includes TEAM_CHAT groups of the class (teams have "members from one class", §4).
   const { rows: studentLeft } = await client.query(
     `UPDATE group_members gm SET left_at = NOW()
@@ -737,27 +757,17 @@ async function moveClassGroups(client, { studentId, studentUserId, fromClassId, 
      WHERE g.group_id = gm.group_id AND g.class_id = $1 AND g.deleted_at IS NULL
        AND gm.user_id = $2 AND gm.left_at IS NULL
      RETURNING ${GROUP_MEMBER_COLUMNS}`,
-    [fromClassId, studentUserId],
+    [classId, studentUserId],
   );
-  // FE-04 (15/11/2026): in the old class's teams, a "… không còn trong nhóm" line, the leadership handed over when the
+  // FE-04 (15/11/2026): in the class's teams, a "… không còn trong nhóm" line, the leadership handed over when the
   // student led the team, and a team left empty is closed (business-rules §4). Shown at the next read.
   await afterRemovedFromTeams(client, studentLeft.filter((row) => row.groupType === 'TEAM_CHAT'));
 
-  // Old class, parents: leave GENERAL and PARENT, unless another of their children still studies in that class.
-  const parentsLeft = await leaveParentClassGroups(client, {
-    classId: fromClassId, parentUserIds, exceptStudentId: studentId,
-  });
+  // Parents: leave GENERAL and PARENT, unless another of their children still studies in that class.
+  const parentsLeft = await leaveParentClassGroups(client, { classId, parentUserIds, exceptStudentId: studentId });
 
-  const memberTypeByUser = new Map([[studentUserId, 'STUDENT']]);
-  for (const parentUserId of parentUserIds) memberTypeByUser.set(parentUserId, 'PARENT');
-  const { joinedGroups, warnings } = await joinClassGroups(client, toClassId, memberTypeByUser);
-
-  const withMemberType = (row) => ({ ...row, memberType: memberTypeByUser.get(row.userId) });
-  return {
-    leftGroups: [...studentLeft, ...parentsLeft].map(withMemberType),
-    joinedGroups,
-    warnings,
-  };
+  const memberType = (userId) => (userId === studentUserId ? 'STUDENT' : 'PARENT');
+  return { leftGroups: [...studentLeft, ...parentsLeft].map((row) => ({ ...row, memberType: memberType(row.userId) })) };
 }
 
 // Parents leave the GENERAL and PARENT groups of one class (left_at, row kept, business-rules §6), unless another of
@@ -928,18 +938,30 @@ export const MAX_PROMOTE_STUDENTS = 200;
 //   is refused, School Manager picks another class or fewer students; above the recommended size the request needs
 //   confirmOverWarning (MSG_CLASS_OVER_WARNING lists every class concerned).
 //
-// groups: [{ toClassId, studentIds }] (already validated by the controller: no student twice, at most
-// MAX_PROMOTE_STUDENTS). A whole-request problem (school year / class) is a 400; a student who does not qualify
-// is SKIPPED in the results and does not stop the others (UC-11 alternative flow). One transaction for the whole
-// request: every promoted student is written, or none (a skipped student is a normal result, not a rollback).
+// groups: [{ toClassId, studentIds }] and notPromoted: [{ studentId, reason }] (already validated by the controller: no
+// student twice, at most MAX_PROMOTE_STUDENTS together). A whole-request problem (school year / class / a student of
+// the source class left without a decision) is a 400; a student who does not qualify is SKIPPED in the results and
+// does not stop the others (UC-11 alternative flow). One transaction for the whole request: every promoted and every
+// left student is written, or none (a skipped student is a normal result, not a rollback).
+//
+// UC-140 (AnhNT 30/11/2026, business-rules §4): every STUDYING student of the source class gets exactly one decision –
+// promoted (a class of the next grade), repeating (a class of the same grade) or not promoted (notPromoted: recorded as
+// leaving, the same path as dropStudent). A student already enrolled in the destination year needs none. Otherwise
+// MSG_PROMOTE_INCOMPLETE lists the students missing and nothing is written. Before 30/11/2026 a student who was not
+// ticked was simply not sent and stayed STUDYING in the old year with no trace (then looked "Đã hoàn thành").
 //
 // Class groups: students join GENERAL + STUDENT of the new class, their parents GENERAL + PARENT. The old class's
-// memberships are NOT closed (no left_at): last year's groups become read only (business-rules §4), their members
-// can still read them. ASSUMPTION: "read only" is derived from the school year having ended – the schema has no
-// column for it and none is added here (to confirm with the team lead).
-// Not logged: promotion is not in the activity_logs list (business-rules §13).
-export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups, confirmOverWarning = false }) {
-  return withTransaction(async (client) => {
+// memberships of promoted students are NOT closed (no left_at): last year's groups become read only (business-rules
+// §4), their members can still read them. ASSUMPTION: "read only" is derived from the school year having ended – the
+// schema has no column for it and none is added here (to confirm with the team lead). A student who is not promoted
+// leaves the old class's groups at once (recordLeaving).
+// Not logged: promotion is not in the activity_logs list (business-rules §13); each student recorded as leaving is
+// (ENROLLMENT_DROP, after COMMIT). actor: { actorId, ip } of the School Manager, for that log.
+export async function promoteStudents(
+  { fromSchoolYearId, toSchoolYearId, fromClassId, groups, notPromoted = [], confirmOverWarning = false },
+  actor = {},
+) {
+  const outcome = await withTransaction(async (client) => {
     await resolveSchoolYearId({ schoolYearId: fromSchoolYearId }, client);
     await resolveSchoolYearId({ schoolYearId: toSchoolYearId }, client);
     const { rows: [{ inOrder }] } = await client.query(
@@ -957,6 +979,20 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
         'Students are promoted only from the school year right before the destination school year.');
     }
     await lockOpenYear(client, toSchoolYearId);
+    // The source year is NOT checked with lockOpenYear: an ended source year is the usual case (summer), and recording
+    // a student as leaving only closes a row that already exists in it (business-rules §4, UC-140 exception).
+
+    // Source class: must exist in the source year. FOR NO KEY UPDATE: a transfer into it (UC-10 takes the target class
+    // FOR SHARE) waits until this promotion is saved, so the roster checked below stays the class's roster.
+    const { rows: [fromClass] } = await client.query(
+      `SELECT class_id, class_name FROM classes
+       WHERE class_id = $1 AND school_year_id = $2 AND deleted_at IS NULL
+       FOR NO KEY UPDATE`,
+      [fromClassId, fromSchoolYearId],
+    );
+    if (!fromClass) {
+      throw badRequest('MSG_CLASS_NOT_FOUND', 'The source class does not exist in the source school year.', { fromClassId });
+    }
 
     // Target classes: must exist, not be soft-deleted and belong to the destination year. FOR SHARE: none of them
     // can be soft-deleted while the promotion runs.
@@ -976,9 +1012,18 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
         { classIds: missingClassIds });
     }
 
-    // Requested students in request order, each with its target class.
+    // Requested students in request order, each with its target class; then the students not promoted.
     const requested = groups.flatMap((group) => group.studentIds.map((studentId) => ({ studentId, toClassId: group.toClassId })));
-    const studentIds = requested.map((item) => item.studentId);
+    const requestedIds = requested.map((item) => item.studentId);
+    const notPromotedIds = notPromoted.map((item) => item.studentId);
+
+    // The STUDYING students of the source class (every one of them needs a decision).
+    const rosterOf = async () => (await client.query(
+      `SELECT student_id FROM class_enrollments WHERE class_id = $1 AND status = 'STUDYING' ORDER BY student_id`,
+      [fromClassId],
+    )).rows.map((row) => row.student_id);
+    const firstRoster = await rosterOf();
+    const studentIds = [...new Set([...requestedIds, ...notPromotedIds, ...firstRoster])];
 
     // Lock the students first, in student_id order (two School Managers promoting overlapping lists cannot
     // deadlock), as UC-10 does: a transfer of the same student waits, and the queries below then see its result.
@@ -991,6 +1036,8 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
       [studentIds],
     );
     const studentById = new Map(studentRows.map((row) => [row.student_id, row]));
+    // Read again under the locks: a transfer out of the class that was running has been saved by now.
+    const roster = await rosterOf();
 
     // Source enrollment = the STUDYING one of the source year, locked in student_id order. A student with several
     // (broken data, BR-05) uses the latest, as UC-10 does.
@@ -998,7 +1045,7 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
     // enrollment of the source year is DROPPED, or TRANSFERRED with no STUDYING row after it, is skipped; a
     // student who transferred inside the source year is promoted from the class they study in now.
     const { rows: sourceRows } = await client.query(
-      `SELECT ce.student_id, ce.class_id, c.class_name, gl.grade_level_name
+      `SELECT ce.enrollment_id, ce.student_id, ce.class_id, c.class_name, gl.grade_level_name
        FROM class_enrollments ce
        JOIN classes c ON c.class_id = ce.class_id
        JOIN grade_levels gl ON gl.grade_level_id = c.grade_level_id
@@ -1021,19 +1068,36 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
       [studentIds, toSchoolYearId],
     );
     const enrolledInTargetYear = new Set(targetYearRows.map((row) => row.student_id));
+
+    // UC-140: one decision for every STUDYING student of the source class, except those already in the destination
+    // year. Checked before anything is written.
+    const decided = new Set([...requestedIds, ...notPromotedIds]);
+    const undecided = roster.filter((studentId) => !decided.has(studentId) && !enrolledInTargetYear.has(studentId));
+    if (undecided.length) {
+      throw badRequest('MSG_PROMOTE_INCOMPLETE',
+        'Every student studying in the source class must be promoted, kept in the same grade or recorded as not promoted.',
+        { studentIds: undecided });
+    }
+
     const { rows: sameClassRows } = await client.query(
       `SELECT ce.student_id, ce.class_id FROM class_enrollments ce
        JOIN unnest($1::bigint[], $2::bigint[]) AS w(student_id, class_id)
          ON w.student_id = ce.student_id AND w.class_id = ce.class_id`,
-      [studentIds, requested.map((item) => item.toClassId)],
+      [requestedIds, requested.map((item) => item.toClassId)],
     );
     const sameClass = new Set(sameClassRows.map((row) => `${row.student_id}:${row.class_id}`));
+
+    const baseOf = (studentId) => {
+      const student = studentById.get(studentId);
+      return { studentId, studentCode: student?.student_code ?? null, fullName: student?.full_name ?? null };
+    };
+    const skipOf = (base) => (reason, message, details) => ({ ...base, status: 'SKIPPED', reason, message, ...(details && { details }) });
 
     // Decide per student. SKIPPED is checked in this order, so each student gets the first reason that applies.
     const decisions = requested.map(({ studentId, toClassId }) => {
       const student = studentById.get(studentId);
-      const base = { studentId, studentCode: student?.student_code ?? null, fullName: student?.full_name ?? null };
-      const skip = (reason, message, details) => ({ ...base, status: 'SKIPPED', reason, message, ...(details && { details }) });
+      const base = baseOf(studentId);
+      const skip = skipOf(base);
       if (!student) return skip('SKIP_STUDENT_NOT_FOUND', 'The student does not exist.');
       const source = sourceByStudent.get(studentId);
       if (!source) {
@@ -1057,6 +1121,24 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
       return { ...base, status: 'PROMOTED', toClassId, userId: student.user_id, fromClassName: source.class_name };
     });
     const toPromote = decisions.filter((decision) => decision.status === 'PROMOTED');
+
+    // Students not promoted (UC-140). ASSUMPTION: only a student STUDYING in the source class itself can be recorded
+    // as leaving here (anyone else is SKIP_NO_ACTIVE_ENROLLMENT), and not one already enrolled in the destination year
+    // (SKIP_ALREADY_ENROLLED) – closing the old year's row of a student placed next year would be a contradiction.
+    const leavingDecisions = notPromoted.map(({ studentId, reason }) => {
+      const student = studentById.get(studentId);
+      const skip = skipOf(baseOf(studentId));
+      if (!student) return skip('SKIP_STUDENT_NOT_FOUND', 'The student does not exist.');
+      const source = sourceByStudent.get(studentId);
+      if (!source || source.class_id !== fromClassId) {
+        return skip('SKIP_NO_ACTIVE_ENROLLMENT', 'The student is not studying in the source class.');
+      }
+      if (enrolledInTargetYear.has(studentId)) {
+        return skip('SKIP_ALREADY_ENROLLED', 'The student already has an enrollment in the destination school year.');
+      }
+      return { ...baseOf(studentId), status: 'DROPPED', userId: student.user_id, leaveReason: reason, fromClassName: source.class_name };
+    });
+    const toDrop = leavingDecisions.filter((decision) => decision.status === 'DROPPED');
 
     // Class size settings (FE-04 checkClassSize), counting the students promoted into each class now.
     const { rows: sizeRows } = await client.query(
@@ -1117,13 +1199,183 @@ export async function promoteStudents({ fromSchoolYearId, toSchoolYearId, groups
       }
     }
 
-    const results = decisions.map(({ toClassId, userId, ...decision }) => (decision.status === 'PROMOTED'
-      ? { ...decision, toClassName: classNameById.get(toClassId), enrollmentId: enrollmentIdByStudent.get(decision.studentId) }
-      : decision));
+    // UC-140: the students not promoted, one after the other (a parent of two of them leaves the class groups only
+    // with the second one). The old class's missing-group warnings are not passed on: nobody had to join there.
+    const droppedByStudent = new Map();
+    for (const decision of toDrop) {
+      droppedByStudent.set(decision.studentId, await recordLeaving(client, {
+        studentId: decision.studentId, studentUserId: decision.userId, schoolYearId: fromSchoolYearId,
+      }));
+    }
+
+    const results = [
+      ...decisions.map(({ toClassId, userId, ...decision }) => (decision.status === 'PROMOTED'
+        ? { ...decision, toClassName: classNameById.get(toClassId), enrollmentId: enrollmentIdByStudent.get(decision.studentId) }
+        : decision)),
+      ...leavingDecisions.map(({ userId, leaveReason, ...decision }) => (decision.status === 'DROPPED'
+        ? { ...decision, enrollmentId: droppedByStudent.get(decision.studentId).enrollment.enrollmentId }
+        : decision)),
+    ];
     return {
-      summary: { total: results.length, promoted: toPromote.length, skipped: results.length - toPromote.length },
-      results,
-      warnings,
+      response: {
+        summary: {
+          total: results.length,
+          promoted: toPromote.length,
+          notPromoted: toDrop.length,
+          skipped: results.length - toPromote.length - toDrop.length,
+        },
+        results,
+        warnings,
+      },
+      drops: toDrop.map((decision) => ({
+        studentId: decision.studentId,
+        reason: decision.leaveReason ?? null,
+        enrollment: droppedByStudent.get(decision.studentId).enrollment,
+      })),
     };
   });
+  for (const drop of outcome.drops) logLeaving('ENROLLMENT_DROP', drop, actor);
+  return outcome.response;
+}
+
+// --- UC-140 ----------------------------------------------------------------------------------------------------
+
+// UC-140 Record / Undo Student Leaving (School Manager; AnhNT 30/11/2026, business-rules §4). No schema change:
+// class_enrollments.status already allows DROPPED (v0.3 CHECK); the reason is only written to activity_logs.
+// Recording a student as leaving is allowed in a school year that has ended – a deliberate exception to "an ended
+// year is read only": it only closes a row that already exists, creates nothing in that year, and grades and
+// attendance are not touched. So lockOpenYear is not called.
+
+// The core of UC-140 inside the caller's transaction (dropStudent and promoteStudents' notPromoted); the caller has
+// locked the student row. The first half of transferStudent: the STUDYING enrollment of the year becomes DROPPED
+// (left_at = NOW(), row kept with its grades and attendance), the student leaves every group of that class (teams
+// included: system line, leadership handed over, empty team closed) and the linked parents leave its GENERAL and
+// PARENT groups (unless another child still studies there; a parent who teaches the class keeps GENERAL).
+// Without the group step a student who left would still read the class feed and chat (members are read from
+// group_members.left_at, groups.service.js). Returns { enrollment, leftGroups, warnings }.
+async function recordLeaving(client, { studentId, studentUserId, schoolYearId }) {
+  const { rows: fromRows } = schoolYearId
+    ? await client.query(
+      `SELECT ce.enrollment_id, ce.class_id, c.class_name, c.school_year_id
+       FROM class_enrollments ce
+       JOIN classes c ON c.class_id = ce.class_id
+       WHERE ce.student_id = $1 AND ce.status = 'STUDYING' AND c.school_year_id = $2 AND c.deleted_at IS NULL
+       ORDER BY ce.enrolled_at DESC, ce.enrollment_id DESC
+       FOR UPDATE OF ce`,
+      [studentId, schoolYearId],
+    )
+    : { rows: [] };
+  const from = fromRows[0];
+  if (!from) {
+    throw badRequest('MSG_NO_ACTIVE_ENROLLMENT', 'The student is not studying in any class this school year.');
+  }
+
+  const { rows: [enrollment] } = await client.query(
+    `UPDATE class_enrollments SET status = 'DROPPED', left_at = NOW()
+     WHERE enrollment_id = $1
+     RETURNING enrollment_id AS "enrollmentId", class_id AS "classId", status, left_at AS "leftAt"`,
+    [from.enrollment_id],
+  );
+
+  const parentUserIds = await linkedParentUserIds(client, studentId);
+  const { leftGroups } = await leaveClassGroups(client, { studentId, studentUserId, parentUserIds, classId: from.class_id });
+  const memberTypes = parentUserIds.length ? ['STUDENT', 'PARENT'] : ['STUDENT'];
+  const warnings = (await classGroupWarnings(client, from.class_id, memberTypes))
+    .map((warning) => ({ ...warning, details: { ...warning.details, classId: from.class_id, className: from.class_name } }));
+
+  return {
+    enrollment: { ...enrollment, className: from.class_name, schoolYearId: from.school_year_id },
+    leftGroups,
+    warnings,
+  };
+}
+
+// Business-rules §13 (UC-140): ENROLLMENT_DROP / ENROLLMENT_DROP_UNDO, written after COMMIT through the pool and not
+// awaited (fire-and-forget): a failed log never undoes a saved change. reason only for ENROLLMENT_DROP.
+function logLeaving(action, { studentId, reason, enrollment }, { actorId = null, ip = null } = {}) {
+  logActivity({
+    userId: actorId,
+    action,
+    targetType: 'ENROLLMENT',
+    targetId: enrollment.enrollmentId,
+    detail: {
+      studentId,
+      classId: enrollment.classId,
+      schoolYearId: enrollment.schoolYearId,
+      ...(action === 'ENROLLMENT_DROP' && { reason: reason ?? null }),
+    },
+    ip,
+  }).catch((err) => console.error(`[students] ${action} log for enrollment #${enrollment.enrollmentId} not written:`, err?.message));
+}
+
+// UC-140 Record Student Leaving: the student's STUDYING enrollment of schoolYearId (default: the current year,
+// resolveSchoolYearId) becomes DROPPED and the student and parents leave the class groups (recordLeaving).
+// reason (optional, ≤ 255) goes to activity_logs only. Returns { student, enrollment, leftGroups, warnings }.
+export async function dropStudent(studentId, { schoolYearId, reason } = {}, actor = {}) {
+  const result = await withTransaction(async (client) => {
+    const studentUserId = await lockStudent(client, studentId);
+    const yearId = await resolveSchoolYearId({ schoolYearId }, client);
+    const { enrollment, leftGroups, warnings } = await recordLeaving(client, { studentId, studentUserId, schoolYearId: yearId });
+    return { student: await findStudent(studentId, client), enrollment, leftGroups, warnings };
+  });
+  logLeaving('ENROLLMENT_DROP', { studentId, reason, enrollment: result.enrollment }, actor);
+  return result;
+}
+
+// UC-140 Undo Student Leaving: a DROPPED enrollment of this student becomes STUDYING again (left_at cleared) and the
+// student (STUDENT) and linked parents (PARENT) get their old class group rows back (joinClassGroups reopens the
+// latest row instead of adding one). Teams are not rejoined: the student was taken out of them like in a transfer.
+// Refused while the student studies in another class of the same year (BR-05): 409 MSG_ALREADY_STUDYING.
+// ASSUMPTION: the class size is not checked – undoing puts back a student the class had before. An ended year is
+// allowed, like recording the leaving. An enrollment that is not this student's (or of a soft-deleted class) is
+// MSG_INVALID_PARAM (field enrollmentId).
+export async function restoreStudent(studentId, { enrollmentId }, actor = {}) {
+  const result = await withTransaction(async (client) => {
+    const studentUserId = await lockStudent(client, studentId);
+    const { rows: [target] } = await client.query(
+      `SELECT ce.enrollment_id, ce.status, ce.class_id, c.class_name, c.school_year_id
+       FROM class_enrollments ce
+       JOIN classes c ON c.class_id = ce.class_id
+       WHERE ce.enrollment_id = $1 AND ce.student_id = $2 AND c.deleted_at IS NULL
+       FOR UPDATE OF ce`,
+      [enrollmentId, studentId],
+    );
+    if (!target) {
+      throw badRequest('MSG_INVALID_PARAM', 'This enrollment does not belong to the student.', { field: 'enrollmentId' });
+    }
+    if (target.status !== 'DROPPED') {
+      throw badRequest('MSG_ENROLLMENT_NOT_DROPPED', 'The enrollment is not recorded as left.');
+    }
+    const { rows: [other] } = await client.query(
+      `SELECT c.class_name FROM class_enrollments ce JOIN classes c ON c.class_id = ce.class_id
+       WHERE ce.student_id = $1 AND ce.status = 'STUDYING' AND c.school_year_id = $2 AND c.deleted_at IS NULL
+         AND ce.enrollment_id <> $3
+       LIMIT 1`,
+      [studentId, target.school_year_id, enrollmentId],
+    );
+    if (other) {
+      throw new AppError(409, 'MSG_ALREADY_STUDYING', 'The student studies in another class of this school year.',
+        { className: other.class_name });
+    }
+
+    const { rows: [enrollment] } = await client.query(
+      `UPDATE class_enrollments SET status = 'STUDYING', left_at = NULL
+       WHERE enrollment_id = $1
+       RETURNING enrollment_id AS "enrollmentId", class_id AS "classId", status, enrolled_at AS "enrolledAt"`,
+      [enrollmentId],
+    );
+
+    const memberTypeByUser = new Map([[studentUserId, 'STUDENT']]);
+    for (const parentUserId of await linkedParentUserIds(client, studentId)) memberTypeByUser.set(parentUserId, 'PARENT');
+    const { joinedGroups, warnings } = await joinClassGroups(client, target.class_id, memberTypeByUser);
+
+    return {
+      student: await findStudent(studentId, client),
+      enrollment: { ...enrollment, className: target.class_name, schoolYearId: target.school_year_id },
+      joinedGroups,
+      warnings: warnings.map((w) => ({ ...w, details: { ...w.details, classId: target.class_id, className: target.class_name } })),
+    };
+  });
+  logLeaving('ENROLLMENT_DROP_UNDO', { studentId, enrollment: result.enrollment }, actor);
+  return result;
 }
