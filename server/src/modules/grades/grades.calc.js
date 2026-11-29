@@ -65,6 +65,8 @@ export const LEVELS = ['GOOD', 'FAIR', 'PASS', 'FAIL']; // Tốt, Khá, Đạt, 
  *   FAIL (Chưa đạt): otherwise
  * Subjects assessed by comments (27/11/2026) add: Tốt and Khá need every comment subject Đạt; Đạt allows at most one
  * comment subject Chưa đạt. "At least 6 subjects" counts the scored subjects.
+ * Article 9, clause 3 (29/11/2026): when ONE subject alone puts the level two or more steps below the Tốt / Khá the
+ * student would otherwise have, the level is raised by one step.
  * ASSUMPTION (FE-11 owner, 23/11/2026): with fewer than 6 scored subjects, "at least 6" means "all of them".
  * @param {(number|string|null)[]} subjectAverages rounded averages of every scored subject of the period
  * @param {('PASS'|'FAIL'|null)[]} commentResults result of every subject assessed by comments in the period
@@ -75,6 +77,20 @@ export function academicLevel(subjectAverages, commentResults = []) {
   const results = commentResults.map((r) => (RESULTS.includes(r) ? r : null));
   if (!values.length && !results.length) return null;
   if (values.some((v) => v === null) || results.some((r) => r === null)) return null;
+
+  const level = baseLevel(values, results);
+  const rank = LEVELS.indexOf(level);
+  // The level the student would have if one subject alone had been fine (10, or Đạt for a comment subject).
+  const withoutOne = [
+    ...values.map((_, i) => baseLevel(values.with(i, 10), results)),
+    ...results.map((_, i) => baseLevel(values, results.with(i, 'PASS'))),
+  ];
+  const droppedByOne = withoutOne.some((other) => ['GOOD', 'FAIR'].includes(other) && rank - LEVELS.indexOf(other) >= 2);
+  return droppedByOne ? LEVELS[rank - 1] : level;
+}
+
+// Article 9, clause 2: the level from the table alone, before the one-subject adjustment of clause 3.
+function baseLevel(values, results) {
   const failed = results.filter((r) => r === 'FAIL').length;
   const need = Math.min(6, values.length);
   const atLeast = (min) => values.filter((v) => v >= min).length;
@@ -153,14 +169,15 @@ export function missingSlots(components, scores) {
 }
 
 /**
- * Reads a score typed by a user ("8", "8.5", "8,5", 8.25) for UC-83 / UC-84.
+ * Reads a score typed by a user ("8", "8.5", "8,5") for UC-83 / UC-84: at most 1 decimal (Circular 22, Article 5.3b);
+ * a trailing zero ("8.50") is the same number.
  * @returns {{ok:true, value:number|null} | {ok:false}} value null = empty (clear in UC-83, keep in UC-84)
  */
 export function parseScore(input) {
   if (input === null || input === undefined) return { ok: true, value: null };
   const text = String(input).trim().replace(',', '.');
   if (text === '') return { ok: true, value: null };
-  if (!/^\d{1,2}(\.\d{1,2})?$/.test(text)) return { ok: false };
+  if (!/^\d{1,2}(\.\d0?)?$/.test(text)) return { ok: false };
   const value = Number(text);
   return value >= 0 && value <= 10 ? { ok: true, value } : { ok: false };
 }
