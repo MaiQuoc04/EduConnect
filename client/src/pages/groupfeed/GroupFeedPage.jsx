@@ -51,10 +51,12 @@ const EMPTY_TEXT = {
 };
 
 // What the reader would notice on the page: which posts, in which order and state (not the like / comment counts).
-const signature = (data) =>
-  `${data.total}|${data.items
-    .map((p) => `${p.postId}:${p.isPinned ? 1 : 0}:${p.isHidden ? 1 : 0}:${p.approvalStatus}:${p.updatedAt ?? ''}:${p.createdAt}`)
-    .join(',')}`;
+const itemSignature = (p) =>
+  `${p.postId}:${p.isPinned ? 1 : 0}:${p.isHidden ? 1 : 0}:${p.approvalStatus}:${p.updatedAt ?? ''}:${p.createdAt}`;
+const signature = (data) => `${data.total}|${data.items.map(itemSignature).join(',')}`;
+// The fresh page only adds posts after the ones on screen (nothing above them moved or changed).
+const onlyAdded = (old, fresh) =>
+  fresh.total >= old.total && old.items.every((p, i) => fresh.items[i] && itemSignature(fresh.items[i]) === itemSignature(p));
 
 export default function GroupFeedPage() {
   const g = useOutletContext(); // FeedGuard already checked that this group has a feed the viewer may read
@@ -116,7 +118,10 @@ function Feed({ g }) {
     setPage(1);
   };
 
-  // Real time: a signal never changes the list under the reader; when the same page reads differently, the pill shows.
+  // Real time: a signal never moves the list under the reader; when the same page reads differently, the pill shows.
+  // 29/11/2026: the tab counters (Chờ duyệt, Bài của tôi…) follow at once – numbers move nothing – and the pending
+  // queue takes new posts in place: it is first sent first, so they only ever join after the posts on screen.
+  const [liveCounts, setLiveCounts] = useState(null); // { base: the data they were read for, counts }
   const latest = useRef({ view, page, state });
   useEffect(() => {
     latest.current = { view, page, state };
@@ -125,7 +130,14 @@ function Feed({ g }) {
     const { view: v, page: p, state: s } = latest.current;
     if (!s.data || s.loading) return false; // a load is on its way and will be fresh
     const fresh = await listGroupPosts(g.groupId, { view: v, page: p, pageSize: PAGE_SIZE });
-    return latest.current.state === s && signature(fresh) !== signature(s.data);
+    if (latest.current.state !== s) return false;
+    setLiveCounts({ base: s.data, counts: fresh.counts });
+    if (signature(fresh) === signature(s.data)) return false;
+    if (v === 'pending' && onlyAdded(s.data, fresh)) {
+      setState((cur) => (cur === s ? { ...cur, data: fresh } : cur));
+      return false;
+    }
+    return true;
   }, state.data);
   useGroupFeedSignals(socket, g.groupId, () => schedule());
   useLiveRefresh(socket, () => schedule(0));
@@ -143,7 +155,7 @@ function Feed({ g }) {
 
   const data = state.data;
   const info = data?.group;
-  const counts = data?.counts ?? {};
+  const counts = (liveCounts?.base === data ? liveCounts.counts : data?.counts) ?? {};
   const tabs = [
     { key: 'feed', label: 'Bảng tin' },
     ...(counts.mine || view === 'mine' ? [{ key: 'mine', label: 'Bài của tôi', count: counts.mine }] : []),
