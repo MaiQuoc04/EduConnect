@@ -451,7 +451,7 @@ const ERROR_MESSAGES = {
   MSG_GRADES_TOO_MANY: 'Quá nhiều thay đổi trong một lần lưu.',
   MSG_GRADES_CELL_INVALID: 'Có ô điểm không thuộc sổ điểm này. Vui lòng tải lại trang.',
   MSG_GRADES_STUDENT_LEFT: 'Học sinh đã rời lớp, điểm chỉ được xem.',
-  MSG_SCORE_INVALID: 'Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.',
+  MSG_SCORE_INVALID: 'Điểm phải từ 0 đến 10, tối đa 1 chữ số thập phân.',
   MSG_RESULT_INVALID: 'Kết quả phải là Đạt hoặc Chưa đạt.',
   MSG_GRADES_INCOMPLETE: ({ count, assessmentType } = {}) =>
     `Chưa chốt được: ${count ?? 'một số'} học sinh đang học còn thiếu ${assessmentType === 'COMMENT' ? 'lần đánh giá' : 'điểm'}.`,

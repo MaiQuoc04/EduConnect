@@ -175,7 +175,7 @@ export default function GradeEntryPage() {
           <h1 className="headline-lg">Nhập điểm</h1>
           <p>
             Sổ điểm các lớp và môn bạn đang được phân công dạy.{' '}
-            {comment ? 'Môn đánh giá bằng nhận xét: mỗi lần đánh giá chọn Đạt hoặc Chưa đạt.' : 'Điểm từ 0 đến 10, tối đa 2 chữ số thập phân.'}
+            {comment ? 'Môn đánh giá bằng nhận xét: mỗi lần đánh giá chọn Đạt hoặc Chưa đạt.' : 'Điểm từ 0 đến 10, tối đa 1 chữ số thập phân.'}
           </p>
         </div>
       </div>

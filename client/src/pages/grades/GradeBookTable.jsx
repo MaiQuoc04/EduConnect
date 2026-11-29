@@ -76,7 +76,7 @@ export default function GradeBookTable({ book, edits = {}, onEdit, editable }) {
                     const typed = edits[key];
                     const shown = typed ?? saved;
                     const label = `${s.fullName} – ${slotLabel(c, attempt)}`;
-                    const className = `score-input${typed !== undefined ? ' changed' : ''}${valid(shown) ? '' : ' invalid'}`;
+                    const className = `score-input${typed !== undefined ? ' changed' : ''}${typed === undefined || valid(shown) ? '' : ' invalid'}`;
                     let cell = <span className="score-value">{saved}</span>;
                     if (editable && !left && comment) {
                       cell = (

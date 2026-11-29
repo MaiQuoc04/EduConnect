@@ -8,11 +8,11 @@ export function fmtScore(value) {
 // "8,5" / "8.5" -> "8.5" for the API; '' stays '' (= clear).
 export const toApiScore = (text) => String(text ?? '').trim().replace(',', '.');
 
-// Same rule as the server (grades.calc.js parseScore): 0–10, at most 2 decimals; '' is allowed (empty).
+// Same rule as the server (grades.calc.js parseScore): 0–10, at most 1 decimal (Circular 22); '' is allowed (empty).
 export function validScore(text) {
   const t = toApiScore(text);
   if (t === '') return true;
-  return /^\d{1,2}(\.\d{1,2})?$/.test(t) && Number(t) <= 10;
+  return /^\d{1,2}(\.\d0?)?$/.test(t) && Number(t) <= 10;
 }
 
 // Same rounding as the server (grades.calc.js roundScore, Circular 22): 1 decimal, half up, without binary noise.

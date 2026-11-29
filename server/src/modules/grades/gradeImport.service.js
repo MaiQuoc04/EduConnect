@@ -105,7 +105,7 @@ export async function buildTemplate(params, user) {
           `Các cột đánh giá: ${book.components.map((c) => `${c.name} (${c.scoreCount} lần)`).join('; ')}.`,
         ]
       : [
-          'Điểm từ 0 đến 10, tối đa 2 chữ số thập phân (dấu chấm hoặc dấu phẩy), ví dụ 8 hoặc 7,5.',
+          'Điểm từ 0 đến 10, tối đa 1 chữ số thập phân (dấu chấm hoặc dấu phẩy), ví dụ 8 hoặc 7,5.',
           'Ô để trống: giữ nguyên điểm đang có. Muốn xoá một điểm, hãy xoá trên màn hình Nhập điểm.',
           'Chỉ học sinh đang học trong lớp mới được nhập; mã học sinh phải đúng với danh sách lớp.',
           `Các cột điểm: ${book.components.map((c) => `${c.name} (hệ số ${c.weight}, ${c.scoreCount} lần)`).join('; ')}.`,
@@ -223,12 +223,14 @@ function analyse(rows, { components, enrollments, scores }) {
     for (const col of columns) {
       const text = values[col.key];
       const parsed = comment ? parseResult(text) : parseScore(text);
+      const oldValue = enrollment ? (current.get(`${enrollment.enrollmentId}:${col.componentId}:${col.attemptNo}`) ?? null) : null;
       if (!parsed.ok) {
+        // A score saved before the 1-decimal rule (e.g. 7.25) sent back unchanged is kept, not an error.
+        if (!comment && oldValue !== null && Number(String(text).trim().replace(',', '.')) === oldValue) continue;
         errors.push({ code: comment ? 'RESULT_INVALID' : 'SCORE_INVALID', column: col.header, value: text });
         continue;
       }
       if (parsed.value === null || !enrollment) continue; // empty cell = keep
-      const oldValue = current.get(`${enrollment.enrollmentId}:${col.componentId}:${col.attemptNo}`) ?? null;
       if (oldValue !== parsed.value) {
         changes.push({
           column: col.header,
