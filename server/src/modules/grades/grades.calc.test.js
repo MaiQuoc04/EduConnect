@@ -77,11 +77,12 @@ describe('academicLevel (Circular 22, Article 9)', () => {
   });
   it('FAIR: every subject >= 5.0 and at least 6 subjects >= 6.5', () => {
     assert.equal(academicLevel(eight([6.5, 6.5, 6.5, 6.5, 6.5, 6.5], 5)), 'FAIR');
-    assert.equal(academicLevel(eight([9, 9, 9, 9, 9, 9, 9], 4.9)), 'PASS'); // one subject below 5.0
+    assert.equal(academicLevel(eight([9, 9, 9, 9, 9, 9, 9], 4.9)), 'FAIR'); // clause 3: Đạt by one subject, raised to Khá
   });
   it('PASS: at least 6 subjects >= 5.0 and none below 3.5', () => {
     assert.equal(academicLevel(eight([5, 5, 5, 5, 5, 5], 3.5)), 'PASS');
-    assert.equal(academicLevel(eight([9, 9, 9, 9, 9, 9, 9], 3.4)), 'FAIL'); // a subject below 3.5
+    assert.equal(academicLevel(eight([9, 9, 9, 9, 9, 9, 9], 3.4)), 'PASS'); // clause 3: Chưa đạt by one subject, raised to Đạt
+    assert.equal(academicLevel([9, 9, 9, 9, 9, 9, 3.4, 3.4]), 'FAIL'); // two subjects below 3.5
     assert.equal(academicLevel(eight([5, 5, 5, 5, 5], 4.9)), 'FAIL'); // only 5 subjects >= 5.0
   });
   it('is null while a subject has no average, or without subjects', () => {
@@ -120,10 +121,11 @@ describe('missingSlots', () => {
 });
 
 describe('parseScore', () => {
-  it('accepts 0–10 with up to 2 decimals, dot or comma', () => {
+  it('accepts 0–10 with at most 1 decimal, dot or comma', () => {
     assert.deepEqual(parseScore('8'), { ok: true, value: 8 });
     assert.deepEqual(parseScore('8,5'), { ok: true, value: 8.5 });
-    assert.deepEqual(parseScore(' 7.25 '), { ok: true, value: 7.25 });
+    assert.deepEqual(parseScore(' 7.5 '), { ok: true, value: 7.5 });
+    assert.deepEqual(parseScore('8.50'), { ok: true, value: 8.5 });
     assert.deepEqual(parseScore(10), { ok: true, value: 10 });
     assert.deepEqual(parseScore('0'), { ok: true, value: 0 });
   });
@@ -132,7 +134,7 @@ describe('parseScore', () => {
     assert.deepEqual(parseScore(null), { ok: true, value: null });
   });
   it('refuses anything else', () => {
-    for (const bad of ['10.5', '11', '-1', 'abc', '8.123', '8..5', '1e1']) assert.equal(parseScore(bad).ok, false, bad);
+    for (const bad of ['10.5', '11', '-1', 'abc', '7.25', '8,05', '8.123', '8..5', '1e1']) assert.equal(parseScore(bad).ok, false, bad);
   });
 });
 
@@ -199,7 +201,7 @@ describe('comment subjects (Đạt / Chưa đạt)', () => {
   it('academic level: Tốt / Khá need every comment subject Đạt', () => {
     const good = [8, 8, 8, 8, 8, 8, 7];
     assert.equal(academicLevel(good, ['PASS', 'PASS']), 'GOOD');
-    assert.equal(academicLevel(good, ['PASS', 'FAIL']), 'PASS'); // one Chưa đạt: at most Đạt
+    assert.equal(academicLevel(good, ['PASS', 'FAIL']), 'FAIR'); // clause 3: Đạt by one comment subject, raised to Khá
     assert.equal(academicLevel([7, 7, 7, 7, 7, 7, 5], ['PASS']), 'FAIR');
     assert.equal(academicLevel([7, 7, 7, 7, 7, 7, 5], ['FAIL']), 'PASS');
   });
@@ -215,5 +217,33 @@ describe('comment subjects (Đạt / Chưa đạt)', () => {
     assert.equal(academicLevel([8, 8, 8, 8, 8, null], ['PASS']), null);
     assert.equal(academicLevel([], []), null);
     assert.equal(academicLevel([], ['PASS']), 'GOOD'); // only comment subjects (edge case)
+  });
+});
+
+// Circular 22, Article 9, clause 3: one subject alone must not pull the level down two steps or more.
+describe('academicLevel: one-subject adjustment', () => {
+  const sevenGood = [9, 9, 9, 9, 9, 9, 9];
+  const sevenFair = [7, 7, 7, 7, 7, 7, 7];
+
+  it('one step below Tốt is not adjusted', () => {
+    assert.equal(academicLevel([...sevenGood, 6]), 'FAIR');
+  });
+
+  it('two or three steps below is raised by exactly one step', () => {
+    assert.equal(academicLevel([...sevenGood, 4.9]), 'FAIR');
+    assert.equal(academicLevel([...sevenGood, 3.4]), 'PASS');
+    assert.equal(academicLevel(sevenGood, ['FAIL']), 'FAIR');
+  });
+
+  it('students at Khá otherwise', () => {
+    assert.equal(academicLevel(sevenFair, ['FAIL']), 'PASS'); // one step: stays
+    assert.equal(academicLevel([...sevenFair, 4.9]), 'PASS'); // one step: stays
+    assert.equal(academicLevel([...sevenFair, 3]), 'PASS'); // two steps: raised from Chưa đạt
+  });
+
+  it('two subjects pulling down are not adjusted', () => {
+    assert.equal(academicLevel([9, 9, 9, 9, 9, 9, 4.9, 4.9]), 'PASS');
+    assert.equal(academicLevel(sevenGood, ['FAIL', 'FAIL']), 'FAIL');
+    assert.equal(academicLevel([...sevenGood, 4.9], ['FAIL']), 'PASS');
   });
 });

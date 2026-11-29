@@ -142,7 +142,7 @@ function readChanges(list, components, enrollments) {
       });
     }
     if (!parsed.ok) {
-      throw badRequest('MSG_SCORE_INVALID', 'A score must be from 0 to 10 with at most 2 decimals.', {
+      throw badRequest('MSG_SCORE_INVALID', 'A score must be from 0 to 10 with at most 1 decimal.', {
         enrollmentId: enrollment.enrollmentId,
         componentId: component.componentId,
         attemptNo,

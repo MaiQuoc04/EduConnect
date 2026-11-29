@@ -8,11 +8,20 @@ export function fmtScore(value) {
 // "8,5" / "8.5" -> "8.5" for the API; '' stays '' (= clear).
 export const toApiScore = (text) => String(text ?? '').trim().replace(',', '.');
 
-// Same rule as the server (grades.calc.js parseScore): 0–10, at most 2 decimals; '' is allowed (empty).
+// Same rule as the server (grades.calc.js parseScore): 0–10, at most 1 decimal (Circular 22); '' is allowed (empty).
 export function validScore(text) {
   const t = toApiScore(text);
   if (t === '') return true;
-  return /^\d{1,2}(\.\d{1,2})?$/.test(t) && Number(t) <= 10;
+  return /^\d{1,2}(\.\d0?)?$/.test(t) && Number(t) <= 10;
+}
+
+// Why a typed score is refused, in words ('' when it is valid).
+export function scoreProblem(text) {
+  if (validScore(text)) return '';
+  const t = toApiScore(text);
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return 'Điểm phải là số';
+  if (Number(t) < 0 || Number(t) > 10) return 'Điểm từ 0 đến 10';
+  return 'Điểm tối đa 1 số thập phân';
 }
 
 // Same rounding as the server (grades.calc.js roundScore, Circular 22): 1 decimal, half up, without binary noise.
