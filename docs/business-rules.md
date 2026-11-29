@@ -296,10 +296,10 @@ Boundaries that are easy to get wrong:
   (`groups.created_by`); SA and SM cannot.
 - Student **nickname** (max 50 characters) is set by the homeroom teacher only and shown only inside that class:
   to the members of the class's groups and to the School Manager (never in the teacher group or outside the class).
-- **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–49
-  others from the same class (3–50 people), no locked accounts; name 2–100 characters, not unique. After that
+- **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–54
+  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique. After that
   **only the leader adds and removes members** (Khanh's decision 17/11/2026, replaces "nobody adds or removes
-  members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 50; a
+  members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 55; a
   removed member loses the team at once and can be added again (then sees the whole history, §6); the leader cannot
   remove themselves (they leave). Lines "A đã thêm B vào nhóm" / "A đã xoá B khỏi nhóm". **Team leader** (agreed by the lead 15/11/2026, replaces "a team has no admin"):
   the creator is the leader (`groups.leader_id`); the leader's only rights are to **hand the leadership over** to
