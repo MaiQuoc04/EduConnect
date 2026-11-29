@@ -199,3 +199,14 @@
   .student-detail-parent-list > .student-detail-parents-more { width: 100%; height: 44px; justify-self: stretch; }
   .student-detail-missing .btn { width: 100%; height: 44px; }
 }
+
+/* UC-140 Record / Undo Student Leaving (30/11/2026): one button under a history row and its dialog (.sf-dialog, styles.css). */
+.student-detail-timeline .student-detail-leave-btn { height: 32px; margin-top: 4px; padding: 0 8px; }
+.student-detail-leave-dialog { max-width: 480px; }
+.student-detail-leave-effects { display: grid; gap: 4px; margin: 12px 0 0; padding-left: 20px; color: var(--graphite-600); }
+.student-detail-leave-reason { margin-top: 16px; }
+.student-detail-leave-reason textarea { resize: vertical; min-height: 64px; }
+.student-detail-leave-dialog .form-error { margin-top: 12px; }
+@media (max-width: 640px) {
+  .student-detail-timeline .student-detail-leave-btn { height: 44px; }
+}

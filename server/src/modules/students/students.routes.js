@@ -24,6 +24,10 @@ router.patch('/:studentId', requireAuth, requireRole('SCHOOL_MANAGER'), ctrl.upd
 // A business action (old enrollment TRANSFERRED + new enrollment), not a field update, so POST on a sub-resource.
 // permissions.md "Enrollment – Transfer / promote": School Manager only.
 router.post('/:studentId/transfer', requireAuth, requireRole('SCHOOL_MANAGER'), ctrl.transfer); // UC-10
+// Same kind of business action (enrollment DROPPED / back to STUDYING + class groups). permissions.md
+// "Enrollment – Transfer / promote / drop / restore": School Manager only.
+router.post('/:studentId/drop', requireAuth, requireRole('SCHOOL_MANAGER'), ctrl.drop); // UC-140
+router.post('/:studentId/restore', requireAuth, requireRole('SCHOOL_MANAGER'), ctrl.restore); // UC-140
 // permissions.md "Parent–student link": School Manager only.
 router.get('/:studentId/parents', requireAuth, requireRole('SCHOOL_MANAGER'), ctrl.parents); // UC-12
 // Link = new student_parents row; unlink = hard delete of that row (business-rules §14). School Manager only.
