@@ -29,6 +29,37 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Three branches merged into `develop` (29/11/2026, by the lead, pushed; all changes of Dung and Linh accepted):**
+  merged in this order with `--no-ff`, no conflicts. Checked by the lead before the merge on the combined result:
+  server `npm test` 114/114 pass (the 6 suites that need the local test DB – grade book, saveStructure limits,
+  importAccounts, addRole, lock one role, planUsernames – were SKIPPED: `dev-local-db.js` failed at initdb on this
+  machine, this time also from an ASCII path), every server module loads, client `npm run build` passes; not clicked
+  through in a browser.
+  - **FE-10 (Dung) `feature/fe-10-period-times-week-editor`, merge `448a041`:** UC-122 / SCR-81 the School Manager sets
+    the break after each period in the "Nghỉ sau tiết" column (0–30 minutes, ASSUMPTION; the last period of a session
+    has none); SCR-28 / SCR-30 editor week by week with the week picker of "Xem theo tuần" (shows the timetable in
+    force in the chosen week); auto scheduling screen without the "HK này" / "Phòng" columns, class type on each class
+    chip, one "Tiết/tuần" column per class type. Docs: business-rules §10, screens SCR-30 / SCR-81, UC-122. No schema
+    change.
+  - **FE-11 (Linh) `feature/fe-11-grade-management`, merge `54af408`:** UC-81 weight and number of scores are whole
+    numbers 1–10 (errors under the input, Circular 22 note removed); unit tests of `applyChanges`, `finalizeBook`,
+    `unlockBook` (R5.1) with the shared helper `server/src/testing/localDb.js`; `patch_v0.3_grade_comment_subjects.sql`
+    header now records that Linh ran it on the shared DB on 27/11/2026. No schema change.
+  - **FE-13 (Linh) `feature/fe-13-system-administration`, merge `aea2ce8`:** UC-101 lock ONE role of a Teacher + Parent
+    account (new `RoleLockButtons` / `LockNotice` on the account page, shows who locked it, when and why; `utils/roleLock.js`);
+    only the Teacher and Parent roles may be combined (UC-99); full name rule `utils/fullName.js` (letters, spaces and
+    ' - . with at least 2 letters; an unchanged older name is still accepted) on UC-95 / UC-96 / UC-99 and on the
+    student (UC-09, FE-02) and parent (UC-106, FE-14) updates; unit tests of `readAccountInput`, `importAccounts`,
+    `addRole`, `planUsernames`, role lock. It also touches FE-01 / sockets: `getRoles` leaves out locked roles,
+    `requireAuth` is now async and ends a session whose active role was locked (`AUTH_INVALID`), the socket handshake
+    refuses it too (lock state cached 10 s per user, cleared on lock / unlock).
+  - **Schema:** `educonnect_schema_v0.3.sql` has `user_roles.locked_at` / `locked_by` (FK `users`).
+    **`database/patch_v0.3_role_lock.sql` NOT YET RUN on the shared DB – needs the lead's approval.** Until it runs
+    the app works as before (`roleLock.js` reads the column through `to_jsonb`, so a missing column means nothing is
+    locked); only locking a role fails.
+  - Owed: run the 6 DB test suites on a working local test DB; Linh / Dung add the new behaviour to their R3–R5 parts
+    (Quoc's R5.2 / 5.3 FE-01 sign-in and role switch cases may get a locked-role case).
+
 - **business-rules.md aligned with the code (28/11/2026, lead, docs only):** §5 pin limit 5 → **3** pinned posts per
   group (code `MAX_PINNED = 3` since 17/11, agreed by Khanh and Anh; `MSG_PIN_LIMIT` says 3); §11 `grade_histories` keeps
   only changes of an existing score / result (edit or clear), not first entries (`gradebook.service.js` `applyChanges`).
