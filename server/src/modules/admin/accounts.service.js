@@ -1,6 +1,7 @@
 import { pool, withTransaction } from '../../config/db.js';
 import { badRequest } from '../../utils/AppError.js';
 import { logActivity } from '../../utils/activityLog.js';
+import { isValidFullName } from '../../utils/fullName.js';
 import { hashPassword } from '../../utils/password.js';
 import { normalizePhone, PHONE_RE } from '../../utils/phone.js';
 import { generateTemporaryPassword } from '../../utils/tempPassword.js';
@@ -12,7 +13,7 @@ import { isSchoolManager, onlySchoolRoles } from './scope.js';
 // FE-13 System Administration – accounts (owner: Linh).
 
 export const ROLE_CODES = ['SYSTEM_ADMIN', 'SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'];
-const EXCLUSIVE_ROLES = ['SYSTEM_ADMIN', 'STUDENT']; // business-rules §1: no other role next to these
+const EXCLUSIVE_ROLES = ['SYSTEM_ADMIN', 'STUDENT', 'SCHOOL_MANAGER']; // no other role next to these (29/11/2026)
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,8 +30,8 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const optional = (value) => text(value) || null;
 
 // Normalises the request body and collects field errors as { field: 'REQUIRED' | 'INVALID' | 'TOO_LONG' | … }.
-// `keep` = { studentCode, teacherCode } the account already has (UC-99 edit): sent back unchanged it is accepted even
-// in the older 4-digit format.
+// `keep` = { fullName, studentCode, teacherCode } the account already has (UC-99 edit, add role): sent back unchanged it
+// is accepted even when it does not follow today's rule (older names with digits, 4-digit codes).
 export function readAccountInput(body = {}, { keep = {} } = {}) {
   const validCode = (value, re, kept) => re.test(value) || (Boolean(kept) && value === code(kept));
   const errors = {};
@@ -40,6 +41,7 @@ export function readAccountInput(body = {}, { keep = {} } = {}) {
 
   const fullName = text(body.fullName).replace(/\s+/g, ' ');
   if (!fullName) errors.fullName = 'REQUIRED';
+  else if (!isValidFullName(fullName, keep.fullName)) errors.fullName = 'INVALID';
   maxLength('fullName', fullName, 150);
 
   const roles = Array.isArray(body.roles) ? [...new Set(body.roles)] : [];

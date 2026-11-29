@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { addRole, listDepartmentOptions } from '../../api/admin.js';
 import Icon from '../../components/Icon.jsx';
-import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, ROLE_LABELS } from '../../messages.js';
 import { fieldText } from './accountFields.js';
@@ -9,26 +8,23 @@ import Dialog from './Dialog.jsx';
 import './admin.css';
 
 // FE-13 (owner: Linh), 24/11/2026 – option 2: an account is created or imported with one role; a combinable role is
-// added here. System Admin: Giáo viên, Phụ huynh, Quản lý nhà trường; School Manager: Giáo viên, Phụ huynh on teacher /
-// parent accounts. Student and System Admin accounts take no other role (business-rules §1). Roles are never removed.
+// added here. Only Giáo viên and Phụ huynh combine with each other (29/11/2026): Student, System Admin and School
+// Manager accounts take no other role. Roles are never removed.
 // The server (POST /admin/accounts/:id/roles) repeats every check.
 
-const ORDER = ['TEACHER', 'PARENT', 'SCHOOL_MANAGER'];
+const COMBINABLE = ['TEACHER', 'PARENT'];
 const CODE_RE = /^GV\d{6}$/; // business rules §3: GV + 6 digits (27/11/2026)
 
-// Roles `activeRole` may add to an account with `roles` – same rule as accountControl.addableRoles on the server.
-export function addableRoles(roles = [], activeRole) {
-  if (roles.some((r) => r === 'STUDENT' || r === 'SYSTEM_ADMIN')) return [];
-  if (activeRole === 'SCHOOL_MANAGER' && roles.includes('SCHOOL_MANAGER')) return [];
-  const allowed = activeRole === 'SCHOOL_MANAGER' ? ['TEACHER', 'PARENT'] : ORDER;
-  return allowed.filter((r) => !roles.includes(r));
+// Roles that may be added to an account with `roles` – same rule as accountControl.addableRoles on the server.
+export function addableRoles(roles = []) {
+  if (roles.some((r) => !COMBINABLE.includes(r))) return [];
+  return COMBINABLE.filter((r) => !roles.includes(r));
 }
 
 // Button + dialog. `account` needs id, fullName, roles, phone. `onAdded(updatedAccount)` runs after the save.
 export default function AddRoleButton({ account, onAdded, className = 'btn btn-secondary' }) {
-  const { activeRole } = useAuth();
   const [open, setOpen] = useState(false);
-  const choices = addableRoles(account?.roles, activeRole);
+  const choices = addableRoles(account?.roles);
   if (!account || !choices.length) return null;
   return (
     <>
@@ -209,13 +205,6 @@ function AddRoleDialog({ account, choices, onClose, onAdded }) {
             {err('occupation') && <span className="field-error">{err('occupation')}</span>}
           </label>
         </div>
-      )}
-
-      {role === 'SCHOOL_MANAGER' && (
-        <p className="caption muted" style={{ marginTop: 16 }}>
-          Tài khoản sẽ có quyền quản lý nhà trường và vào nhóm giáo viên toàn trường. Sau khi có vai trò này, tài khoản chỉ
-          do quản trị hệ thống quản lý.
-        </p>
       )}
 
       {role && (

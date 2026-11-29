@@ -98,6 +98,14 @@ export async function unlockAccount(req, res) {
   res.json(await control.unlockAccount({ idParam: req.params.id, actor: actorOf(req), ip: req.ip })); // UC-101
 }
 
+export async function lockRole(req, res) {
+  res.json(await control.lockRole({ idParam: req.params.id, role: req.params.role, actor: actorOf(req), reason: req.body?.reason, ip: req.ip }));
+}
+
+export async function unlockRole(req, res) {
+  res.json(await control.unlockRole({ idParam: req.params.id, role: req.params.role, actor: actorOf(req), ip: req.ip }));
+}
+
 export async function clearTemporaryLock(req, res) {
   res.json(await control.clearTemporaryLock({ idParam: req.params.id, actor: actorOf(req), ip: req.ip })); // UC-101 1b
 }

@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 import { env } from '../config/env.js';
+import { isActiveRoleLocked } from '../utils/roleLock.js';
 import { assertCanSeeSchoolPost } from '../modules/schoolposts/schoolposts.service.js';
 
 // Real-time layer for FE-06 chat and live notifications (FE-09).
@@ -16,11 +17,12 @@ let io = null;
 export function initSockets(httpServer) {
   io = new Server(httpServer, { cors: { origin: env.clientOrigin } });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const payload = jwt.verify(socket.handshake.auth?.token, env.jwt.secret);
       // Single-purpose tokens (e.g. PASSWORD_RESET) are never accepted as a session, as in requireAuth.
       if (payload.purpose) throw new Error('purpose token');
+      if (await isActiveRoleLocked(payload)) throw new Error('role locked');
       socket.user = payload;
       next();
     } catch {

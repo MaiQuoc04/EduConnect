@@ -215,12 +215,6 @@ export default function CreateAccountPage({ kind }) {
         <div>
           <h1 className="headline-lg">Thêm tài khoản {profile.label.toLowerCase()}</h1>
           <p>Tên đăng nhập và mật khẩu tạm thời được hệ thống tạo tự động.</p>
-          {lockedRole !== 'STUDENT' && (
-            <p className="caption muted">
-              Người kiêm nhiệm (ví dụ giáo viên đồng thời là phụ huynh): tạo tài khoản ở đây rồi dùng “Thêm vai trò” ở trang
-              chi tiết của tài khoản.
-            </p>
-          )}
         </div>
       </div>
 
@@ -241,7 +235,6 @@ export default function CreateAccountPage({ kind }) {
                   value={form.fullName}
                   onChange={set('fullName')}
                   maxLength={150}
-                  placeholder="Ví dụ: Nguyễn Thế Anh"
                   autoComplete="off"
                   autoFocus
                 />

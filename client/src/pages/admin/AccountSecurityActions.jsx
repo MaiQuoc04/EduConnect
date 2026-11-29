@@ -4,8 +4,10 @@ import {
   clearTemporaryLock,
   getSecurityState,
   lockAccount,
+  lockRole,
   resetPassword,
   unlockAccount,
+  unlockRole,
 } from '../../api/admin.js';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -13,6 +15,8 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import AddRoleButton from './AddRoleDialog.jsx';
 import Dialog from './Dialog.jsx';
+import LockNotice from './LockNotice.jsx';
+import RoleLockButtons from './RoleLockButtons.jsx';
 import { formatDateTime } from './format.js';
 import './admin.css';
 
@@ -117,6 +121,7 @@ export default function AccountSecurityActions({ userId, account: given, onChang
   return (
     <>
       <div className={`security-actions${compact ? ' compact' : ''}`}>
+        {account.status === 'LOCKED' && <LockNotice title="Tài khoản đang bị khoá" info={account.lockInfo?.account} />}
         {account.pendingResetRequest && (
           <div className="notice ink">
             <Icon name="key" />
@@ -139,6 +144,17 @@ export default function AccountSecurityActions({ userId, account: given, onChang
               <p>Do nhập sai mật khẩu nhiều lần, đến {formatDateTime(account.lockedUntil)}.</p>
             </div>
           </div>
+        )}
+        {!self && (
+          <RoleLockButtons
+            account={account}
+            lockRole={lockRole}
+            unlockRole={unlockRole}
+            onChanged={(updated) => {
+              setAccount(updated);
+              onChanged?.(updated);
+            }}
+          />
         )}
         <div className="actions-row">
           {activeRole === 'SCHOOL_MANAGER' && (

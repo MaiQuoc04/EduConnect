@@ -105,6 +105,17 @@ export async function lockAccount(id, reason) {
   return data;
 }
 
+// One role (TEACHER / PARENT) of an account that has both (29/11/2026).
+export async function lockRole(id, role, reason) {
+  const { data } = await api.post(`/admin/accounts/${id}/roles/${role}/lock`, { reason });
+  return data;
+}
+
+export async function unlockRole(id, role) {
+  const { data } = await api.post(`/admin/accounts/${id}/roles/${role}/unlock`);
+  return data;
+}
+
 export async function unlockAccount(id) {
   const { data } = await api.post(`/admin/accounts/${id}/unlock`);
   return data;

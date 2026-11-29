@@ -1,5 +1,6 @@
 import { pool, withTransaction } from '../../config/db.js';
 import { badRequest, notFound } from '../../utils/AppError.js';
+import { assertFullName } from '../../utils/fullName.js';
 import { vietnameseNameOrder } from '../../utils/nameSort.js';
 import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
 // FE-04 (merged): one place for the class-size limit, the ended-year check and "the school year just before".
@@ -578,6 +579,7 @@ export async function updateStudent(studentId, changes) {
     // FOR UPDATE: two School Managers saving the same student at once are applied one after the other.
     const { rows } = await client.query('SELECT user_id FROM students WHERE student_id = $1 FOR UPDATE', [studentId]);
     if (!rows[0]) throw notFound('MSG_STUDENT_NOT_FOUND', 'The student does not exist.');
+    await assertFullName(client, rows[0].user_id, changes.fullName);
 
     for (const update of [buildUpdate('users', rows[0].user_id, changes), buildUpdate('students', studentId, changes)]) {
       if (update) await client.query(update.sql, update.params);
