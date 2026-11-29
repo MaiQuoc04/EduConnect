@@ -48,12 +48,16 @@ async function listTeacherTeams(user) {
 // children in two classes gets two cards), plus the school-wide teacher group when visible. Default year: the
 // current one (started, newest), else the newest the user has groups in. isHomeroom: the user, acting as a teacher,
 // is the class's homeroom teacher (the client lists those classes first and filters on it).
+// Students and Parents (29/11/2026): their years are only the reached ones (groupAccess.js yearReachedSql), so the
+// default is the newest of them – in summer that is next year's class, in time for the first day of school.
 export async function listMyGroups(user, { schoolYearId }) {
   const years = await visibleYears(user);
   let schoolYear;
   if (schoolYearId !== undefined && schoolYearId !== '') {
     schoolYear = years.find((y) => String(y.schoolYearId) === String(schoolYearId));
     if (!schoolYear) throw notFound('NOT_FOUND', 'School year not found.');
+  } else if (['STUDENT', 'PARENT'].includes(user.activeRole)) {
+    schoolYear = years[0] ?? null;
   } else {
     schoolYear = years.find((y) => y.started) ?? years[years.length - 1] ?? null;
   }

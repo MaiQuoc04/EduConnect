@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import * as files from '../../utils/attachments.js';
 import { uploadedFiles } from '../../utils/requestParsers.js';
-import { findGroupForUser, groupScopeSql } from '../groups/groupAccess.js';
+import { findGroupForUser, groupScopeSql, yearReachedSql } from '../groups/groupAccess.js';
 import { byRankThenName, memberRows } from '../groups/groups.service.js';
 import { getAttachmentLimits } from '../posts/posts.service.js';
 import { directPeer } from './direct.service.js';
@@ -272,11 +272,20 @@ async function readStates(db, groupId, userId = null) {
   return rows;
 }
 
+// Who gets a group's real-time events (chat, feed, moderation). 29/11/2026: in a class group of a school year not
+// reached yet (groupAccess.js yearReachedSql) only teachers and School Managers get them – the students and parents
+// already enrolled cannot open the group yet, so nothing of it is pushed to them either.
 export const activeMemberIds = async (db, groupId) =>
   (
-    await db.query(`SELECT DISTINCT user_id AS "userId" FROM group_members WHERE group_id = $1 AND left_at IS NULL`, [
-      groupId,
-    ])
+    await db.query(
+      `SELECT DISTINCT gm.user_id AS "userId"
+       FROM group_members gm JOIN groups g ON g.group_id = gm.group_id
+       WHERE gm.group_id = $1 AND gm.left_at IS NULL
+         AND (g.class_id IS NULL OR ${yearReachedSql('g.class_id')}
+              OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
+                         WHERE ur.user_id = gm.user_id AND r.role_code IN ('TEACHER', 'SCHOOL_MANAGER')))`,
+      [groupId],
+    )
   ).rows.map((r) => r.userId);
 
 function parsePage({ before, limit, from, after }) {

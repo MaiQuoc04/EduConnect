@@ -44,12 +44,18 @@ async function assertDates(client, { name, firstYear, startDate, endDate }, excl
   const { rows: order } = await client.query(
     `SELECT $1::date < $2::date AS "ordered",
             -- ASSUMPTION: the year starts in the first year of its name and ends in the second.
-            EXTRACT(YEAR FROM $1::date)::int = $3::int AND EXTRACT(YEAR FROM $2::date)::int = $3::int + 1 AS "matchesName"`,
+            EXTRACT(YEAR FROM $1::date)::int = $3::int AND EXTRACT(YEAR FROM $2::date)::int = $3::int + 1 AS "matchesName",
+            -- 29/11/2026: no school year that has already ended (e.g. 2015-2016 in 2026), on create and on update.
+            -- Only the end date counts: a school that starts using the app mid-year still creates the current year.
+            $2::date >= CURRENT_DATE AS "notPast"`,
     [startDate, endDate, firstYear],
   );
   if (!order[0].ordered) throw badRequest('MSG_SCHOOL_YEAR_DATES', 'The start date must be before the end date.');
   if (!order[0].matchesName) {
     throw badRequest('MSG_SCHOOL_YEAR_DATES_NAME', 'The dates must fall in the years of the school year name.');
+  }
+  if (!order[0].notPast) {
+    throw badRequest('MSG_SCHOOL_YEAR_PAST', 'The end date must be today or later: an ended school year cannot be created.');
   }
   const { rows } = await client.query(
     `SELECT EXISTS (SELECT 1 FROM school_years
