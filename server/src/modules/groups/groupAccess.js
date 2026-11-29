@@ -7,7 +7,20 @@ import { notFound } from '../../utils/AppError.js';
 // Covers the class groups (GENERAL / STUDENT / PARENT), the school-wide TEACHER_SCHOOL group and class teams
 // (TEAM_CHAT, UC-35, with or without a class: a teacher team has none); 1-1 chats (DIRECT) are not handled here.
 
+// SQL condition: the school year of the class ($classId, an SQL expression) has been reached for Students and
+// Parents (Khanh 29/11/2026). A year shows only once no school year that started before it is still running: a
+// class of next year (filled early, while this year still runs) stays hidden from its students and their parents
+// until this year ends – then it shows to everyone at the same time (summer, in time for the first day). The rule
+// follows the school calendar, not the person, so a parent of several children sees the same years for all of
+// them. Teachers are not limited (they prepare next year's classes). Also used by FE-06 1-1 chats (direct.service.js).
+export const yearReachedSql = (classId) => `NOT EXISTS (
+    SELECT 1 FROM classes vis_c
+    JOIN school_years vis_y ON vis_y.school_year_id = vis_c.school_year_id
+    JOIN school_years vis_p ON vis_p.start_date < vis_y.start_date AND vis_p.end_date >= CURRENT_DATE
+    WHERE vis_c.class_id = ${classId})`;
+
 // SQL condition on the group alias `g`: true when the user ($user) acting as $role may see the group.
+// Students and Parents: only groups of a school year that has been reached (yearReachedSql).
 // School Manager: every class group (lists and members only) and the teacher group. Others: groups they are an
 // active member of (left_at IS NULL), limited to what the active role explains (same model as classGroups.js:
 // subject teachers are in GENERAL only, the homeroom teacher in all three), so a teacher who is also a parent sees
@@ -35,12 +48,14 @@ export function groupScopeSql(user, role) {
                      AND st.user_id = ${user}))))
           OR (${role} = 'STUDENT' AND g.group_type IN ('GENERAL', 'STUDENT', 'TEAM_CHAT') AND EXISTS (
                 SELECT 1 FROM class_enrollments se JOIN students ss ON ss.student_id = se.student_id
-                WHERE se.class_id = g.class_id AND ss.user_id = ${user}))
+                WHERE se.class_id = g.class_id AND ss.user_id = ${user})
+              AND ${yearReachedSql('g.class_id')})
           OR (${role} = 'PARENT' AND g.group_type IN ('GENERAL', 'PARENT', 'TEAM_CHAT') AND EXISTS (
                 SELECT 1 FROM class_enrollments se
                 JOIN student_parents sp ON sp.student_id = se.student_id
                 JOIN parents sx ON sx.parent_id = sp.parent_id
-                WHERE se.class_id = g.class_id AND sx.user_id = ${user}))
+                WHERE se.class_id = g.class_id AND sx.user_id = ${user})
+              AND ${yearReachedSql('g.class_id')})
         )
       )
     )

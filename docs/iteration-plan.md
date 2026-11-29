@@ -29,6 +29,15 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
+  lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a
+  school year once the year before has ended (`groupAccess.js` `yearReachedSql`, used by `groupScopeSql`,
+  `activeMemberIds` and the 1-1 reach in `direct.service.js`), default year in My Groups = the newest they see; last
+  year's groups stay read only from the day after `end_date` (no setting; option "lock deadline" not taken).
+  business-rules §4 / §6 updated. No schema change. 26 checks passed on the throw-away local DB; server `npm test`
+  218/218 on a fresh local test DB; client build OK.
+  Not touched: UC-11 promotion (Anh) – the rule only hides next year, it does not block promoting early.
+
 - **Three branches merged into `develop` (29/11/2026, by the lead, pushed; all changes of Dung and Linh accepted):**
   merged in this order with `--no-ff`, no conflicts. Checked by the lead before the merge on the combined result:
   server `npm test` 114/114 pass (the 6 suites that need the local test DB – grade book, saveStructure limits,

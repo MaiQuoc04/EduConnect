@@ -3,6 +3,7 @@ import { AppError, badRequest, forbidden } from '../../utils/AppError.js';
 import { VI_TRANSLATE, containsPattern } from '../../utils/search.js';
 import { classPeopleSql } from '../classes/classGroups.js';
 import { byRankThenName } from '../groups/groups.service.js';
+import { yearReachedSql } from '../groups/groupAccess.js';
 
 // FE-06 Messaging (owner: Khanh). UC-49 Send Private Message: find someone one may write to and open the 1-1 chat
 // with them. A 1-1 chat is a group of type DIRECT with its two members and direct_key "<smallerId>_<largerId>"
@@ -43,12 +44,17 @@ const REACH_CTES = `
     SELECT cl.class_id, cl.class_name
     FROM classes cl JOIN school_years sy ON sy.school_year_id = cl.school_year_id
     WHERE cl.deleted_at IS NULL AND CURRENT_DATE <= sy.end_date
+      -- 29/11/2026: Students and Parents reach a class of next year only once that year is reached (as its groups)
+      AND ($2 NOT IN ('STUDENT', 'PARENT') OR ${yearReachedSql('cl.class_id')})
       AND EXISTS (SELECT 1 FROM (${classPeopleSql('cl.class_id')}) mp
                   WHERE mp.user_id = $1 AND mp.kind = ANY($3::text[]))
   ),
   class_reach AS (
     SELECT mc.class_id, p.user_id, CASE p.kind WHEN 'TEACHER' THEN 'SUBJECT_TEACHER' ELSE p.kind END AS kind
     FROM my_classes mc CROSS JOIN LATERAL (${classPeopleSql('mc.class_id')}) p
+    -- 29/11/2026: the other way round too – a teacher cannot write yet to the students and parents of a class whose
+    -- school year is not reached (they could not answer)
+    WHERE p.kind NOT IN ('STUDENT', 'PARENT') OR ${yearReachedSql('mc.class_id')}
   ),
   teacher_reach AS (
     SELECT NULL::bigint AS class_id, tm.user_id,

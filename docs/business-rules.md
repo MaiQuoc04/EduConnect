@@ -161,6 +161,14 @@ Boundaries that are easy to get wrong:
 - **School years** (FE-04, agreed 03/11/2026): name `YYYY-YYYY` with consecutive years; the year starts in the first
   year of its name and ends in the second; two school years never overlap; the current year is found by date (the latest that has started; before any
   has started, the earliest); a school year that has ended is **read only** (classes, class types, groups).
+  A school year cannot be created or changed to end before today (`MSG_SCHOOL_YEAR_PAST`, e.g. 2015-2016 in 2026); a
+  start date in the past is accepted, so the current year can still be created (Khanh 29/11/2026).
+- **Which school years Students and Parents see** (FE-04/05/06, Khanh 29/11/2026): a school year shows to them only
+  once no school year that started before it is still running. A class of next year filled early stays hidden from
+  its students and parents (My Groups year list, group pages, feed, chat list, real-time events, 1-1 contacts both
+  ways) until this year ends, then shows to everyone at once (summer, in time for the first day) and is the default
+  year in My Groups. Teachers and School Managers are not limited. Last year's groups turn read only the day after
+  the class's school year ends (`end_date`): reading, marking read, hiding a chat and "delete for me" still work.
 - **Subjects:** the subject code is unique and is what Excel imports refer to; no two subjects share a name
   (case-insensitive).
 - Classes are created **per school year** (10A1 of 2026–2027 is a different row from 10A1 of 2027–2028).
@@ -411,7 +419,9 @@ Boundaries that are easy to get wrong:
 - Group chats (GENERAL / STUDENT / PARENT / TEACHER_SCHOOL / TEAM_CHAT) and **1-1 chats**. A 1-1 chat is a group of
   type `DIRECT` with 2 members and `direct_key = "<smallerUserId>_<largerUserId>"` (unique → never two chats for the
   same pair). Every message has a `group_id`.
-- Private messages only with people in one's own classes (SM: within the teacher group). Chat screens show nobody's
+- Private messages only with people in one's own classes (SM: within the teacher group; a class of a school year not
+  shown yet to Students and Parents – §4 "Which school years" – does not count for them nor for writing to them,
+  29/11/2026). Chat screens show nobody's
   phone or email (Khanh 07/11/2026); teachers and SM see them on the group member list (§4, UC-31).
 - **1-1 chats and sending** (Khanh's proposals 04–05/11, accepted by the lead 07/11/2026):
   - Who one may write to follows the **active role**; a teacher may also write to the members of the teacher group
