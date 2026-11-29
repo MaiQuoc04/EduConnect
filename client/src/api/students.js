@@ -105,6 +105,13 @@ export async function getClassOptions(schoolYearId, { signal } = {}) {
       || a.className.localeCompare(b.className, 'vi', { numeric: true }));
 }
 
+// Grade levels, from FE-04's GET /classes/grade-levels (School Manager; read only, the endpoint is not changed)
+// -> [{ gradeLevelId, gradeLevelName }]. UC-11 uses it to know whether a grade has a next one (grade 12 has none).
+export async function getGradeLevelOptions({ signal } = {}) {
+  const { data } = await api.get('/classes/grade-levels', { signal });
+  return data;
+}
+
 // Every student of a UC-07 query, page after page (100 per page, at most MAX_OPTION_PAGES pages), for the
 // UC-11 class roster and the destination year check. Errors are thrown like listStudents().
 export async function listAllStudents(params, { signal } = {}) {

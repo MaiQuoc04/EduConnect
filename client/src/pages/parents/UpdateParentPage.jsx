@@ -4,14 +4,20 @@ import { getParent, updateParent } from '../../api/parents.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
+import {
+  checkFullName,
+  checkOccupation,
+  fullNameError,
+  legacyWarning,
+  MAX_FULL_NAME_LENGTH,
+  MAX_OCCUPATION_LENGTH,
+  occupationError,
+} from '../../utils/personText.js';
 import { handOverParentDetail } from './parentHandoff.js';
 import useLeaveGuard from './useLeaveGuard.js';
 import './UpdateParentPage.css';
 
-const MAX_FULL_NAME_LENGTH = 150; // users.full_name VARCHAR(150)
-const MAX_OCCUPATION_LENGTH = 100; // parents.occupation VARCHAR(100), business-rules §3 (same limit as the server)
 const MAX_ADDRESS_LENGTH = 500; // users.address, business-rules §3 (same limit as the server)
-const REQUIRED = 'Trường này là bắt buộc.'; // MSG02
 const LOAD_ERROR = 'Không tải được thông tin phụ huynh. Vui lòng thử lại.';
 const SAVE_ERROR = 'Không lưu được thông tin phụ huynh. Vui lòng thử lại.';
 const EMPTY_VALUE = 'Chưa cập nhật';
@@ -27,7 +33,7 @@ const PAGE_ERRORS = {
 // Shown when the server rejects a value with a code messages.js has no text for (same idea as UpdateStudentPage).
 const SERVER_FIELD_ERRORS = {
   fullName: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).',
-  occupation: 'Nghề nghiệp không hợp lệ.',
+  occupation: 'Nghề nghiệp chỉ gồm chữ cái, dấu cách và các dấu , . - (ít nhất 2 chữ cái).',
   address: 'Địa chỉ không hợp lệ.',
 };
 const FIELD_LABELS = { fullName: 'Họ và tên', occupation: 'Nghề nghiệp', address: 'Địa chỉ' };
@@ -39,15 +45,13 @@ const normalizeText = (value) => value.normalize('NFC').trim().replace(/\s+/g, '
 const normalizeClearable = (value) => normalizeText(value) || null;
 const length = (value) => [...value].length; // characters as PostgreSQL counts them (code points)
 
-function validate(form) {
+// parent: the loaded parent – a current name / occupation, unchanged, is accepted even if it breaks the rule (LEGACY).
+function validate(form, parent) {
   const errors = {};
-  const name = normalizeText(form.fullName);
-  if (!name) errors.fullName = REQUIRED;
-  else if (length(name) > MAX_FULL_NAME_LENGTH) errors.fullName = `Họ và tên tối đa ${MAX_FULL_NAME_LENGTH} ký tự.`;
-  const occupation = normalizeClearable(form.occupation);
-  if (occupation && length(occupation) > MAX_OCCUPATION_LENGTH) {
-    errors.occupation = `Nghề nghiệp không được vượt quá ${MAX_OCCUPATION_LENGTH} ký tự.`;
-  }
+  const nameError = fullNameError(checkFullName(form.fullName, parent.fullName).reason);
+  if (nameError) errors.fullName = nameError;
+  const jobError = occupationError(checkOccupation(form.occupation, parent.occupation).reason);
+  if (jobError) errors.occupation = jobError;
   const address = normalizeClearable(form.address);
   if (address && length(address) > MAX_ADDRESS_LENGTH) {
     errors.address = `Địa chỉ không được vượt quá ${MAX_ADDRESS_LENGTH} ký tự.`;
@@ -187,11 +191,19 @@ function ReadOnlyField({ label, value, help, mono }) {
   );
 }
 
-function FieldMessage({ id, error, help }) {
+// warning: shown instead of the help, not red (e.g. a current value that breaks today's rule).
+function FieldMessage({ id, error, help, warning }) {
   if (error) {
     return (
       <span id={id} className="field-error" role="alert">
         {error}
+      </span>
+    );
+  }
+  if (warning) {
+    return (
+      <span id={id} className="field-help field-warning">
+        {warning}
       </span>
     );
   }
@@ -321,12 +333,14 @@ export default function UpdateParentPage() {
   }
   if (loading || !data || !form) return <Skeleton backTo={backTo} detailPath={detailPath} />;
 
-  const errors = validate(form);
+  const errors = validate(form, parent);
   const shown = (field) => serverErrors[field] ?? ((touched[field] || submitted) && errors[field]) ?? null;
 
+  // Full name and occupation are checked when leaving the field first (onBlur), then at every key; the address as
+  // soon as it is typed (its only rule is the length).
   function setField(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
-    setTouched((t) => ({ ...t, [field]: true }));
+    if (field === 'address') setTouched((t) => ({ ...t, [field]: true }));
     setServerErrors(({ [field]: _removed, ...rest }) => rest);
     setFormError('');
   }
@@ -371,7 +385,8 @@ export default function UpdateParentPage() {
       ) {
         const field = err.details.field;
         if (!hasText) console.warn(`[UpdateParent] No Vietnamese message for ${err.code} (${field}):`, err.message);
-        setServerErrors({ [field]: hasText ? known : SERVER_FIELD_ERRORS[field] });
+        // MSG_INVALID_PARAM has only a general text in messages.js: the text of the field is clearer here.
+        setServerErrors({ [field]: hasText && err.code !== 'MSG_INVALID_PARAM' ? known : SERVER_FIELD_ERRORS[field] });
         document.getElementById(`update-parent-${field}`)?.focus();
       } else {
         if (!hasText) console.warn(`[UpdateParent] No Vietnamese message for error code ${err.code}:`, err.message);
@@ -381,7 +396,7 @@ export default function UpdateParentPage() {
   }
 
   const nameError = shown('fullName');
-  const occupationError = shown('occupation');
+  const jobError = shown('occupation');
   const addressError = shown('address');
   const crumb = parent.phone || parent.username;
 
@@ -438,11 +453,12 @@ export default function UpdateParentPage() {
               <FieldMessage
                 id="update-parent-fullName-msg"
                 error={nameError}
+                warning={legacyWarning('fullName', checkFullName(form.fullName, parent.fullName).reason)}
                 help={`Họ và tên đầy đủ của phụ huynh, tối đa ${MAX_FULL_NAME_LENGTH} ký tự.`}
               />
             </div>
 
-            <div className={`field${occupationError ? ' invalid' : ''}`}>
+            <div className={`field${jobError ? ' invalid' : ''}`}>
               <label className="field-label" htmlFor="update-parent-occupation">
                 Nghề nghiệp
               </label>
@@ -455,14 +471,15 @@ export default function UpdateParentPage() {
                   onBlur={() => setTouched((t) => ({ ...t, occupation: true }))}
                   autoComplete="off"
                   disabled={saving}
-                  aria-invalid={Boolean(occupationError)}
+                  aria-invalid={Boolean(jobError)}
                   aria-describedby="update-parent-occupation-msg"
                 />
               </div>
               <FieldMessage
                 id="update-parent-occupation-msg"
-                error={occupationError}
-                help={`Tối đa ${MAX_OCCUPATION_LENGTH} ký tự. Để trống nếu muốn xoá nghề nghiệp.`}
+                error={jobError}
+                warning={legacyWarning('occupation', checkOccupation(form.occupation, parent.occupation).reason)}
+                help={`Chữ cái, dấu cách và các dấu , . -; tối đa ${MAX_OCCUPATION_LENGTH} ký tự. Để trống nếu muốn xoá nghề nghiệp.`}
               />
             </div>
 

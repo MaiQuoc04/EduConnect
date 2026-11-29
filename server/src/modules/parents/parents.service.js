@@ -1,6 +1,7 @@
 import { pool, withTransaction } from '../../config/db.js';
 import { notFound } from '../../utils/AppError.js';
 import { assertFullName } from '../../utils/fullName.js';
+import { assertOccupation } from '../../utils/occupation.js';
 import { vietnameseNameOrder } from '../../utils/nameSort.js';
 import { normalizePhone } from '../../utils/phone.js';
 import { containsPattern, escapeLike, VI_TRANSLATE } from '../../utils/search.js';
@@ -231,6 +232,7 @@ export async function updateParent(parentId, changes) {
     );
     if (!rows[0]) throw notFound('MSG_PARENT_NOT_FOUND', 'The parent does not exist.');
     await assertFullName(client, rows[0].user_id, changes.fullName);
+    await assertOccupation(client, parentId, changes.occupation); // business-rules §3 (29/11/2026)
 
     for (const update of [buildUpdate('users', rows[0].user_id, changes), buildUpdate('parents', parentId, changes)]) {
       if (update) await client.query(update.sql, update.params);

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { getClassOptions, getSchoolYearOptions, listAllStudents, promoteStudents } from '../../api/students.js';
+import {
+  getClassOptions,
+  getGradeLevelOptions,
+  getSchoolYearOptions,
+  listAllStudents,
+  promoteStudents,
+} from '../../api/students.js';
 import Avatar from '../../components/Avatar.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -66,8 +72,8 @@ function warningText({ code, details, message }) {
   return WARNING_FALLBACK;
 }
 
-// School years of getSchoolYearOptions (FE-04 GET /school-years: { schoolYearId, yearName, startDate, isCurrent },
-// by start_date),
+// School years of getSchoolYearOptions (FE-04 GET /school-years: { schoolYearId, yearName, startDate, isCurrent,
+// ended }, by start_date),
 // kept on the page as { id, name, startDate }.
 const asYear = (y) => (y ? { id: y.schoolYearId, name: y.yearName, startDate: y.startDate } : null);
 
@@ -77,10 +83,43 @@ function defaultSourceYear(years, today) {
   return years.find((y) => y.isCurrent) ?? [...years].reverse().find((y) => y.startDate <= today) ?? years[0] ?? null;
 }
 
-// Destination years: the ones that start after the source year, by start_date (never by id: 2028-2029 may have been
-// created before 2027-2028). The default is the first of them, i.e. the next school year.
-function laterYears(years, source) {
-  return source ? years.filter((y) => y.startDate > source.startDate) : [];
+// The school year right after `year`: the first one that starts after it, by start_date (never by id: 2028-2029 may
+// have been created before 2027-2028). The same year as the server's check (previousYearSql, MSG_NOT_NEXT_SCHOOL_YEAR).
+function nextYearOf(years, year) {
+  return year ? (years.find((y) => y.startDate > year.startDate) ?? null) : null;
+}
+
+// Source years (business-rules §4, 29/11/2026 screen fix): only a year whose next year exists and has not ended
+// (`ended` = today after end_date, the server's lockOpenYear / MSG_SCHOOL_YEAR_ENDED).
+function sourceYearsOf(years) {
+  return years.filter((y) => {
+    const next = nextYearOf(years, y);
+    return next && !next.ended;
+  });
+}
+
+// The preferred source year if it can be used, else the usable one nearest to it in the year order.
+// ASSUMPTION: "nearest" = fewest years away in start_date order; on a tie the earlier year is kept.
+function pickSourceYear(years, sources, preferred) {
+  if (!sources.length) return null;
+  if (preferred && sources.includes(preferred)) return preferred;
+  const at = preferred ? years.indexOf(preferred) : 0;
+  const away = (y) => Math.abs(years.indexOf(y) - at);
+  return sources.reduce((best, y) => (away(y) < away(best) ? y : best));
+}
+
+// Grade levels a student of a source class can go to (business-rules §4, the server's SKIP_GRADE_NOT_ALLOWED check):
+// first the next grade, i.e. grade name + 1 like promoteStudents (Number(grade_level_name) + 1; grade_levels only
+// holds 10, 11, 12), offered only when that grade level exists; then the same grade (repeating a year).
+// fromGrade: gradeLevelName of the source class; gradeLevels: getGradeLevelOptions().
+function targetGradesOf(fromGrade, gradeLevels) {
+  const n = Number(fromGrade);
+  if (fromGrade === null || fromGrade === undefined || !Number.isInteger(n)) return [];
+  const next = String(n + 1);
+  const grades = [];
+  if (gradeLevels.some((g) => Number(g.gradeLevelName) === n + 1)) grades.push({ grade: next, label: `Khối ${next} – Lên lớp` });
+  grades.push({ grade: String(fromGrade), label: `Khối ${fromGrade} – Ở lại lớp` });
+  return grades;
 }
 
 // "YYYY-MM-DD" of today on this device; only used to pick a default year when no year is current.
@@ -144,7 +183,8 @@ function Rules() {
         <li>Lên lớp tạo bản ghi mới ở năm học mới; bản ghi năm cũ được giữ nguyên làm lịch sử.</li>
         <li>Điểm và điểm danh của năm cũ không bị ảnh hưởng.</li>
         <li>Học sinh và phụ huynh được thêm vào nhóm của lớp mới; nhóm của năm cũ vẫn xem lại được.</li>
-        <li>Có thể chọn lớp cùng khối cho học sinh ở lại lớp.</li>
+        <li>Năm học đích là năm học liền sau năm học nguồn, chưa kết thúc.</li>
+        <li>Lớp đích chỉ gồm lớp của khối kế tiếp (lên lớp) và cùng khối (ở lại lớp). Học sinh khối 12 chỉ có thể ở lại lớp.</li>
       </ul>
     </section>
   );
@@ -365,7 +405,8 @@ const newGroup = () => ({ key: nextGroupKey++, target: null });
 // A batch action, not tied to one student: opened at /students/promote (Student List button, or the tab of the
 // transfer page). Steps: 1. source year, source class and destination year; 2. students (STUDYING ones of the
 // class); 3. one or more groups, each with a destination class (split a class, or keep some students in the same
-// grade); 4. confirmation. The grade level is not checked (UC-11): School Manager picks every class.
+// grade); 4. confirmation. The selects only offer what the server accepts (29/11/2026): the next school year, not
+// ended, and classes of the next grade (promotion) or the same grade (repeating). The server still checks everything.
 // Design: Stitch "SCR-11 Student Transfer & Promotion", promotion tab. Its school-wide grade table (with academic
 // review and graduation) has no API behind it; this keeps its look (banner, stamp, table card) for one class at a time.
 export default function PromoteStudentsPanel({ tabs }) {
@@ -385,6 +426,7 @@ export default function PromoteStudentsPanel({ tabs }) {
   const [sourceClasses, setSourceClasses] = useState(null); // classes of fromYear (options shape)
   const [targetClasses, setTargetClasses] = useState(null); // classes of toYear
   const [classesError, setClassesError] = useState('');
+  const [gradeLevels, setGradeLevels] = useState(null); // getGradeLevelOptions(): which grade has a next one
   // Step 2 – roster of the source class and who is already in the destination year.
   const [roster, setRoster] = useState(null);
   const [rosterError, setRosterError] = useState('');
@@ -405,7 +447,7 @@ export default function PromoteStudentsPanel({ tabs }) {
   const [round, setRound] = useState(0); // "promote another class" remounts the class fields
 
   // School years, then the defaults: source = the current year (or the student's year when opened from the transfer
-  // tab), destination = the next year after it.
+  // tab) when it can be promoted from, else the nearest one that can; destination = the year right after it.
   useEffect(() => {
     const controller = new AbortController();
     setYearsError('');
@@ -413,12 +455,27 @@ export default function PromoteStudentsPanel({ tabs }) {
       .then((schoolYears) => {
         setYears(schoolYears);
         const handed = schoolYears.find((y) => y.schoolYearId === handoff.fromSchoolYear?.id);
-        const source = handed ?? defaultSourceYear(schoolYears, todayText());
+        const preferred = handed ?? defaultSourceYear(schoolYears, todayText());
+        const source = pickSourceYear(schoolYears, sourceYearsOf(schoolYears), preferred);
         setFromYear(asYear(source));
-        setToYear(asYear(laterYears(schoolYears, source)[0]));
+        setToYear(asYear(nextYearOf(schoolYears, source)));
+        if (source !== handed) setFromClass(null); // a handed class belongs to the handed year
       })
       .catch((err) => {
         if (!controller.signal.aborted) setYearsError(err.code === 'NETWORK_ERROR' ? errorText(err) : YEARS_ERROR);
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearsAttempt]);
+
+  // Grade levels (10, 11, 12): tells which source grade has a next grade; shares the retry of the years.
+  useEffect(() => {
+    if (gradeLevels) return undefined;
+    const controller = new AbortController();
+    getGradeLevelOptions({ signal: controller.signal })
+      .then(setGradeLevels)
+      .catch(() => {
+        if (!controller.signal.aborted) setClassesError(CLASSES_ERROR);
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -482,7 +539,9 @@ export default function PromoteStudentsPanel({ tabs }) {
     if (!toYear) return undefined;
     const controller = new AbortController();
     listAllStudents({ schoolYearId: toYear.id }, { signal: controller.signal })
-      .then((items) => setEnrolledInTarget(new Map(items.map((s) => [s.studentId, s.className]))))
+      // UC-07 for a year also lists students with no class that year (className null): only those with a class
+      // count, like the server's check (an enrollment of any status in the destination year).
+      .then((items) => setEnrolledInTarget(new Map(items.filter((s) => s.className).map((s) => [s.studentId, s.className]))))
       .catch(() => {}); // only a hint; the server decides
     return () => controller.abort();
   }, [toYear?.id, rosterAttempt]);
@@ -493,6 +552,17 @@ export default function PromoteStudentsPanel({ tabs }) {
   }, [enrolledInTarget, roster]);
 
   const sameYear = fromYear && toYear && fromYear.id === toYear.id;
+  const sourceYears = sourceYearsOf(years ?? []);
+  const noSourceYear = Boolean(years) && sourceYears.length === 0; // steps 2–3 hidden
+  // The source class's grade: from the loaded classes (a class handed by the transfer tab has no grade).
+  const fromGrade = fromClass
+    ? (sourceClasses?.find((c) => c.classId === fromClass.classId)?.gradeLevelName ?? fromClass.gradeLevelName ?? null)
+    : null;
+  const targetGrades = fromGrade !== null && gradeLevels ? targetGradesOf(fromGrade, gradeLevels) : null;
+  // Grades offered for which the destination year has no class yet.
+  const missingGrades = targetGrades && targetClasses
+    ? targetGrades.filter((t) => !targetClasses.some((c) => c.gradeLevelName === t.grade))
+    : [];
   const selectable = (roster ?? []).filter((s) => s.enrollmentStatus === 'STUDYING');
   const chosen = (roster ?? []).filter((s) => selected.has(s.studentId));
   // A student without a group of their own (or whose group was removed) is in the first group.
@@ -513,12 +583,20 @@ export default function PromoteStudentsPanel({ tabs }) {
     setFormError('');
   }
 
-  // A new source year also gets its own default destination: the next year after it.
+  // A new source year also gets its own destination: the year right after it.
   function changeFromYear(year) {
     setFromYear(year);
     setFromClass(null);
-    changeToYear(asYear(laterYears(years, year)[0]));
+    changeToYear(asYear(nextYearOf(years, year)));
     clearErrors('fromYear', 'fromClass', 'toYear');
+  }
+
+  // A new source class: a destination class of a grade it cannot go to is cleared, not kept.
+  function changeFromClass(value) {
+    setFromClass(value);
+    const allowed = value && gradeLevels ? targetGradesOf(value.gradeLevelName, gradeLevels).map((g) => g.grade) : [];
+    setGroups((gs) => gs.map((g) => (g.target && allowed.includes(g.target.gradeLevelName) ? g : { ...g, target: null })));
+    clearErrors('fromClass', 'students', 'groups');
   }
 
   function changeToYear(year) {
@@ -572,7 +650,9 @@ export default function PromoteStudentsPanel({ tabs }) {
     if (chosen.length > MAX_STUDENTS) next.students = errorText({ code: 'MSG_TOO_MANY_STUDENTS', details: { max: MAX_STUDENTS } });
     const groupErrors = {};
     groups.forEach((g) => {
-      if (!g.target) groupErrors[g.key] = 'Vui lòng chọn lớp đích.';
+      if (!g.target || (targetGrades && !targetGrades.some((t) => t.grade === g.target.gradeLevelName))) {
+        groupErrors[g.key] = 'Vui lòng chọn lớp đích.';
+      }
       else if (countOf(g.key) === 0) groupErrors[g.key] = 'Nhóm chưa có học sinh. Chọn nhóm này cho một số học sinh hoặc xoá nhóm.';
     });
     if (toYear && Object.keys(groupErrors).length) next.groups = groupErrors;
@@ -614,7 +694,7 @@ export default function PromoteStudentsPanel({ tabs }) {
       setOverWarning(null);
       setConfirming(false);
       const text = promoteErrorText(err);
-      if (err.code === 'MSG_SAME_SCHOOL_YEAR' || err.code === 'MSG_INVALID_YEAR_ORDER') {
+      if (['MSG_SAME_SCHOOL_YEAR', 'MSG_INVALID_YEAR_ORDER', 'MSG_NOT_NEXT_SCHOOL_YEAR', 'MSG_SCHOOL_YEAR_ENDED'].includes(err.code)) {
         setErrors({ toYear: text });
       } else if (err.code === 'MSG_CLASS_NOT_FOUND' && err.details?.classIds) {
         const missing = new Set(err.details.classIds);
@@ -645,7 +725,8 @@ export default function PromoteStudentsPanel({ tabs }) {
 
   const ready = fromYear && fromClass && toYear && !sameYear;
   const currentYear = years?.find((y) => y.isCurrent);
-  const destinationYears = laterYears(years ?? [], fromYear);
+  const nextYear = nextYearOf(years ?? [], fromYear);
+  const destinationYears = nextYear ? [nextYear] : []; // only the year right after the source year
 
   return (
     <div className="transfer-student promote-students">
@@ -718,27 +799,33 @@ export default function PromoteStudentsPanel({ tabs }) {
                       <p>Chưa có năm học nào. Cần tạo năm học trước khi lên lớp.</p>
                     </div>
                   )}
+                  {years && years.length > 0 && noSourceYear && (
+                    <div className="notice amber" role="status">
+                      <Icon name="info" size="sm" />
+                      <p>
+                        Chưa có năm học kế tiếp. Tạo năm học mới ở mục{' '}
+                        <Link to="/school-years">Năm học &amp; học kỳ</Link> trước khi lên lớp.
+                      </p>
+                    </div>
+                  )}
                   <div className="promote-students-scope">
                     <YearSelect
                       id="promote-students-from-year"
                       label="Năm học nguồn"
-                      years={years ?? []}
+                      years={sourceYears}
                       value={fromYear}
                       onChange={changeFromYear}
                       disabled={busy || !years}
                       error={errors.fromYear}
-                      placeholder={years ? 'Chọn năm học' : 'Đang tải năm học…'}
-                      help="Mặc định là năm học hiện tại."
+                      placeholder={years ? 'Chưa có năm học' : 'Đang tải năm học…'}
+                      help="Năm học có năm học liền sau chưa kết thúc. Mặc định là năm học hiện tại."
                     />
                     <TargetClassPicker
                       key={`from-${fromYear?.id ?? '-'}`}
                       id="promote-students-from-class"
                       options={fromYear ? sourceClasses : []}
                       value={fromClass}
-                      onChange={(value) => {
-                        setFromClass(value);
-                        clearErrors('fromClass', 'students');
-                      }}
+                      onChange={changeFromClass}
                       disabled={busy || !fromYear}
                       error={errors.fromClass}
                       label="Lớp nguồn"
@@ -753,25 +840,13 @@ export default function PromoteStudentsPanel({ tabs }) {
                       disabled={busy || !years}
                       error={errors.toYear || (sameYear ? errorText({ code: 'MSG_SAME_SCHOOL_YEAR' }) : '')}
                       placeholder={years ? 'Chưa có năm học' : 'Đang tải năm học…'}
-                      help="Mặc định là năm học kế tiếp."
+                      help="Năm học liền sau năm học nguồn, chưa kết thúc."
                     />
                   </div>
-                  {years && fromYear && destinationYears.length === 0 && (
-                    <div className="notice amber" role="status">
-                      <Icon name="info" size="sm" />
-                      <div>
-                        <p className="notice-title">Chưa có năm học tiếp theo</p>
-                        <p>
-                          Cần tạo năm học mới trước khi lên lớp. Năm học do bộ phận quản lý lớp học tạo (chức năng tạo năm
-                          học).
-                        </p>
-                      </div>
-                    </div>
-                  )}
                 </section>
 
-                {/* Step 2 */}
-                <section className="promote-students-step" aria-labelledby="promote-students-step2">
+                {/* Step 2 (steps 2–3 are hidden while no school year can be promoted from) */}
+                <section className="promote-students-step" aria-labelledby="promote-students-step2" hidden={noSourceYear}>
                   <div className="promote-students-step-head">
                     <h2 id="promote-students-step2" className="promote-students-step-title">
                       <span className="promote-students-step-no">2</span>
@@ -912,7 +987,7 @@ export default function PromoteStudentsPanel({ tabs }) {
                 </section>
 
                 {/* Step 3 */}
-                <section className="promote-students-step" aria-labelledby="promote-students-step3">
+                <section className="promote-students-step" aria-labelledby="promote-students-step3" hidden={noSourceYear}>
                   <div className="promote-students-step-head">
                     <h2 id="promote-students-step3" className="promote-students-step-title">
                       <span className="promote-students-step-no">3</span>
@@ -921,25 +996,26 @@ export default function PromoteStudentsPanel({ tabs }) {
                   </div>
                   <p className="caption muted">
                     Mỗi nhóm vào một lớp của năm học đích. Để tách lớp, thêm nhóm rồi chọn nhóm cho từng học sinh ở bảng trên.
-                    Hệ thống không kiểm tra khối: học sinh ở lại lớp có thể vào một lớp cùng khối.
+                    Lớp đích chỉ gồm lớp của khối kế tiếp (lên lớp) và cùng khối (ở lại lớp).
                   </p>
-                  {!toYear ? (
-                    // No later year at all: step 1 already says so.
-                    destinationYears.length > 0 && (
+                  {missingGrades.map((t) => (
+                    <div key={t.grade} className="notice amber" role="status">
+                      <Icon name="info" size="sm" />
+                      <p>
+                        Năm học {yearLabel(toYear?.name)} chưa có lớp khối {t.grade}. Tạo lớp ở mục{' '}
+                        <Link to="/classes">Lớp &amp; nhóm</Link> trước.
+                      </p>
+                    </div>
+                  ))}
+                  {!toYear || !fromClass ? (
+                    // Without a destination year step 1 already says why (no year to promote from).
+                    toYear && (
                       <div className="notice">
                         <Icon name="info" size="sm" />
-                        <p>Chọn năm học đích ở bước 1 để chọn lớp đích.</p>
+                        <p>Chọn lớp nguồn ở bước 1 để chọn lớp đích.</p>
                       </div>
                     )
-                  ) : targetClasses && targetClasses.length === 0 ? (
-                    <div className="notice amber" role="status">
-                      <Icon name="info" size="sm" />
-                      <div>
-                        <p className="notice-title">Năm học {yearLabel(toYear.name)} chưa có lớp nào</p>
-                        <p>Cần bộ phận quản lý lớp học tạo lớp cho năm học này trước (tạo lớp hoặc nhập lớp), rồi quay lại lên lớp.</p>
-                      </div>
-                    </div>
-                  ) : (
+                  ) : targetGrades && missingGrades.length === targetGrades.length ? null : (
                     <div className="promote-students-groups">
                       {groups.map((g, i) => (
                         <div key={g.key} className="promote-students-group">
@@ -961,14 +1037,20 @@ export default function PromoteStudentsPanel({ tabs }) {
                           <TargetClassPicker
                             key={`${g.key}-${toYear.id}`}
                             id={`promote-students-group-${g.key}`}
-                            options={targetClasses}
+                            options={targetGrades ? targetClasses : null}
+                            gradeGroups={targetGrades ?? undefined}
                             value={g.target}
                             onChange={(value) => setTarget(g.key, value)}
                             disabled={busy || sameYear}
                             error={errors.groups?.[g.key]}
                             label="Lớp đích"
-                            help={`Lớp của năm học ${yearLabel(toYear.name)}, kèm khối và sĩ số hiện tại.`}
+                            help={`Lớp của năm học ${yearLabel(toYear.name)}, kèm sĩ số hiện tại.`}
                           />
+                          {targetGrades?.length === 1 && (
+                            <p className="caption muted promote-students-grade-note">
+                              Học sinh khối {fromGrade} chỉ có thể ở lại lớp.
+                            </p>
+                          )}
                         </div>
                       ))}
                       <button type="button" className="btn btn-secondary promote-students-add" onClick={addGroup}>
@@ -994,7 +1076,7 @@ export default function PromoteStudentsPanel({ tabs }) {
                     <Link to={backTo} className="btn btn-secondary">
                       Huỷ
                     </Link>
-                    <button type="submit" className="btn btn-primary" disabled={busy}>
+                    <button type="submit" className="btn btn-primary" disabled={busy || noSourceYear}>
                       <Icon name="upgrade" size="sm" />
                       Lên lớp
                     </button>

@@ -105,6 +105,34 @@ reactions, attachments) is merged into one place after both are on `develop`.
   posts show none before something is hidden or blocked. **Decided by the lead 27/11/2026: kept as it is** – the
   line stays on the chat box only; no such line under comments or the post form.
 
+- **FE-02 promotion selects (29/11/2026, Anh, `fix/fe-02-promote-selects`; NOT merged; defect fix, client only – no
+  server, API, schema or data change):** UC-11 / SCR-11 offered every later school year and every grade, so a wrong
+  choice was only refused (MSG_NOT_NEXT_SCHOOL_YEAR, MSG_SCHOOL_YEAR_ENDED) or SKIPPED (SKIP_GRADE_NOT_ALLOWED) after
+  "Lên lớp". Now "Năm học đích" holds only the year right after the source year (first `start_date` after it) and only
+  if it has not ended; "Năm học nguồn" only years whose next year has not ended (default the current year, else the
+  nearest usable one – ASSUMPTION: nearest in year order, the earlier on a tie); none → steps 2–3 hidden with a link to
+  "Năm học & học kỳ". "Lớp đích" offers "Khối <n+1> – Lên lớp" then "Khối <n> – Ở lại lớp" (grade 12: only "Ở lại lớp"
+  with a caption); next grade = grade name + 1 like `promoteStudents`, offered only if it exists in FE-04's
+  `GET /classes/grade-levels` (read only, new client helper `getGradeLevelOptions` in `api/students.js`). A missing
+  grade in the destination year shows "Năm học … chưa có lớp khối …" with a link to "Lớp & nhóm"; a new source class
+  clears destination classes of a grade it cannot go to. `TargetClassPicker` gets an optional `gradeGroups` prop
+  (UC-10 unchanged). Checked on the local DB: helpers on the real API data (4 years incl. ended 2024–2025 / 2025–2026),
+  picker options per grade, a real promotion 10A1 → 11A1 (4) + 10A1 (2, repeating): 6 promoted, 0 skipped; client
+  build passes; not clicked through in a browser. Docs: screens SCR-11, business-rules §4. Same branch, also fixed:
+  "Chọn tất cả" ticked nobody – UC-07 for the destination year also lists students with no class that year
+  (`className` null), so every student counted as "already in the destination year"; only rows with a class count
+  now (checked in a browser with Playwright on the local DB: 21 / 21, a student already placed stays unticked,
+  promotion of 20 succeeded).
+  - **Name / occupation validation (29/11/2026, same branch, NOT merged; defect fix, no schema or data change):**
+    UC-09 / UC-106 forms check the full name with the exact rule of `utils/fullName.js` and the parent's occupation
+    when leaving the field (then at every key), with the reason (digit, other sign, fewer than 2 letters, length);
+    an unchanged older value that breaks the rule is not blocked, only an amber warning. New
+    `client/src/utils/personText.js` (same regexes as the server files). Server (FE-14): new
+    `server/src/utils/occupation.js` (+ unit tests), called in `updateParent` → 400 `MSG_INVALID_PARAM`
+    `{ field: 'occupation' }`. **Still without the occupation rule:** UC-108 (parent edits own occupation, FE-01,
+    Quoc) and the occupation of FE-13's account creation / import / UC-99 (Linh) – please call
+    `utils/occupation.js` there too.
+
 - **FE-02 enrollment status labels after a promotion (27/11/2026, Anh, `fix/fe-02-enrollment-status-label`;
   merged into `develop` 27/11/2026 by Anh on GitHub, PR #26, merge `12f65a9` – reviewed by the lead before the merge:
   server `npm test` 87/87 and client build pass on the merge result, not clicked through in a browser; defect fix,

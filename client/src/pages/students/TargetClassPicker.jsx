@@ -12,6 +12,8 @@ import Icon from '../../components/Icon.jsx';
 // (the picker loads that year's classes itself).
 // value: { classId, className } or null. include(option) -> false leaves an option out of the list (e.g. another
 // grade level); describe(option) -> { disabled, note } shows an option but marks it as not selectable.
+// gradeGroups: [{ grade, label }] (optional, UC-11) -> only the classes of these grade levels, one option group per
+// grade in this order with this label; without it every grade is shown as "Khối <x>" in the order of the options.
 export default function TargetClassPicker({
   id,
   schoolYearId,
@@ -20,6 +22,7 @@ export default function TargetClassPicker({
   onChange,
   include,
   describe,
+  gradeGroups,
   disabled,
   error,
   help,
@@ -47,12 +50,16 @@ export default function TargetClassPicker({
   const described = (options ?? [])
     .map((c) => ({ id: c.classId, name: c.className, gradeLevelName: c.gradeLevelName, studentCount: c.studentCount }))
     .filter((o) => include?.(o) ?? true)
+    .filter((o) => !gradeGroups || gradeGroups.some((g) => g.grade === o.gradeLevelName))
     .map((o) => ({ ...o, ...(describe?.(o) ?? {}) }));
   // Grouped by grade level like the Student List filter.
-  const groups = [...new Set(described.map((o) => o.gradeLevelName))].map((grade) => ({
-    grade,
-    items: described.filter((o) => o.gradeLevelName === grade),
-  }));
+  const groups = (gradeGroups ?? [...new Set(described.map((o) => o.gradeLevelName))].map((grade) => ({ grade })))
+    .map(({ grade, label }) => ({
+      grade,
+      label: label ?? `Khối ${grade ?? '–'}`,
+      items: described.filter((o) => o.gradeLevelName === grade),
+    }))
+    .filter((g) => g.items.length);
   const describedBy = `${id}-msg`;
 
   function chooseOption(e) {
@@ -83,7 +90,7 @@ export default function TargetClassPicker({
         >
           <option value="">{placeholder}</option>
           {groups.map((g) => (
-            <optgroup key={g.grade ?? '-'} label={`Khối ${g.grade ?? '–'}`}>
+            <optgroup key={g.grade ?? '-'} label={g.label}>
               {g.items.map((o) => (
                 <option key={o.id} value={o.id} disabled={o.disabled}>
                   {o.name} · {o.studentCount} học sinh{o.note ? ` (${o.note})` : ''}
