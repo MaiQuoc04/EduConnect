@@ -34,7 +34,7 @@ const ROW_TEXT = {
 };
 
 const toForm = (components) =>
-  components.map((c) => ({ name: c.name, weight: String(c.weight).replace('.', ','), scoreCount: String(c.scoreCount) }));
+  components.map((c) => ({ name: c.name, weight: String(c.weight), scoreCount: String(c.scoreCount) }));
 
 export default function GradeStructurePage() {
   const toast = useToast();
@@ -126,7 +126,7 @@ export default function GradeStructurePage() {
         semesterId,
         gradeLevelId,
         subjectId,
-        rows.map((r) => ({ name: r.name, weight: comment ? '1' : r.weight.replace(',', '.'), scoreCount: Number(r.scoreCount) })),
+        rows.map((r) => ({ name: r.name, weight: comment ? '1' : r.weight, scoreCount: Number(r.scoreCount) })),
         type,
       );
       setDetail(d);
@@ -238,12 +238,6 @@ export default function GradeStructurePage() {
                     ))}
                   </div>
                 )}
-                {comment && (
-                  <span className="caption muted">
-                    Theo Thông tư 22/2021: mỗi lần đánh giá chọn Đạt hoặc Chưa đạt. Học kỳ Đạt khi đủ số lần và tất cả các lần đều
-                    Đạt; cả năm lấy theo học kỳ 2. Các học kỳ trong năm của một môn phải cùng một cách đánh giá.
-                  </span>
-                )}
               </div>
 
               <div className="table-scroll" style={{ border: 0 }}>
@@ -284,12 +278,14 @@ export default function GradeStructurePage() {
                               <>
                                 <input
                                   className="input"
+                                  type="number"
+                                  min={1}
+                                  max={10}
                                   value={r.weight}
                                   onChange={setRow(i, 'weight')}
-                                  inputMode="decimal"
                                   aria-label={`Hệ số thành phần ${i + 1}`}
                                 />
-                                {errorOf(i, 'weight') && <span className="field-error">Lớn hơn 0, tối đa 100.</span>}
+                                {errorOf(i, 'weight') && <span className="field-error">Nhập số nguyên từ 1 đến 10.</span>}
                               </>
                             )}
                           </td>
@@ -308,7 +304,7 @@ export default function GradeStructurePage() {
                                 onChange={setRow(i, 'scoreCount')}
                                 aria-label={`Số lần điểm thành phần ${i + 1}`}
                               />
-                              {errorOf(i, 'scoreCount') && <span className="field-error">Từ 1 đến 10.</span>}
+                              {errorOf(i, 'scoreCount') && <span className="field-error">Nhập số nguyên từ 1 đến 10.</span>}
                             </>
                           )}
                         </td>

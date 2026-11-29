@@ -185,9 +185,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
   schema change after the R5 submission – **approved by the lead 27/11/2026**.
   - **DB: `patch_v0.3_grade_comment_subjects.sql` (+ `educonnect_schema_v0.3.sql`).** Adds
     `grade_components.assessment_type` (default SCORE), `grades.result`, `grade_histories.old_result / new_result` with
-    CHECKs; existing rows stay scored. **Already on the shared Supabase DB** (checked read-only by the lead 27/11: the 4
-    columns exist) although the branch said "NOT run" – who ran it and when is not recorded (Linh to confirm and update
-    the patch header).
+    CHECKs; existing rows stay scored. **Run on the shared Supabase DB 27/11/2026 by Linh** (confirmed by Linh; the lead
+    checked read-only that the 4 columns exist).
   - Tested on the local DB: `npm test` 53/53 (7 new calc tests), comment scenario 31/31 (structure type and mismatch,
     copy, entry, history, DB check, finalize, import / template / export, class and student results, levels, finalized
     view during a correction), FE-11 regression 45/45. Lead check of the merge result (`develop` + FE-11): server

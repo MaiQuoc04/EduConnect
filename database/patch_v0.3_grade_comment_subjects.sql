@@ -10,6 +10,7 @@
 -- Same definitions as in educonnect_schema_v0.3.sql. Existing rows are SCORE structures and scores, unchanged.
 -- How to run: ONLY after the lead approves. Supabase > SQL Editor > paste > Run (once; running it again changes
 -- nothing). The last SELECT counts the structures of each type.
+-- Run on the shared Supabase database on 27/11/2026 by Linh.
 
 BEGIN;
 
