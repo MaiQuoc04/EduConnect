@@ -134,7 +134,15 @@ export async function memberRows(db, groupId) {
                                                AND ce.class_id = g.class_id AND ce.status = 'STUDYING'
                       JOIN students cs ON cs.student_id = sp.student_id
                       JOIN users cu ON cu.user_id = cs.user_id
-                      WHERE p.user_id = u.user_id), '[]'::json) AS "children"
+                      WHERE p.user_id = u.user_id), '[]'::json) AS "children",
+            -- Parents linked to a student of the class (student_parents), whether or not they joined the group.
+            COALESCE((SELECT json_agg(json_build_object('fullName', pu.full_name,
+                                                        'relationship', sp.relationship_type)
+                                      ORDER BY sp.relationship_type, pu.full_name)
+                      FROM student_parents sp
+                      JOIN parents pp ON pp.parent_id = sp.parent_id
+                      JOIN users pu ON pu.user_id = pp.user_id
+                      WHERE sp.student_id = e.student_id), '[]'::json) AS "parents"
      FROM group_members m
      JOIN groups g ON g.group_id = m.group_id
      JOIN users u ON u.user_id = m.user_id
@@ -269,7 +277,16 @@ export async function listMembers(user, groupId) {
     subjects: m.subjects,
     children: m.children,
     joinedAt: m.joinedAt,
-    ...(contacts ? { studentCode: m.isStudent ? m.studentCode : null, email: m.email, phone: m.phone } : {}),
+    ...(contacts
+      ? {
+          studentCode: m.isStudent ? m.studentCode : null,
+          email: m.email,
+          phone: m.phone,
+          // Linked parents of a student ([] = not linked yet). ASSUMPTION: shown with the contacts (teachers and the
+          // School Manager), not to the students and parents of the class.
+          linkedParents: m.isStudent ? m.parents : null,
+        }
+      : {}),
   }));
   return {
     groupId: group.groupId,
