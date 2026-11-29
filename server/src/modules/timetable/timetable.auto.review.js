@@ -10,10 +10,13 @@
 //     lớp) moved;
 //   warnings (soft rules, with the weights of the screen): S2 teacher gaps, S3 two periods of a
 //     subject in a day not adjacent, S5 a subject packed into one day, S6 heavy subject late,
-//     S7 afternoon subject in the morning, S9 homeroom teacher not teaching their class, GAP empty cell before a lesson.
+//     S7 afternoon subject in the morning, S9 homeroom teacher not teaching their class, GAP empty cell before a lesson;
+//   notes without penalty: HDTN_NOT_HOMEROOM – HĐTN (Chào cờ, Sinh hoạt lớp) of a class given to someone other than its
+//     homeroom teacher (29/11/2026).
 // Pure function: the context is loaded by timetable.auto.js (loadContext).
 import { countedPeriods, DEFAULT_WEIGHTS, MORNING_LAST } from './timetable.auto.solver.js';
 import { normOf } from './timetable.constants.js';
+import { canTeachIn } from '../teacher/teacher.constants.js';
 
 const pairKey = (classId, subjectId) => `${classId}:${subjectId}`;
 const cellKey = (w, p) => `${w}-${p}`;
@@ -51,7 +54,9 @@ export function reviewDraft(cfg, ctx, draft) {
       const t = teacherById.get(a.teacherId);
       if (!t) errors.push({ code: 'TEACHER_UNKNOWN', classId: a.classId, subjectId: a.subjectId });
       else if (t.status !== 'ACTIVE') errors.push({ code: 'TEACHER_LOCKED', classId: a.classId, subjectId: a.subjectId, teacherId: a.teacherId });
-      else if (!t.subjectIds.includes(a.subjectId)) errors.push({ code: 'NOT_QUALIFIED', classId: a.classId, subjectId: a.subjectId, teacherId: a.teacherId });
+      else if (!canTeachIn(t.teacherId, t.subjectIds, a.subjectId, c.homeroomTeacherId, ctx.homeroomSubjectIds ?? new Set())) {
+        errors.push({ code: 'NOT_QUALIFIED', classId: a.classId, subjectId: a.subjectId, teacherId: a.teacherId });
+      }
       assign.set(pairKey(a.classId, a.subjectId), a.teacherId);
     }
   }
@@ -94,6 +99,14 @@ export function reviewDraft(cfg, ctx, draft) {
     if (!c.homeroomTeacherId) continue;
     const teaches = c.subjects.some((s) => assign.get(pairKey(c.classId, s.subjectId)) === c.homeroomTeacherId);
     if (!teaches) warnings.push({ code: 'S9', weight: W.S9, classId: c.classId, teacherId: c.homeroomTeacherId });
+    // HĐTN of the class with another teacher (no penalty: shown so the School Manager knows why).
+    for (const s of c.subjects) {
+      if (!(ctx.homeroomSubjectIds ?? new Set()).has(s.subjectId)) continue;
+      const t = assign.get(pairKey(c.classId, s.subjectId));
+      if (t && t !== String(c.homeroomTeacherId)) {
+        warnings.push({ code: 'HDTN_NOT_HOMEROOM', weight: 0, classId: c.classId, subjectId: s.subjectId, teacherId: t, homeroomTeacherId: String(c.homeroomTeacherId) });
+      }
+    }
   }
 
   if (cfg.mode === 'ASSIGN') return finish({ errors, warnings, loads });

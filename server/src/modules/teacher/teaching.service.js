@@ -1,7 +1,7 @@
 // FE-03 (Dung) – SCR-19 Teaching Assignment (UC-18).
 import { withTransaction } from '../../config/db.js';
 import { AppError, badRequest, notFound } from '../../utils/AppError.js';
-import { ERROR_CODES, TEACHING_RULES, USER_STATUS } from './teacher.constants.js';
+import { canTeachIn, ERROR_CODES, isHomeroomSubject, TEACHING_RULES, USER_STATUS } from './teacher.constants.js';
 import { cellLabel, currentYearId, toSchoolYear, toSchoolYearList, toTeachingBoard } from './teacher.format.js';
 import * as queries from './teacher.queries.js';
 import { syncClassTeachers } from '../classes/classGroups.js';
@@ -115,9 +115,12 @@ export async function saveTeachingAssignments({ schoolYearId, startDate, endDate
         const locked = teachers.filter((t) => t.status === USER_STATUS.LOCKED).map((t) => t.fullName);
         if (locked.length) throw new AppError(409, ERROR_CODES.TEACHER_LOCKED, 'A locked teacher cannot be assigned.', { teachers: locked });
       }
-      // business-rules §4: only subjects the teacher can teach (teacher_subjects).
+      // business-rules §4: only subjects the teacher can teach (teacher_subjects) – and HĐTN of the class they are
+      // homeroom teacher of (29/11/2026).
+      const hdtn = new Set(pairs.filter((p) => isHomeroomSubject({ code: p.subjectCode, name: p.subjectName })).map((p) => String(p.subjectId)));
       const notQualified = changes
-        .filter((ch) => ch.teacherId && !byId.get(ch.teacherId).subjectIds.map(String).includes(ch.subjectId))
+        .filter((ch) => ch.teacherId && !canTeachIn(ch.teacherId, byId.get(ch.teacherId).subjectIds, ch.subjectId,
+          classById.get(ch.classId)?.homeroomTeacherId, hdtn))
         .map((ch) => ({ teacher: byId.get(ch.teacherId).fullName, cell: label(ch) }));
       if (notQualified.length) {
         throw new AppError(409, ERROR_CODES.TEACHER_NOT_QUALIFIED, 'Teacher is not registered for that subject.', { items: notQualified });

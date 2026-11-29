@@ -11,6 +11,7 @@ import { pool, withTransaction } from '../../config/db.js';
 import { AppError, badRequest, notFound } from '../../utils/AppError.js';
 import { syncClassTeachers } from '../classes/classGroups.js';
 import * as teacherQueries from '../teacher/teacher.queries.js';
+import { canTeachIn, isHomeroomSubject } from '../teacher/teacher.constants.js';
 import { assignTeachers, countedPeriods, MORNING_LAST, solveTimetable } from './timetable.auto.solver.js';
 import { schoolLimits } from '../school-settings/schoolSettings.service.js';
 import { reviewDraft } from './timetable.auto.review.js';
@@ -89,6 +90,8 @@ export function autoOptions({ schoolYearId }) {
       teachers,
       timeSlots: slots,
       limits: AUTO_LIMITS,
+      // HĐTN: the homeroom teacher of a class may teach it there without it in their subjects (29/11/2026).
+      homeroomSubjectIds: subjects.filter((s) => isHomeroomSubject(s)).map((s) => String(s.subjectId)),
       defaults: {
         grid: [1, 2, 3, 4, 5].map((w) => ({ weekday: w, morning: 5, afternoon: w === 2 || w === 4 ? 2 : 0 })),
         ...teaching, // teacherMaxWeek, classMaxDay, classMaxWeek: School Manager settings, read only on this screen
@@ -141,6 +144,8 @@ async function loadContext(cfg, db = pool) {
   }
   const pairs = (await teacherQueries.findClassSubjectsOfYear(cfg.schoolYearId, db)).map((p) => ({ ...p, classId: String(p.classId), subjectId: String(p.subjectId) }));
   const subjectName = new Map(pairs.map((p) => [p.subjectId, p.subjectName]));
+  // HĐTN: the homeroom teacher of a class may always teach it there (29/11/2026).
+  const homeroomSubjectIds = new Set(pairs.filter((p) => isHomeroomSubject({ code: p.subjectCode, name: p.subjectName })).map((p) => p.subjectId));
   const inRun = new Set(cfg.classIds.map(String));
   const classes = classRows.map((c) => ({
     ...c,
@@ -217,7 +222,7 @@ async function loadContext(cfg, db = pool) {
     [cfg.schoolYearId],
   );
   return {
-    day, year, semester, range, classes, teachers, subjectName, current, slots, busyWhy,
+    day, year, semester, range, classes, teachers, subjectName, current, slots, busyWhy, homeroomSubjectIds,
     withTimetable: new Set(versions.map((v) => v.classId)),
     stamp: createHash('md5').update(`${fp[0].stamp}|${start}`).digest('hex'),
   };
@@ -243,7 +248,10 @@ function preCheck(cfg, ctx) {
   if (cells > cfg.classMaxWeek) errors.push({ code: 'GRID_WEEK_LIMIT', cells, max: cfg.classMaxWeek });
 
   const teacherById = new Map(ctx.teachers.map((t) => [t.teacherId, t]));
-  const qualified = (sid) => ctx.teachers.filter((t) => t.status === 'ACTIVE' && t.subjectIds.includes(sid));
+  // Teachers who may take a subject in at least one class of the run (HĐTN: also the classes' homeroom teachers).
+  const homeroomIds = new Set(ctx.classes.map((c) => c.homeroomTeacherId).filter(Boolean).map(String));
+  const qualified = (sid) => ctx.teachers.filter((t) => t.status === 'ACTIVE'
+    && (t.subjectIds.includes(sid) || (ctx.homeroomSubjectIds.has(sid) && homeroomIds.has(t.teacherId))));
   for (const c of ctx.classes) {
     const total = c.subjects.reduce((n, s) => n + s.periods, 0);
     if (!c.subjects.length) errors.push({ code: 'CLASS_NO_SUBJECTS', classId: c.classId, className: c.className });
@@ -373,7 +381,7 @@ export function runAuto(input) {
     };
     if (check.errors.length) return { ok: false, ...base };
 
-    const options = solverOptions(cfg);
+    const options = { ...solverOptions(cfg), homeroomSubjectIds: [...ctx.homeroomSubjectIds] };
     const active = ctx.teachers.filter((t) => t.status === 'ACTIVE');
     let assignments = {};
     let unassigned = [];
@@ -488,7 +496,9 @@ function checkDraft(cfg, ctx, draft) {
       if (!c.subjects.some((s) => s.subjectId === a.subjectId)) throw fail('SUBJECT_NOT_IN_CLASS', { className: cn(a.classId), subject: sn(a.subjectId) });
       const t = teacherById.get(a.teacherId);
       if (!t || t.status !== 'ACTIVE') throw fail('TEACHER_UNKNOWN', { className: cn(a.classId), subject: sn(a.subjectId) });
-      if (!t.subjectIds.includes(a.subjectId)) throw fail('NOT_QUALIFIED', { teacher: t.name, subject: sn(a.subjectId) });
+      if (!canTeachIn(t.teacherId, t.subjectIds, a.subjectId, c.homeroomTeacherId, ctx.homeroomSubjectIds)) {
+        throw fail('NOT_QUALIFIED', { teacher: t.name, subject: sn(a.subjectId) });
+      }
       if (assign.has(pairKey(a.classId, a.subjectId))) throw fail('DUPLICATE_PAIR', { className: cn(a.classId), subject: sn(a.subjectId) });
       assign.set(pairKey(a.classId, a.subjectId), a.teacherId);
     }
