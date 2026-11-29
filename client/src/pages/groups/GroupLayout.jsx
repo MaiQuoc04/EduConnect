@@ -51,15 +51,22 @@ export default function GroupLayout() {
   });
 
   // Another member renamed the team, handed over or left: read the header again. Out of the team: leave the page.
+  // The moderator switched post approval (FE-05 feed:settings, 29/11/2026): the overview, the feed and the post form
+  // follow at once, without a reload.
   useEffect(() => {
     if (!socket) return undefined;
     const onChanged = ({ groupId }) => groupId === Number(id) && setVersion((v) => v + 1);
     const onRemoved = ({ groupId }) => groupId === Number(id) && navigate('/groups', { replace: true });
+    const onSettings = ({ groupId, requireApproval }) =>
+      groupId === Number(id) &&
+      setState((s) => (s.group ? { ...s, group: { ...s.group, requireApproval } } : s));
     socket.on('group:changed', onChanged);
     socket.on('group:removed', onRemoved);
+    socket.on('feed:settings', onSettings);
     return () => {
       socket.off('group:changed', onChanged);
       socket.off('group:removed', onRemoved);
+      socket.off('feed:settings', onSettings);
     };
   }, [socket, id, navigate]);
 

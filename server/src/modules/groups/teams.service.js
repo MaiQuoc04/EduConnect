@@ -15,10 +15,11 @@ import { EVENTS, insertSystemLine, publish } from './teamEvents.js';
 
 const conflict = (code, message, details) => new AppError(409, code, message, details);
 
-// ASSUMPTION (agreed 27/10): a team has the creator plus 2–49 others (a pair already has a 1-1 chat), a name of
+// ASSUMPTION (agreed 27/10, limit raised from 50 to 55 by Khanh 29/11/2026): a team has the creator
+// plus 2–54 others (a pair already has a 1-1 chat), a name of
 // 2–100 characters (not unique), and locked accounts cannot be picked (they cannot sign in).
 const MIN_OTHERS = 2;
-const MAX_MEMBERS = 50;
+const MAX_MEMBERS = 55;
 const NAME_MIN = 2;
 const NAME_MAX = 100;
 

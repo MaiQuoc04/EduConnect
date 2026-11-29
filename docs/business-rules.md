@@ -296,10 +296,10 @@ Boundaries that are easy to get wrong:
   (`groups.created_by`); SA and SM cannot.
 - Student **nickname** (max 50 characters) is set by the homeroom teacher only and shown only inside that class:
   to the members of the class's groups and to the School Manager (never in the teacher group or outside the class).
-- **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–49
-  others from the same class (3–50 people), no locked accounts; name 2–100 characters, not unique. After that
+- **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–54
+  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique. After that
   **only the leader adds and removes members** (Khanh's decision 17/11/2026, replaces "nobody adds or removes
-  members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 50; a
+  members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 55; a
   removed member loses the team at once and can be added again (then sees the whole history, §6); the leader cannot
   remove themselves (they leave). Lines "A đã thêm B vào nhóm" / "A đã xoá B khỏi nhóm". **Team leader** (agreed by the lead 15/11/2026, replaces "a team has no admin"):
   the creator is the leader (`groups.leader_id`); the leader's only rights are to **hand the leadership over** to
@@ -403,6 +403,10 @@ Boundaries that are easy to get wrong:
     it no longer shows "Đã chỉnh sửa"; its likes and comments stay. A first approval, unhiding without an edit and an
     edit with approval off keep the post's time and place. The pending queue is first sent, first shown (an edited
     post counts from when it was sent again).
+  - **Real time (29/11/2026, Khanh):** the tab counters (Chờ duyệt, Bài của tôi, Đã ẩn) follow every change at once; a
+    post sent for approval joins the end of an open pending queue in place; any other change to the page on screen
+    shows "Có nội dung mới — Tải lại" instead of moving the list. Switching approval on / off reaches the open group
+    pages (overview, feed, post form) at once.
   - **Pin:** at most **3 pinned posts per group** (5 → 3 on 17/11/2026, agreed by Khanh and Anh; `MAX_PINNED` in
     `posts.service.js`); pinning a 4th is refused (`MSG_PIN_LIMIT`: "Đã đạt giới hạn 3 bài ghim. Vui lòng bỏ ghim bài cũ
     trước khi ghim bài mới."). Hiding a post unpins it; unhiding does not pin it again.
