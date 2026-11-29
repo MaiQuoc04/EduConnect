@@ -6,7 +6,6 @@ import {
   FeedEmpty,
   FeedError,
   FeedPager,
-  FeedPanel,
   FeedSkeleton,
   FeedTabs,
   NewContentPill,
@@ -20,7 +19,6 @@ import ActivityFeedActions from '../extracurricular/ActivityFeedActions.jsx'; //
 import { useLiveRefresh } from '../schoolfeed/useLiveRefresh.js';
 import {
   feedPath,
-  moderatorName,
   POPUP_STATE,
   PostCard,
   postPopupPath,
@@ -157,7 +155,6 @@ function Feed({ g }) {
       : []),
   ];
   const canPost = info ? info.canPost : !g.readOnly;
-  const who = moderatorName(g.groupType);
   const items = data?.items ?? [];
 
   return (
@@ -220,35 +217,12 @@ function Feed({ g }) {
         </section>
 
         <aside className="feed-side">
-          <ApprovalPanel info={info} who={who} canPost={canPost} pending={counts.pending} onPending={() => openTab('pending')} />
+          {/* 29/11/2026: the "Duyệt bài" panel was removed (Khanh); the moderator's queue is the "Chờ duyệt" tab. */}
           <ActivityFeedActions group={g} info={info} />
         </aside>
       </div>
       {actions.dialog}
       {openPostId && <PostDialog key={openPostId} g={g} postId={openPostId} onClose={closePost} onChanged={reload} />}
     </div>
-  );
-}
-
-// Right column: whether posts wait for approval, and the moderator's queue.
-function ApprovalPanel({ info, who, canPost, pending, onPending }) {
-  if (!info) return null;
-  return (
-    <FeedPanel icon="verified" title="Duyệt bài" titleId="gf-approval-title">
-      <p className="caption gf-approval-text">
-        {info.requireApproval
-          ? info.isModerator
-            ? 'Nhóm đang bật duyệt bài. Bài của bạn được đăng ngay; bài của thành viên chờ bạn duyệt.'
-            : `Nhóm đang bật duyệt bài: bài của bạn sẽ hiện sau khi ${who} duyệt.`
-          : 'Nhóm đang tắt duyệt bài: bài đăng hiện ngay trên bảng tin.'}
-      </p>
-      {info.isModerator && (
-        <button type="button" className="btn btn-secondary gf-approval-queue" onClick={onPending}>
-          <Icon name="pending_actions" size="sm" />
-          {pending ? `${pending} bài chờ duyệt` : 'Không có bài chờ duyệt'}
-        </button>
-      )}
-      {!canPost && <p className="caption muted">Bảng tin chỉ còn để xem lại.</p>}
-    </FeedPanel>
   );
 }
