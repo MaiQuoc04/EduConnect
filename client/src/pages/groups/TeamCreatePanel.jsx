@@ -7,6 +7,9 @@ import { errorText } from '../../messages.js';
 import { MEMBER_KIND_LABELS } from './groupLabels.js';
 import { memberSubline } from './memberText.js';
 
+// Team classes are those of the current school year only (business-rules §4, Anh 29/11/2026).
+const NO_CLASS_TEXT = 'Bạn chưa có lớp nào trong năm học hiện tại để tạo team.';
+
 const TEACHER_KINDS = ['HOMEROOM', 'SUBJECT_TEACHER'];
 const ROLE_TABS = [
   { value: '', label: 'Tất cả' },
@@ -149,10 +152,17 @@ export default function TeamCreatePanel({ classId, school = false, onCancel, onC
       ) : !sourceCount ? (
         <div className="notice">
           <Icon name="info" />
-          <p>Bạn chưa thuộc lớp nào của năm học đang diễn ra nên chưa tạo được team.</p>
+          <p>{NO_CLASS_TEXT}</p>
         </div>
       ) : (
         <>
+          {/* Anh 29/11/2026: no class of the current school year – a teacher can still make a teacher team. */}
+          {!state.data.classes.length && (
+            <div className="notice">
+              <Icon name="info" />
+              <p>{NO_CLASS_TEXT}</p>
+            </div>
+          )}
           <div className={`team-form-grid${sourceCount > 1 ? '' : ' one'}`}>
             {sourceCount > 1 && (
               <div className="field">

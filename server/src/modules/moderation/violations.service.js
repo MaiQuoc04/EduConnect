@@ -7,6 +7,7 @@ import { CATEGORY_LABELS, notifyContentRestored } from '../../utils/moderationNo
 import { vietnameseNameOrder } from '../../utils/nameSort.js';
 import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
 import { activeMemberIds } from '../conversations/conversations.service.js';
+import { reportFilesOf } from './moderation.service.js';
 
 // Moderation phase 6 (FE-08, owner Anh, 25/11/2026) – the School Manager's "Quy chuẩn cộng đồng" screen
 // (docs/moderation-plan.md "Màn hình Quy chuẩn cộng đồng"): who broke the rules, by class, the history of one person,
@@ -304,7 +305,8 @@ export async function getUserHistory(user, userId) {
 /**
  * GET /moderation/violations/:id/content – exactly ONE piece of content, the one of this violation (no thread, no chat
  * around it), for the School Manager to decide about unhiding. Logged here, before anything is returned:
- * MODERATION_ITEM_VIEW { violationId } (a failed log fails the read). Files of a message: names only.
+ * MODERATION_ITEM_VIEW { violationId } (a failed log fails the read). Files of a message: every one, with a link
+ * signed for 10 minutes (moderation.service.js reportFilesOf), never logged.
  * Only within CAN_VIEW_SQL (AUTO, or REPORT content the School Manager handles): else 403
  * MSG_VIOLATION_CONTENT_FORBIDDEN, nothing returned and nothing logged.
  */
@@ -313,11 +315,7 @@ export async function getViolationContent(user, violationId) {
   const { rows } = await pool.query(
     `SELECT v.violation_id AS "violationId", v.content_type AS "contentType", v.source, v.category, v.status,
             v.author_id AS "authorId", au.full_name AS "authorName", ${PLACE_SQL} AS place, ${CAN_VIEW_SQL} AS "canView",
-            COALESCE(c.content, m.content) AS content, COALESCE(c.created_at, m.sent_at) AS "writtenAt",
-            CASE WHEN v.message_id IS NULL THEN '[]'::json
-                 ELSE COALESCE((SELECT json_agg(json_build_object('fileName', a.file_name) ORDER BY a.attachment_id)
-                                FROM attachments a WHERE a.message_id = v.message_id AND a.deleted_at IS NULL), '[]'::json)
-            END AS attachments
+            COALESCE(c.content, m.content) AS content, COALESCE(c.created_at, m.sent_at) AS "writtenAt", v.message_id AS "messageId"
      FROM moderation_violations v
      JOIN users au ON au.user_id = v.author_id
      LEFT JOIN comments c ON c.comment_id = v.comment_id
@@ -326,7 +324,7 @@ export async function getViolationContent(user, violationId) {
     [violationId],
   );
   if (!rows.length) throw violationNotFound();
-  const { canView, ...piece } = rows[0];
+  const { canView, messageId, ...piece } = rows[0];
   if (!canView) {
     throw forbidden('MSG_VIOLATION_CONTENT_FORBIDDEN', 'This content was handled by the group moderator; it is not shown here.');
   }
@@ -337,7 +335,9 @@ export async function getViolationContent(user, violationId) {
     targetId: violationId,
     detail: { violationId },
   });
-  return piece;
+  // Files of a message (29/11/2026, UC-137): every one, links signed now for 10 minutes, as for the reported message.
+  const files = messageId ? await reportFilesOf([messageId]) : new Map();
+  return { ...piece, attachments: files.get(messageId) ?? [] };
 }
 
 function parseUnhideReason(value) {

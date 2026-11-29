@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listGroupCommentReports, resolveGroupCommentReport } from '../../api/groupPosts.js';
+import { announceModerationChange } from '../../api/moderation.js'; // FE-08 menu badge (29/11/2026)
 import { FeedEmpty, FeedError, FeedPager, FeedSkeleton, FeedTabs } from '../../components/feed/Feed.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -67,6 +68,9 @@ export default function GroupCommentReportsPage() {
     try {
       await resolveGroupCommentReport(item.commentId, action, supportNote);
       toast(decisionToast(item, action)); // FE-08 Anh 27/11/2026: shared with the moderation page
+      // FE-08 Anh 29/11/2026: the same window event as the School Manager's moderation tabs (MODERATION_CHANGED) – the
+      // menu number of this page (useGroupReportsBadge) is read again at once.
+      announceModerationChange();
       setDeleting(null);
       reload();
     } catch (err) {

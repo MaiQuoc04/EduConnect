@@ -29,6 +29,49 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Team chat: current school year only (FE-04 UC-35, work done by Anh 29/11/2026, branch
+  `fix/fe-08-report-attachments`, NOT merged, defect fix, no DB change):** `teamClasses` allowed every year not ended,
+  so a student already placed in next year's class (UC-11) saw two classes and could make a team with next year's
+  class. Now only classes of the current year (FE-02 `resolveSchoolYearId`, §4) are offered; POST /groups/teams with
+  another year's class → 409 `MSG_TEAM_NOT_CURRENT_YEAR` (an ended year keeps `MSG_SCHOOL_YEAR_ENDED`); an existing
+  team of next year's class → candidates / add members 409 (chat, rename, leave unchanged); the form shows "Bạn chưa có
+  lớp nào trong năm học hiện tại để tạo team." when no class is left. **Khanh (FE-04 files touched):**
+  `server/src/modules/groups/teams.service.js` (`teamClasses`, `createTeam`, `assertCurrentYearTeam` in
+  `listTeamCandidates` / `addTeamMembers`), `client/src/pages/groups/TeamCreatePanel.jsx`; plus `client/src/messages.js`.
+
+- **Report attachments for the School Manager (Anh, 29/11/2026, branch `fix/fe-08-report-attachments`, NOT merged,
+  defect fix, no DB change):** a reported message showed only its file names. Now `moderation.service.js`
+  `reportFilesOf` / `withReportFiles` add `attachments: [{ attachmentId, fileName, mimeType, sizeBytes, url }]` after
+  the query (links signed for 600 s, never logged) to the reported message, the 6 + 6 window and
+  `/violations/:id/content`; client `pages/moderation/ReportFiles.jsx` ("full" for the reported / violating message,
+  "names" for the messages around it). Chat (FE-06) and `utils/attachments.js` unchanged. business-rules §17,
+  SCR-92 / SCR-88 and moderation-plan updated.
+  Same branch, second change (29/11/2026, no DB change, no new endpoint): menu number on "Báo cáo bình luận nhóm" for
+  homeroom teachers (`pages/groupfeed/useGroupReportsBadge.js`, `pendingCount` of GET /group-comment-reports, highlighted
+  for "Cần được hỗ trợ"; still no bell – 5f1e3db stands); a new "Cần được hỗ trợ" report in the TEACHER group notifies
+  every School Manager (`notifySupportRequest` kind `TEACHER_COMMENT`); bell icon for `CHAT` notifications.
+  **Khanh:** small additions in `posts.service.js` `reportComment` (notification after COMMIT, teacher group only) and
+  `GroupCommentReportsPage.jsx` (`announceModerationChange()` after a decision). **Quốc:** `LINK_SQL` gains
+  `TEACHER_COMMENT_REPORT` → `/moderation?tab=comments&source=teacher`; `notificationShared.js` KIND gains `CHAT`.
+  Same branch, third change (Anh 29/11/2026, no DB change, no new endpoint, **reverses 5f1e3db – the lead must
+  confirm**): a bell notification for whoever handles a new report – every School Manager (messages, school post and
+  teacher group comments), the class's homeroom teacher (class feed comments) – one "Có báo cáo mới" per round of
+  reports and one "Có báo cáo cần được hỗ trợ" (`moderationNotify.notifyNewReport`, replaces `notifySupportRequest`);
+  marked read for everyone (never deleted) once nothing is pending (`markReportNotificationsRead`, in
+  `resolveMessageReport`, `commentReports.resolveReport` and `resolvePendingReports`), then FE-09's `notification:read`.
+  Business-rules §5 ("No notification to the moderator when a report arrives" replaced) and §17, moderation-plan updated.
+  **Khanh:** `posts.service.js` `reportComment` – the TEACHER_COMMENT call becomes one `notifyNewReport` call for class
+  and teacher groups. **Quốc:** `LINK_SQL` gains `GROUP_COMMENT_REPORT` → `/group-comment-reports`.
+  Same branch, fourth change (FE-05 work done by Anh 29/11/2026, no DB change, no new endpoint): group post files can be
+  reordered on SCR-36 / SCR-38 (the school feed's sortable `AttachmentPicker`, `cover="media"`); the first image or
+  video is the post's cover file – cards get `coverFile: { url, mimeType } | null` (`summarizeAttachments(..., {
+  withCover: true })`; `firstImageUrl` unchanged) and show a muted video player when it is a video. UC-39 accepts
+  `attachmentOrder` with the school feed's checks (moved unchanged to `utils/requestParsers.js attachmentOrderList`;
+  `attachmentOrderOf` moved to `AttachmentPicker.jsx`); a new order counts as a change of files (back to PENDING when
+  approval is on). School feed behaviour unchanged. **Khanh (FE-05 files touched):** `posts.controller.js` (update),
+  `posts.service.js` (`decorate`, `updatePost`, `orderedFileIds`), `GroupPostFormPage.jsx`, `groupFeedShared.jsx`
+  (`CardCover`), `GroupFeed.css`, `api/groupPosts.js` (`updateGroupPost`).
+
 - **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
   lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a
   school year once the year before has ended (`groupAccess.js` `yearReachedSql`, used by `groupScopeSql`,

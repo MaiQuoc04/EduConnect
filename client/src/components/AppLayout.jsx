@@ -7,6 +7,7 @@ import MaintenanceBanner from '../pages/admin/MaintenanceBanner.jsx'; // FE-13 U
 import { unreadLabel } from '../pages/chat/chatText.js';
 import { useChatUnreadTotal } from '../pages/chat/useChatUnread.js'; // FE-06 menu badge
 import { useModerationBadge } from '../pages/moderation/useModerationBadge.js'; // FE-08 moderation menu badge
+import { useGroupReportsBadge } from '../pages/groupfeed/useGroupReportsBadge.js'; // FE-08 group comment reports badge
 import Avatar from './Avatar.jsx';
 import Icon from './Icon.jsx';
 import NotificationBell from './NotificationBell.jsx'; // FE-09 UC-67
@@ -23,9 +24,11 @@ export default function AppLayout() {
   // FE-08 moderation (25/11/2026): reports waiting on "Quy chuẩn cộng đồng" (messages, and since 27/11/2026 comments of
   // the school feed and the teacher group), highlighted when one is "Cần được hỗ trợ".
   const moderation = useModerationBadge(sections.some((s) => s.items.some((i) => i.to === '/moderation')));
-  const BADGES = { '/chat': chatUnread, '/moderation': moderation.pendingCount };
-  const BADGE_TEXT = { '/moderation': 'báo cáo đang chờ xử lý' }; // default: unread messages (FE-06)
-  const HIGHLIGHT = { '/moderation': moderation.hasSupport };
+  // FE-08 29/11/2026: the homeroom teacher's group comment reports waiting (TEACHER menu), same highlight rule.
+  const groupReports = useGroupReportsBadge(sections.some((s) => s.items.some((i) => i.to === '/group-comment-reports')));
+  const BADGES = { '/chat': chatUnread, '/moderation': moderation.pendingCount, '/group-comment-reports': groupReports.pendingCount };
+  const BADGE_TEXT = { '/moderation': 'báo cáo đang chờ xử lý', '/group-comment-reports': 'báo cáo đang chờ xử lý' }; // default: unread messages (FE-06)
+  const HIGHLIGHT = { '/moderation': moderation.hasSupport, '/group-comment-reports': groupReports.hasSupport };
 
   useEffect(() => setNavOpen(false), [location.pathname]);
 

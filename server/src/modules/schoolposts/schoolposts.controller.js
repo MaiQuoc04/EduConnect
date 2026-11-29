@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import { badRequest } from '../../utils/AppError.js';
+import { attachmentOrderList } from '../../utils/requestParsers.js';
 import * as service from './schoolposts.service.js';
 import * as reportsCore from '../../utils/commentReports.js';
 
@@ -165,28 +166,10 @@ function attachmentList(body) {
  * Optional attachmentOrder of UC-61 (17/11/2026): the files of the post after the change, in the order chosen on
  * SCR-06; each item is { attachmentId } (a file the post keeps) or { storageKey } (one of this request's new files),
  * never both. Shape only here (array, at most MAX_ATTACHMENTS items, each named once → else 400 MSG_INVALID_PARAM);
- * the service checks that it lists exactly the files of the post.
+ * the service checks that it lists exactly the files of the post. 29/11/2026: the check moved, unchanged, to
+ * utils/requestParsers.js attachmentOrderList (FE-05 UC-39 uses the same).
  */
-function attachmentOrder(body) {
-  const value = body.attachmentOrder;
-  if (value === undefined || value === null) return undefined;
-  if (!Array.isArray(value) || value.length > service.MAX_ATTACHMENTS) throw invalid('attachmentOrder');
-  const list = value.map((item) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) throw invalid('attachmentOrder');
-    const keys = Object.keys(item);
-    if (keys.length !== 1) throw invalid('attachmentOrder');
-    if (keys[0] === 'attachmentId' && Number.isSafeInteger(item.attachmentId) && item.attachmentId >= 1) {
-      return { attachmentId: item.attachmentId };
-    }
-    if (keys[0] === 'storageKey' && typeof item.storageKey === 'string' && item.storageKey && item.storageKey.length <= 500) {
-      return { storageKey: item.storageKey };
-    }
-    throw invalid('attachmentOrder');
-  });
-  const names = list.map((x) => (x.storageKey ? `k:${x.storageKey}` : `i:${x.attachmentId}`));
-  if (new Set(names).size !== names.length) throw invalid('attachmentOrder');
-  return list;
-}
+const attachmentOrder = (body) => attachmentOrderList(body, service.MAX_ATTACHMENTS);
 
 // UC-60 Create School Post
 export async function create(req, res) {

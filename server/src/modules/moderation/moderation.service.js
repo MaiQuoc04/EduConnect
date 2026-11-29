@@ -2,8 +2,9 @@ import { pool, withTransaction } from '../../config/db.js';
 import { emitToUsers } from '../../sockets/index.js';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import { logActivity } from '../../utils/activityLog.js';
+import { ATTACHMENT_COLUMNS, listAttachmentsOf } from '../../utils/attachments.js';
 import { MAX_REPORT_NOTE_LENGTH, parseSupportNote } from '../../utils/commentReports.js';
-import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js';
+import { markReportNotificationsRead, notifyContentHidden, notifyNewReport } from '../../utils/moderationNotify.js';
 import { recordReportViolation, reportCategory } from '../../utils/moderationViolations.js';
 import { getNumberSetting } from '../../utils/settings.js';
 import { activeMemberIds, findVisibleMessage, openChat } from '../conversations/conversations.service.js';
@@ -82,7 +83,7 @@ export function parseMessageReport(body) {
  * of, or may not open with the active role (FE-06's openChat: 403 / 404); their own message (400
  * MSG_CANNOT_REPORT_OWN_MESSAGE); a system line (400 MSG_SYSTEM_MESSAGE); a message deleted for everyone or hidden
  * (409 MSG_MESSAGE_DELETED). Reporting again: 200, nothing changes (created false), as for comments.
- * NEEDS_SUPPORT: after COMMIT every School Manager is told at once (moderationNotify.notifySupportRequest).
+ * After COMMIT every School Manager is told (moderationNotify.notifyNewReport: new round of reports, NEEDS_SUPPORT).
  * @returns {Promise<{ messageId: number, reportedByMe: true, created: boolean, supportHint: boolean }>}
  *   supportHint: show the reporter the "báo ngay thầy cô hoặc gọi 111" line (reason NEEDS_SUPPORT).
  */
@@ -97,24 +98,27 @@ export async function reportMessage(user, { messageId, reason, note }) {
   if (message.senderId === user.userId) {
     throw badRequest('MSG_CANNOT_REPORT_OWN_MESSAGE', 'You cannot report your own message.');
   }
-  const created = await withTransaction(async (client) => {
+  const reportId = await withTransaction(async (client) => {
     // Read again FOR SHARE: the message cannot be deleted for everyone or hidden before the report is saved.
     const { rows: locked } = await client.query(
       `SELECT deleted_for_everyone_at IS NOT NULL AS "isDeleted" FROM messages WHERE message_id = $1 FOR SHARE`,
       [messageId],
     );
     if (message.isDeleted || locked[0]?.isDeleted) throw conflict('MSG_MESSAGE_DELETED', 'This message has been deleted.');
-    const { rowCount } = await client.query(
+    const { rows: inserted } = await client.query(
       `INSERT INTO message_reports (message_id, reported_by, reason, note, status, created_at)
        VALUES ($1, $2, $3, $4, 'PENDING', NOW())
-       ON CONFLICT ON CONSTRAINT message_reports_message_id_reported_by_key DO NOTHING`,
+       ON CONFLICT ON CONSTRAINT message_reports_message_id_reported_by_key DO NOTHING
+       RETURNING report_id AS "reportId"`,
       [messageId, user.userId, reason, note],
     );
-    return rowCount > 0;
+    return inserted[0]?.reportId ?? null;
   });
-  if (created && reason === 'NEEDS_SUPPORT') {
-    notifySupportRequest({ kind: 'MESSAGE', id: messageId }).catch((err) =>
-      console.error(`[moderation] support request for message #${messageId} not sent:`, err?.message),
+  const created = reportId !== null;
+  // 29/11/2026: every School Manager's bell for a new round of reports / "Cần được hỗ trợ" (moderationNotify).
+  if (created) {
+    notifyNewReport({ kind: 'MESSAGE', id: messageId, reportId, reason }).catch((err) =>
+      console.error(`[moderation] report notification for message #${messageId} not sent:`, err?.message),
     );
   }
   return { messageId, reportedByMe: true, created, supportHint: reason === 'NEEDS_SUPPORT' };
@@ -232,7 +236,8 @@ export async function listMessageReports(user, { status, page, pageSize }) {
 //   - deleted for everyone by its sender (deleted_for_everyone_by set): no content, no files – as FE-06 shows it;
 //   - hidden by the moderation (deleted_for_everyone_by NULL): its content, with isModerated (this is the evidence);
 //   - a system line: as FE-06 sends it (type / event / content / targetName);
-//   - files: their names only, never a link.
+//   - files (29/11/2026, UC-136 / UC-137): NOT in this SELECT – withReportFiles() adds them after the query, with a
+//     link signed for REPORT_FILE_TTL_SECONDS, to the messages that keep their content (same condition as content).
 // $1 = the reported message id (isReported); the WHERE / ORDER / LIMIT come from the caller.
 // One exception to "recalled = no content" (docs "Rào chắn" 5, 25/11/2026): the REPORTED message itself, recalled by
 // its sender AFTER its first report – the content stays readable, with recalledAfterReport, so recalling cannot erase
@@ -250,12 +255,7 @@ const MESSAGE_FIELDS = `
   COALESCE(${RECALLED_AFTER_REPORT}, FALSE) AS "recalledAfterReport",
   (m.deleted_for_everyone_at IS NOT NULL AND m.deleted_for_everyone_by IS NULL) AS "isModerated",
   m.reply_to_message_id AS "replyToMessageId",
-  (m.message_id = $1) AS "isReported",
-  CASE WHEN m.deleted_for_everyone_by IS NOT NULL AND NOT COALESCE(${RECALLED_AFTER_REPORT}, FALSE) THEN '[]'::json
-       ELSE COALESCE((SELECT json_agg(json_build_object('fileName', a.file_name)
-                                      ORDER BY a.sort_order NULLS LAST, a.created_at, a.attachment_id)
-                      FROM attachments a WHERE a.message_id = m.message_id AND a.deleted_at IS NULL), '[]'::json)
-  END AS attachments`;
+  (m.message_id = $1) AS "isReported"`;
 const MESSAGE_FROM = `
   FROM messages m
   JOIN groups g ON g.group_id = m.group_id
@@ -263,6 +263,38 @@ const MESSAGE_FROM = `
   LEFT JOIN users tu ON tu.user_id = m.target_user_id
   LEFT JOIN students st ON st.user_id = m.sender_id
   LEFT JOIN class_enrollments e ON e.student_id = st.student_id AND e.class_id = g.class_id`;
+
+// Files of chat messages as the School Manager sees them (29/11/2026, FE-08 UC-136 / UC-137, business-rules §17): the
+// system scans no file, so a report is the only way file content is handled and the School Manager must be able to open
+// the files to decide. Links are signed NOW, valid 10 minutes, never stored nor written to a log / notification
+// (opening a file is not logged: the reported message is not, the 6 + 6 window already is, with its reason). Soft
+// deleted files are not listed (listAttachmentsOf); a file that cannot be signed has url null.
+export const REPORT_FILE_TTL_SECONDS = 600;
+
+/**
+ * Map messageId → [{ attachmentId, fileName, mimeType, sizeBytes, url }] in the files' order, for the given ids.
+ * The caller decides which messages may show files; nothing here checks who reads.
+ * ASSUMPTION: listAttachmentsOf (FE-06's helper, not changed) sorts by attachment_id; that IS the files' order for a
+ * message – only FE-08 school posts write sort_order, and a message's files are inserted in one statement.
+ */
+export async function reportFilesOf(messageIds, db = pool) {
+  const byId = await listAttachmentsOf(ATTACHMENT_COLUMNS.MESSAGE, [...new Set(messageIds)], db, {
+    ttlSeconds: REPORT_FILE_TTL_SECONDS,
+  });
+  const out = new Map();
+  for (const [id, files] of byId) {
+    out.set(id, files.map(({ attachmentId, fileName, mimeType, sizeBytes, url }) => ({ attachmentId, fileName, mimeType, sizeBytes, url })));
+  }
+  return out;
+}
+
+// Adds `attachments` to messages read with MESSAGE_FIELDS: a message recalled by its sender has none (as FE-06 shows
+// it), except the reported one recalled AFTER its report (recalledAfterReport) – the same rule as its content.
+async function withReportFiles(messages) {
+  const keepsFiles = (m) => !m.isRecalled || m.recalledAfterReport;
+  const files = await reportFilesOf(messages.filter(keepsFiles).map((m) => m.messageId));
+  return messages.map((m) => ({ ...m, attachments: keepsFiles(m) ? (files.get(m.messageId) ?? []) : [] }));
+}
 
 // The reported message, its chat and its reports – or the reason it cannot be read: no such message / no report at
 // all → 404 MSG_REPORT_NOT_FOUND; every report already decided → 403 MSG_REPORT_CLOSED (reading belongs to an OPEN
@@ -311,7 +343,7 @@ const selectMessages = (messageId, groupId, where, order, limit) =>
 
 /**
  * GET /moderation/message-reports/:messageId (School Manager, 27/11/2026): the reported message ALONE – its content,
- * sender, time and file names (recalledAfterReport rule as above) – while it has an open report. No other message of
+ * sender, time and files, links signed for 10 minutes (recalledAfterReport rule as above) – while it has an open report. No other message of
  * the chat, and not logged (business-rules §17: it is what was reported).
  * @returns {Promise<{ messageId, group: { groupId, groupName, groupType }, message: object }>}
  */
@@ -321,7 +353,8 @@ export async function getReportedMessage(user, messageId) {
   const group = { groupId: report.groupId, groupName: report.groupName, groupType: report.groupType };
   const { rows } = await selectMessages(messageId, report.groupId, 'm.message_id = $1', 'm.message_id', 1);
   if (!rows.length) throw reportNotFound();
-  return { messageId, group, message: rows[0] };
+  const [message] = await withReportFiles(rows);
+  return { messageId, group, message };
 }
 
 /**
@@ -350,7 +383,8 @@ export async function readReportContext(user, messageId, { reason } = {}) {
   });
   const { rows: older } = await selectMessages(messageId, report.groupId, 'm.message_id <= $1', 'm.message_id DESC', size + 1);
   const { rows: newer } = await selectMessages(messageId, report.groupId, 'm.message_id > $1', 'm.message_id', size);
-  return { messageId, group, window: size, messages: [...older.reverse(), ...newer] };
+  const messages = await withReportFiles([...older.reverse(), ...newer]);
+  return { messageId, group, window: size, messages };
 }
 
 // --- The decision ---------------------------------------------------------------------------------------------------
@@ -438,6 +472,8 @@ export async function resolveMessageReport(user, messageId, { action, supportNot
        WHERE message_id = $1 AND status = 'PENDING' AND deleted_at IS NULL`,
       [messageId, user.userId, status],
     );
+    // 29/11/2026: no report left → the School Managers' bell rows about it are marked read (not deleted).
+    await markReportNotificationsRead(client, { kind: 'MESSAGE', id: messageId });
     return {
       messageId, groupId: message.groupId, senderId: message.senderId, action, status, resolvedCount, hidden, confirmed,
       alreadyRemoved: message.recalled, category, hasSupportNote: Boolean(note),

@@ -302,7 +302,11 @@ Boundaries that are easy to get wrong:
 - Student **nickname** (max 50 characters) is set by the homeroom teacher only and shown only inside that class:
   to the members of the class's groups and to the School Manager (never in the teacher group or outside the class).
 - **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–54
-  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique. After that
+  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique.
+  A class team is created only in a class of the **current school year** (definition above; none once it has ended) –
+  a class of next year (students already placed by UC-11) is refused with MSG_TEAM_NOT_CURRENT_YEAR, and a team that
+  already exists in such a class takes no new members (chat, renaming and leaving work as before; Anh 29/11/2026).
+  Teacher teams are not concerned. After that
   **only the leader adds and removes members** (Khanh's decision 17/11/2026, replaces "nobody adds or removes
   members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 55; a
   removed member loses the team at once and can be added again (then sees the whole history, §6); the leader cannot
@@ -370,9 +374,18 @@ Boundaries that are easy to get wrong:
     notes, the group and the post. **Xoá bình luận** deletes it (soft) and closes its reports; its author gets a
     personal notification that names nobody. **Bỏ qua** keeps it and closes the reports. A comment deleted from the
     thread (author, post author, moderator) closes its pending reports too – except "Cần được hỗ trợ" reports, which
-    stay open (§17). Tabs: waiting, deleted, dismissed. No
-    notification to the moderator when a report arrives (as the school feed today).
+    stay open (§17). Tabs: waiting, deleted, dismissed. **Notification to the moderator (Anh 29/11/2026 – reverses the
+    decision of commit 5f1e3db; to be confirmed by the lead):** a new report on a class feed comment gives the class's
+    current homeroom teacher (role TEACHER) one bell notification "Có báo cáo mới" per round of reports (only for the
+    first pending report of the comment; more reports while it waits send nothing; reported again after it was handled
+    = a new round), plus one "Có báo cáo cần được hỗ trợ" for the first "Cần được hỗ trợ" report of the round (only
+    that one when it is the first report). No content, no reporter; it opens "Báo cáo bình luận nhóm". A class without a
+    homeroom teacher: nobody is told. Once the comment has no pending report left, these notifications are marked read
+    for everyone (never deleted). The menu item also shows the number of waiting reports, highlighted for "Cần được
+    hỗ trợ". The teacher group's reports go to every School Manager the same way (§17).
 - Images, files and videos can be attached to posts and messages: images / files ≤ 10 MB, video ≤ 50 MB.
+  Group post files can be reordered when posting and editing (29/11/2026); the first image or video is the post's
+  cover file, shown on its card (a video plays only when pressed, muted). A new order counts as a change of files.
   Files live in cloud storage; the DB stores the URL (`attachments`).
 - **Post states in detail** (Khanh's proposals, agreed by the lead 11/11/2026):
   - **Moderator posts are auto-approved:** the homeroom teacher in the class feed, the School Manager in the teacher
@@ -1103,9 +1116,17 @@ and videos are not checked.
      hiding / deleting needs at least one report with another reason, and the category comes from those other reasons
      (the most chosen; a tie goes in the order inappropriate language, harassment, spam, false information, other).
   3. It **always goes first** in its queue; the author is **never** told about it (not even in the notification of a
-     hide), and it is **never** a violation. For a message or a school post comment, every School Manager gets a
-     notification at once (no content, no reporter) and a real-time signal; for a group comment it only goes first in
-     the moderator's queue (§5).
+     hide), and it is **never** a violation. Its handler gets a notification "Có báo cáo cần được hỗ trợ" at once (no
+     content, no reporter) and a real-time signal, once per round of reports: every School Manager for a message, a
+     school post comment or a teacher group comment, the homeroom teacher for a class group comment (§5).
+  **Bell for every new report (Anh 29/11/2026, to be confirmed by the lead):** the handler – every School Manager for
+  messages (opens "Quy chuẩn cộng đồng" › Báo cáo tin nhắn), school post comments and teacher group comments (› Báo
+  cáo bình luận, school / teacher source); the homeroom teacher for class feed comments (§5) – gets ONE "Có báo cáo
+  mới" per round of reports (the first pending report of the content; when that first report is "Cần được hỗ trợ",
+  only the support notification is sent), never the content or the reporter; the reporter is never among the
+  recipients (e.g. a School Manager reporting a message: only the other School Managers). Every new report also sends the
+  real-time signal that refreshes the menu numbers. When the content has no pending report left (any decision, or a
+  comment deleted by someone else), its report notifications are marked read for every recipient – not deleted.
   A `NEEDS_SUPPORT` report **stays open when the content is deleted** another way (author, moderator): deleting does
   not help the person, so it waits for a "Kết quả hỗ trợ".
 - **Recalled / deleted by the author after a report** (27/11/2026): a message its sender recalls, or a comment its
@@ -1129,6 +1150,10 @@ and videos are not checked.
     default 6, kept within 0-20), from every member, only in the chat of that message, only after giving a **reason**
     (required, ≤ 500 characters); every view is logged (`CHAT_CONTEXT_VIEW` with the reason). **6 + 6 is the most
     the School Manager can ever read of a chat: there is no "whole conversation" view** (removed 27/11/2026);
+  - **files** (29/11/2026, FE-08): files are never scanned, so the School Manager can open them – the reported message
+    (also when recalled after its report) and a message opened from the violation history show every file in full
+    (pictures, video player, other files with "Mở"); the messages around it show only name, size and "Mở". Links are
+    signed at the read, valid 10 minutes, never stored or logged; opening a file is not logged separately;
   - both only while the message has a **pending** report: once the reports are handled, the content is never returned
     again;
   - every School Manager sees, for each handled message report, its "Hành vi xử lý": the decision (hide / keep), who

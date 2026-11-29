@@ -13,6 +13,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { systemText } from '../chat/chatText.js';
 import ModDialog from './ModDialog.jsx';
+import ReportFiles from './ReportFiles.jsx';
 import { GROUP_TYPE_TEXT, formatWhen, reasonLabel, rolesText } from './moderationText.js';
 import '../schoolfeed/CommentReportsPage.css'; // .cr-support-* (shared "Cần được hỗ trợ" pieces)
 
@@ -337,14 +338,11 @@ function ReadOnlyMessage({ m }) {
       </p>
       {m.content !== null ? (
         <p className="mod-msg-text">{m.content}</p>
-      ) : (
-        <p className="mod-msg-text is-empty">{m.isRecalled ? 'Tin nhắn đã được thu hồi' : '(chỉ có tệp)'}</p>
-      )}
-      {m.attachments?.length > 0 && (
-        <p className="caption muted">
-          <Icon name="attach_file" size="sm" /> {m.attachments.map((a) => a.fileName).join(', ')}
-        </p>
-      )}
+      ) : (m.isRecalled && !m.recalledAfterReport) || !m.attachments?.length ? (
+        <p className="mod-msg-text is-empty">{m.isRecalled && !m.recalledAfterReport ? 'Tin nhắn đã được thu hồi' : '(không có chữ)'}</p>
+      ) : null}
+      {/* The reported message: every file in full; the messages around it: names + "Mở" only (business-rules §17). */}
+      <ReportFiles files={m.attachments} mode={m.isReported ? 'full' : 'names'} />
     </li>
   );
 }

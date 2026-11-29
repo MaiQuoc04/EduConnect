@@ -142,7 +142,7 @@ Báo cáo là lưới thứ hai cho nội dung lọt qua bộ lọc. Bình luậ
 |  | Báo cáo vi phạm thường | Báo cáo Cần được hỗ trợ |
 | --- | --- | --- |
 | Vị trí trong hàng đợi | Theo thời gian | Luôn lên đầu, đánh dấu riêng |
-| Người xử lý được báo | Chỉ số đếm trên menu | Thông báo ngay, kèm realtime |
+| Người xử lý được báo | Số đếm trên menu + thông báo "Có báo cáo mới" mỗi lượt chờ (29/11/2026) | Thông báo ngay "Có báo cáo cần được hỗ trợ", kèm realtime |
 | Quyết định | Ẩn / Giữ nguyên | **Đã tiếp nhận**, bắt buộc ghi kết quả: đã báo GVCN, đã liên hệ phụ huynh, đánh giá không nghiêm trọng… |
 | Báo người viết | Có, khi bị ẩn | **Không bao giờ** |
 | Tính vào số lần vi phạm | Có, khi bị ẩn | **Không bao giờ** |
@@ -166,7 +166,7 @@ Báo cáo là lưới thứ hai cho nội dung lọt qua bộ lọc. Bình luậ
 *School Manager xử lý:*
 
 1. Hàng đợi "Báo cáo tin nhắn": mỗi dòng là một tin bị báo cáo, kèm tên nhóm, loại nhóm, người gửi (họ tên, vai trò, lớp), các lý do và số người chọn mỗi lý do, ghi chú. Mục có `NEEDS_SUPPORT` luôn ở đầu.
-2. Mở một mục: chỉ thấy đúng tin bị báo cáo (nội dung, người gửi, thời điểm, tên tệp đính kèm), không có tin nào xung quanh. Lần xem này không ghi nhật ký.
+2. Mở một mục: chỉ thấy đúng tin bị báo cáo (nội dung, người gửi, thời điểm, tệp đính kèm), không có tin nào xung quanh. Lần xem này không ghi nhật ký. Tệp hiện đầy đủ (29/11/2026): ảnh thu nhỏ bấm xem lớn, video có trình phát (không tự phát), tệp khác có tên, kích thước và nút "Mở" – hệ thống không quét tệp, nên báo cáo là cách duy nhất xử lý nội dung dạng tệp.
 3. Nếu cần, bấm **Xem hội thoại xung quanh**, nhập lý do: thấy 6 tin trước + 6 tin sau tin bị báo cáo (của mọi người trong cuộc trò chuyện), tin bị báo cáo được tô nổi. Mỗi lần xem ghi nhật ký kèm lý do. Không có cách nào xem nhiều hơn (điều kiện ở mục Quyền xem nội dung).
 4. Ra một quyết định cho cả tin, đóng mọi báo cáo đang chờ của tin đó:
    - **Ẩn tin nhắn**: tin bị ẩn với mọi người, ghi vi phạm nguồn `REPORT` với loại là lý do được chọn nhiều nhất (trừ `NEEDS_SUPPORT`), người viết nhận thông báo kèm loại đó.
@@ -199,7 +199,7 @@ School Manager được đọc tin nhắn riêng, kể cả trong hội thoại 
 2. **Chỉ khi báo cáo còn mở.** Xử lý xong thì nút biến mất: quyền xem gắn với một việc đang làm, không phải quyền thường trực.
 3. **Bắt buộc nhập lý do trước khi mở** (không rỗng, tối đa 500 ký tự), lưu cùng lần xem; mọi SM thấy lại lý do ở tab Đã xử lý.
 4. **Giới hạn cứng 6 + 6.** Không có xem toàn bộ hội thoại, không tải thêm trang (bỏ 27/11/2026). `moderation.context_window` mặc định 6, luôn giữ trong 0-20.
-5. **Chỉ đọc.** Không gửi tin, không xuất, không tải tệp hàng loạt; tệp đính kèm hiện tên, bấm từng cái mới mở. Tin đã thu hồi vẫn là chỗ trống. Ngoại lệ duy nhất: chính tin bị báo cáo, nếu người gửi thu hồi nó **sau** thời điểm báo cáo đầu tiên của tin đó, SM vẫn thấy nội dung, kèm cờ `recalledAfterReport`; mục đích là chặn việc thu hồi để xoá bằng chứng sau khi bị báo cáo.
+5. **Chỉ đọc.** Không gửi tin, không xuất, không tải tệp hàng loạt. Tệp đính kèm (29/11/2026): tin bị báo cáo hiện đầy đủ (ảnh, video, tệp như mục 2 của luồng); các tin xung quanh chỉ hiện tên, kích thước và nút "Mở" (không ảnh thu nhỏ, không trình phát). Đường dẫn ký lúc đọc, hiệu lực 10 phút, không lưu, không ghi vào nhật ký / thông báo; mở tệp không ghi nhật ký riêng. Tệp đã xoá mềm không hiện; ký lỗi thì hiện tên kèm "Không mở được tệp này.". Tin đã thu hồi vẫn là chỗ trống, không tệp. Ngoại lệ duy nhất: chính tin bị báo cáo, nếu người gửi thu hồi nó **sau** thời điểm báo cáo đầu tiên của tin đó, SM vẫn thấy nội dung, kèm cờ `recalledAfterReport`; mục đích là chặn việc thu hồi để xoá bằng chứng sau khi bị báo cáo.
 6. **Không báo cho thành viên nhóm** khi SM mở xem, vì trong ca bắt nạt hay tự hại, báo trước có thể làm hỏng việc xử lý. Thay vào đó là thông báo chung từ trước trong điều khoản sử dụng (bên dưới).
 
 **Nhật ký.** Dùng bảng `activity_logs` và `logActivity` sẵn có, thêm các `action` mới, `detail` là JSON không chứa nội dung:
@@ -456,6 +456,22 @@ Báo cáo tin nhắn đặt trong module mới, không thêm route vào `convers
 - Trả lời một tin đã ẩn: `findVisibleMessage` đã từ chối tin `isDeleted`.
 
 **Thông báo và realtime.** Một file `utils/moderationNotify.js` theo khuôn `notifyCommentRemoved`: một `notifications` + một `notification_recipients` mỗi vai trò, gửi sau COMMIT, lỗi thì chỉ ghi log. Báo cáo `NEEDS_SUPPORT` mới thì phát `moderation:report` (chỉ mang id) tới `user:<id>` của mọi School Manager.
+Từ 29/11/2026 (Anh, đảo quyết định commit 5f1e3db, chờ lead xác nhận) – **chuông cho người xử lý khi có báo cáo mới**, `moderationNotify.notifyNewReport({ kind, id, reportId, reason })` gọi sau COMMIT ở cả ba chỗ tạo báo cáo:
+
+| Nguồn | Người nhận (role_code) | target_type | Link |
+| --- | --- | --- | --- |
+| Tin nhắn | mọi `SCHOOL_MANAGER` | `MESSAGE_REPORT` | `/moderation?tab=reports` |
+| Bình luận bảng tin trường | mọi `SCHOOL_MANAGER` | `COMMENT_REPORT` | `/moderation?tab=comments&source=school` |
+| Bình luận nhóm giáo viên | mọi `SCHOOL_MANAGER` | `TEACHER_COMMENT_REPORT` | `/moderation?tab=comments&source=teacher` |
+| Bình luận nhóm lớp | GVCN hiện tại của lớp (`TEACHER`) | `GROUP_COMMENT_REPORT` | `/group-comment-reports` |
+
+- `type 'SYSTEM'`, `is_personal TRUE`, `created_by NULL`, target_id = id tin nhắn / bình luận; không trích nội dung, không tên người báo cáo. Người báo cáo không bao giờ nằm trong danh sách nhận (cả thông báo lẫn `moderation:report`); loại xong không còn ai thì không tạo dòng `notifications`. Lớp chưa có GVCN: không ai nhận (ghi log).
+- Mỗi lượt chờ một thông báo "Có báo cáo mới": chỉ khi báo cáo vừa tạo là báo cáo `PENDING` đầu tiên của nội dung (theo `created_at`, rồi `report_id`). Báo cáo thêm khi đang chờ: không gửi. Đã xử lý xong rồi bị báo cáo lại: lượt mới, gửi lại.
+- "Cần được hỗ trợ": thông báo riêng "Có báo cáo cần được hỗ trợ" cho báo cáo `NEEDS_SUPPORT` đầu tiên của lượt; nếu đó cũng là báo cáo đầu tiên của lượt thì chỉ gửi thông báo này.
+- Mọi báo cáo mới phát `moderation:report { messageId | commentId }` tới người nhận; `useModerationBadge` và `useGroupReportsBadge` đọc lại số ngay (vẫn đọc lại mỗi 60 giây).
+- Xử lý xong (nội dung không còn báo cáo `PENDING` nào – mọi quyết định, và `resolvePendingReports` khi bình luận bị người khác xoá): `markReportNotificationsRead` đặt `read_at = NOW()` cho mọi người nhận, trong cùng transaction; không xoá, không ẩn (ALIVE_SQL vẫn `ELSE TRUE`). Sau transaction phát `notification:read { role, notificationIds }` (sự kiện của FE-09) để chuông và số chưa đọc cập nhật ngay.
+
+GVCN cũng thấy số báo cáo đang chờ trên mục menu "Báo cáo bình luận nhóm", nổi màu khi có "Cần được hỗ trợ". Thông báo loại `CHAT` (tin nhắn bị ẩn / hiển thị lại) có biểu tượng trò chuyện trong chuông.
 
 **Client**
 

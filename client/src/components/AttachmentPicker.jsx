@@ -14,8 +14,8 @@ import './AttachmentPicker.css';
 // extensions }] }, read from the server (FE-08: GET /school-posts/attachment-limits), never hard-coded.
 // What to send with the post: uploads.uploaded (the /uploads/confirm answers, in the order of the list).
 //
-// Ordering (17/11/2026, FE-08 "ảnh tiêu đề"): OFF unless the form passes sortable (FE-05 / FE-06 pass nothing and
-// see no change). With sortable, order (keys, see arrangeAttachments) and onOrderChange(keys):
+// Ordering (17/11/2026, FE-08 "ảnh tiêu đề"): OFF unless the form passes sortable (FE-06 passes nothing and sees
+// no change; FE-05 group posts pass it with cover="media" since 29/11/2026: the first image or video is the cover). With sortable, order (keys, see arrangeAttachments) and onOrderChange(keys):
 //   - the first IMAGE of the list is labelled "Ảnh tiêu đề" (the picture of the card in the feed);
 //   - every other image has "Đặt làm ảnh tiêu đề" (moves it to the top), every file has up / down buttons: works on
 //     every device and with the keyboard (buttons of at least 44px on touch screens);
@@ -201,6 +201,23 @@ export function useAttachmentUploads({ target, groupId, limits, existingCount = 
  * live = what will be on the post (existing not removed, uploads not failed), in order; out = removed / failed (shown
  * after, not sortable). Each entry: { key, kind: 'existing' | 'new', file | item, name, mimeType }.
  */
+/**
+ * The attachmentOrder of an edited post (FE-08 UC-61; FE-05 UC-39 since 29/11/2026), moved unchanged from
+ * UpdateSchoolPostPage.jsx: the files the post will have, in the order of the list – existing ones kept and new
+ * uploads that are done. null when it is the order the server keeps anyway (files of the post as they are, then new
+ * ones last), so nothing is sent.
+ */
+export function attachmentOrderOf({ arranged, existing, items }) {
+  const sendable = arranged.live.filter((e) => e.kind === 'existing' || e.item.status === 'done');
+  const rank = new Map([
+    ...existing.map((f, i) => [`e${f.attachmentId}`, i]),
+    ...items.map((item, i) => [`n${item.id}`, existing.length + i]),
+  ]);
+  const natural = [...sendable].sort((x, y) => rank.get(x.key) - rank.get(y.key));
+  if (sendable.every((e, i) => e === natural[i])) return null;
+  return sendable.map((e) => (e.kind === 'existing' ? { attachmentId: e.file.attachmentId } : { storageKey: e.item.result.storageKey }));
+}
+
 export function arrangeAttachments({ order = [], existing = [], removedIds = new Set(), items = [] }) {
   const entries = new Map();
   for (const f of existing) {
@@ -219,6 +236,35 @@ export function arrangeAttachments({ order = [], existing = [], removedIds = new
 }
 
 const isImage = (entry) => (entry.mimeType ?? '').startsWith('image/');
+const isVideo = (entry) => (entry.mimeType ?? '').startsWith('video/');
+
+// What the first file of the sortable list is for (prop cover). 'image' (default, FE-08 school feed, unchanged): the
+// first IMAGE is the "ảnh tiêu đề". 'media' (FE-05 group posts, 29/11/2026): the first image OR video is the "tệp
+// tiêu đề" of the post.
+const COVERS = {
+  image: {
+    is: isImage,
+    label: 'Ảnh tiêu đề',
+    icon: 'image',
+    make: 'Đặt làm ảnh tiêu đề',
+    said: 'Ảnh tiêu đề',
+    help: (fine) =>
+      (fine ? 'Kéo thả hoặc dùng các nút mũi tên để đổi thứ tự.' : 'Dùng các nút mũi tên để đổi thứ tự.'),
+    helpCover: 'Ảnh đầu tiên trong danh sách là ảnh tiêu đề, hiện trên thẻ bài ngoài bảng tin. ',
+  },
+  media: {
+    is: (entry) => isImage(entry) || isVideo(entry),
+    label: 'Tệp tiêu đề',
+    icon: 'star',
+    make: 'Đặt làm tệp tiêu đề',
+    said: 'Tệp tiêu đề',
+    help: (fine) =>
+      fine
+        ? 'Kéo để đổi thứ tự. Ảnh hoặc video đầu tiên là tệp tiêu đề của bài.'
+        : 'Dùng các nút mũi tên để đổi thứ tự. Ảnh hoặc video đầu tiên là tệp tiêu đề của bài.',
+    helpCover: '',
+  },
+};
 
 function statusText(item) {
   switch (item.status) {
@@ -262,6 +308,7 @@ export default function AttachmentPicker({
   sortable = false,
   order,
   onOrderChange,
+  cover = 'image',
 }) {
   const id = useId();
   const [sorting, setSorting] = useState(null); // key of the row being dragged (sortable only)
@@ -353,6 +400,7 @@ export default function AttachmentPicker({
           full={full}
           order={order}
           onOrderChange={onOrderChange}
+          coverSpec={COVERS[cover] ?? COVERS.image}
           sorting={sorting}
           setSorting={setSorting}
         />
@@ -482,6 +530,7 @@ function SortableList({
   full,
   order,
   onOrderChange,
+  coverSpec,
   sorting,
   setSorting,
 }) {
@@ -493,7 +542,7 @@ function SortableList({
   const listRef = useRef(null);
   const canSort = live.length >= 2 && !disabled;
   const canDrag = canSort && finePointer;
-  const cover = live.find(isImage);
+  const cover = live.find(coverSpec.is);
 
   useEffect(() => {
     const want = refocus.current;
@@ -513,10 +562,10 @@ function SortableList({
     keys.splice(at, 0, key);
     onOrderChange?.([...keys, ...out.map((e) => e.key)]);
     const byKey = new Map(live.map((e) => [e.key, e]));
-    const nextCover = keys.map((k) => byKey.get(k)).find(isImage);
+    const nextCover = keys.map((k) => byKey.get(k)).find(coverSpec.is);
     setSaid(
       `Đã chuyển “${byKey.get(key).name}” tới vị trí ${at + 1}/${keys.length}.` +
-        (nextCover && nextCover.key !== cover?.key ? ` Ảnh tiêu đề: “${nextCover.name}”.` : ''),
+        (nextCover && nextCover.key !== cover?.key ? ` ${coverSpec.said}: “${nextCover.name}”.` : ''),
     );
     if (action) refocus.current = { key, action };
   }
@@ -541,8 +590,8 @@ function SortableList({
     <>
       {live.length >= 2 && (
         <p className="caption muted ap-sort-help">
-          {live.some(isImage) ? 'Ảnh đầu tiên trong danh sách là ảnh tiêu đề, hiện trên thẻ bài ngoài bảng tin. ' : ''}
-          {finePointer ? 'Kéo thả hoặc dùng các nút mũi tên để đổi thứ tự.' : 'Dùng các nút mũi tên để đổi thứ tự.'}
+          {live.some(coverSpec.is) ? coverSpec.helpCover : ''}
+          {coverSpec.help(finePointer)}
         </p>
       )}
       <ul
@@ -564,22 +613,22 @@ function SortableList({
           ) : null;
           const label = isCover ? (
             <span className="ap-cover">
-              <Icon name="image" size="sm" />
-              Ảnh tiêu đề
+              <Icon name={coverSpec.icon} size="sm" />
+              {coverSpec.label}
             </span>
           ) : null;
           const controls = canSort ? (
             <span className="ap-sort">
-              {isImage(entry) && !isCover && (
+              {coverSpec.is(entry) && !isCover && (
                 <button
                   type="button"
                   className="btn btn-tertiary ap-sort-cover"
                   data-act="cover"
                   onClick={() => moveTo(entry.key, 0, 'down')}
-                  aria-label={`Đặt “${entry.name}” làm ảnh tiêu đề`}
+                  aria-label={`${coverSpec.make.replace('Đặt làm', `Đặt “${entry.name}” làm`)}`}
                 >
                   <Icon name="star" size="sm" />
-                  <span>Đặt làm ảnh tiêu đề</span>
+                  <span>{coverSpec.make}</span>
                 </button>
               )}
               <button

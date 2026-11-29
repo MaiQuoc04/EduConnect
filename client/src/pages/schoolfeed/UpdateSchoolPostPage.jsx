@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getSchoolPost, updateSchoolPost } from '../../api/schoolPosts.js';
 import { UPLOAD_TARGETS } from '../../api/uploads.js';
-import AttachmentPicker, { arrangeAttachments, useAttachmentUploads } from '../../components/AttachmentPicker.jsx';
+import AttachmentPicker, { arrangeAttachments, attachmentOrderOf, useAttachmentUploads } from '../../components/AttachmentPicker.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -62,16 +62,7 @@ const formOf = (post) => ({
 // (17/11/2026: every file after the change, in the order of the list) – only when changed.
 // The files the post will have, in the order of the list: existing ones kept and new uploads that are done. Sent
 // only when it is not the order the server keeps anyway (files of the post as they are, then new ones last).
-function attachmentOrderOf({ arranged, existing, items }) {
-  const sendable = arranged.live.filter((e) => e.kind === 'existing' || e.item.status === 'done');
-  const rank = new Map([
-    ...existing.map((f, i) => [`e${f.attachmentId}`, i]),
-    ...items.map((item, i) => [`n${item.id}`, existing.length + i]),
-  ]);
-  const natural = [...sendable].sort((x, y) => rank.get(x.key) - rank.get(y.key));
-  if (sendable.every((e, i) => e === natural[i])) return null;
-  return sendable.map((e) => (e.kind === 'existing' ? { attachmentId: e.file.attachmentId } : { storageKey: e.item.result.storageKey }));
-}
+// (attachmentOrderOf: components/AttachmentPicker.jsx since 29/11/2026, shared with FE-05.)
 
 function changedFields(form, post, files) {
   const changes = {};

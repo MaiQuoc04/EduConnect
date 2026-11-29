@@ -2,6 +2,7 @@ import { pool, withTransaction } from '../config/db.js';
 import { AppError, badRequest, notFound } from './AppError.js';
 import { FEED_COLUMNS, softDeleteComment } from './feedInteractions.js';
 import { recordReportViolation, reportCategory } from './moderationViolations.js';
+import { markReportNotificationsRead } from './moderationNotify.js';
 
 // Reports of feed comments (comment_reports, patch_v0.3_comment_reports.sql, 17/11/2026) – the data layer shared by
 // FE-08 School Feed (owner Anh, first user) and FE-05 Group Feed (owner Khanh). Same contract as feedInteractions.js:
@@ -49,10 +50,10 @@ import { recordReportViolation, reportCategory } from './moderationViolations.js
 //   - the author is never told about it, and it never counts as a violation (the category of a DELETE comes from the
 //     other reasons: moderationViolations.reportCategory).
 // A DELETE decided from reports also writes a moderation_violations row (source REPORT).
-// Who is told about a new NEEDS_SUPPORT report: school post comments – every School Manager at once
-// (schoolposts.service reportSchoolPostComment → moderationNotify.notifySupportRequest).
-// ASSUMPTION: group post comments (FE-05) only go first in the moderator's queue (UC-131), with no notification: telling
-// the homeroom teacher at once would need a change in FE-05's module (Khanh), which is not part of this phase.
+// Who is told about a new report (Anh 29/11/2026): whoever handles it gets a bell notification per round of reports
+// and one for "Cần được hỗ trợ" – the callers (schoolposts / posts .reportComment) call moderationNotify.notifyNewReport
+// after COMMIT. When a comment has no pending report left (resolveReport, resolvePendingReports), those bell rows are
+// marked read here, in the same transaction (moderationNotify.markReportNotificationsRead).
 
 export const REPORT_REASONS = Object.freeze([
   'INAPPROPRIATE_LANGUAGE',
@@ -383,6 +384,8 @@ export async function resolvePendingReports(commentId, resolvedBy, db = pool) {
        AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.comment_id = r.comment_id AND ${DELETED_BY_AUTHOR})`,
     [commentId, resolvedBy],
   );
+  // 29/11/2026: nothing pending any more (a "Cần được hỗ trợ" one stays) → the handlers' bell rows are marked read.
+  if (rowCount) await markReportNotificationsRead(db, { kind: 'COMMENT', id: commentId });
   return rowCount;
 }
 
@@ -478,6 +481,8 @@ export async function resolveReport(commentId, resolvedBy, action, db = pool, { 
        WHERE comment_id = $1 AND status = 'PENDING' AND deleted_at IS NULL`,
       [commentId, resolvedBy, status],
     );
+    // 29/11/2026: every report closed → the handlers' bell rows about this comment are marked read (not deleted).
+    await markReportNotificationsRead(client, { kind: 'COMMENT', id: commentId });
     return {
       commentId,
       action,

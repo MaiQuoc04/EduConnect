@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import {
+  attachmentOrderList,
   idList,
   invalid,
   jsonBody,
@@ -59,15 +60,17 @@ export async function detail(req, res) {
   res.json(await service.getPost(req.user, postIdOf(req)));
 }
 
-// UC-39 Edit Own Post { content, attachments? (new files), removeAttachmentIds? }
+// UC-39 Edit Own Post { content, attachments? (new files), removeAttachmentIds?, attachmentOrder? }
+// attachmentOrder (FE-08 Anh 29/11/2026): same shape and checks as the school feed's UC-61 (attachmentOrderList).
 export async function update(req, res) {
-  const body = jsonBody(req, ['content', 'attachments', 'removeAttachmentIds']);
+  const body = jsonBody(req, ['content', 'attachments', 'removeAttachmentIds', 'attachmentOrder']);
   const content = requiredText(body, 'content', MAX_POST_LENGTH);
   res.json(
     await service.updatePost(req.user, postIdOf(req), {
       content,
       attachments: filesIn(body),
       removeAttachmentIds: idList(body, 'removeAttachmentIds'),
+      attachmentOrder: attachmentOrderList(body, service.MAX_ATTACHMENTS),
     }),
   );
 }
