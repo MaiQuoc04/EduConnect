@@ -42,7 +42,7 @@ business rules §17). Tables and filters only, no dashboard.
 | 27 | Timetable Management | FE-10 | Allows School Manager to manage school timetable information. |
 | 28 | Create Time Table | FE-10 | Allows School Manager to create new timetable information. |
 | 29 | Time Table View | FE-10 | Displays timetable information managed by School Manager . |
-| 30 | Update Time Table | FE-10 | Allows School Manager to update existing timetable information. |
+| 30 | Update Time Table | FE-10 | Allows School Manager to update existing timetable information, week by week (week picker as in the weekly view, 29/11/2026). |
 | 31 | Create School Post | FE-08 | Allows School Manager to create a new school announcement or news post. |
 | 32 | Forgot Password | FE-01 | Allows User to start the password recovery process by email OTP, or to send a password reset request (sign-in name + full name, checked against the account); the system then resets the password and emails it, or shows it to System Admin / School Manager when the account has no email. |
 | 33 | Edit Profile | FE-01 | Allows User to update permitted personal profile information (avatar, address and, for a parent, occupation). |
@@ -93,7 +93,7 @@ business rules §17). Tables and filters only, no dashboard.
 | 78 | Import Class Timetable | FE-10 | Allows School Manager to import the weekly timetables of one or more classes from Excel for a date range: upload, check, result; all classes are saved or none (UC-72). |
 | 79 | Timetable History | FE-10 | Shows every saved timetable of a class: who saved it and when, dates still in force, what replaced which dates, periods held, the weekly pattern; CSV export (UC-124). |
 | 80 | Automatic Scheduling | FE-10 | Allows School Manager to generate a draft of teaching assignments and / or timetables for a semester, review its warnings and apply it (UC-123). |
-| 81 | Period Times | FE-10 | Allows School Manager to set the start of each session and the length of a period (UC-122). |
+| 81 | Period Times | FE-10 | Allows School Manager to set the start of each session, the length of a period and the break after each period, edited in the "Nghỉ sau tiết" column (UC-122). |
 | 82 | School Calendar | FE-10 | Lists upcoming and past school-wide dates; School Manager adds, edits and deletes them (UC-126, UC-127). |
 | 83 | Comment Reports | FE-08 | Allows School Manager to review reported comments of school announcements and delete the comment or dismiss the reports (UC-120). Since 27/11/2026 a tab of “Quy chuẩn cộng đồng” (SCR-87..93): tab “Báo cáo bình luận” (/moderation?tab=comments), which also holds the teacher group's comments (SCR-84), with a source filter (Tất cả / Bảng tin trường / Nhóm giáo viên); /comment-reports leads there. |
 | 84 | Group Comment Reports | FE-05 | Allows the homeroom teacher (class groups) and the School Manager (teacher group) to review reported group feed comments and delete the comment or dismiss the reports; tabs waiting, deleted, dismissed (UC-131). Since 27/11/2026 the homeroom teacher uses this page (/group-comment-reports); the School Manager handles the teacher group's reports in the tab “Báo cáo bình luận” of “Quy chuẩn cộng đồng” (SCR-83) and is sent there from this page. |
