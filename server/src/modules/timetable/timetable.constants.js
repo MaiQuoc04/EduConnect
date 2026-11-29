@@ -23,6 +23,8 @@ export const PERIOD_TIME_LIMITS = Object.freeze({
   DURATION_MIN: 30, // ASSUMPTION: a period lasts 30..60 minutes (45 in the seed)
   DURATION_MAX: 60,
   SESSION_GAP: 45, // a break longer than this between two periods separates two sessions (morning / afternoon)
+  BREAK_MIN: 0, // ASSUMPTION (29/11/2026): the break after a period is 0..30 minutes (seed: 5, recess 15); it must stay
+  BREAK_MAX: 30, // below SESSION_GAP, otherwise the periods after it would be read as a new session
   LUNCH_MIN: 60, // ASSUMPTION: at least 60 minutes between the end of a session and the start of the next one
   DAY_START: '05:00', // ASSUMPTION: lessons between 05:00 and 22:00
   DAY_END: '22:00',
