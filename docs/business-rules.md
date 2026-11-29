@@ -171,7 +171,8 @@ Boundaries that are easy to get wrong:
     ended; to the **next grade or the same grade** (repeating a year; grade 12 can only repeat); only students still
     `STUDYING` in the source year count (a student transferred inside that year moves from the class they study in
     now); at most 200 students per call; class size as below (hard cap refuses the call, above the recommended size the
-    call needs a confirmation listing every class concerned).
+    call needs a confirmation listing every class concerned). The screen only offers the next school year and classes
+    of the next or the same grade (29/11/2026); the server still checks every rule.
   - **Transfer (UC-10, FE-02)**: to another class of the **same school year and the same grade**, not once the year
     has ended, not into a full class (class size as below; above the recommended size after a confirmation). Back to a class the student already studied in that year (11D1 → 11A1 →
     11D1): the old enrollment is **reopened** (`STUDYING`, `left_at` cleared) with its grades and attendance –

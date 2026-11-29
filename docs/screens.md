@@ -23,7 +23,7 @@ business rules §17). Tables and filters only, no dashboard.
 | 8 | Student Detail | FE-02 | Displays detailed information about a student. “Quá trình học”: “Đang học” only in the current year (“… – nay” for the current class); a year not started yet: “Đã xếp lớp”, “Bắt đầu <first day>”, “Xếp lớp ngày <date>”; an ended year: “Đã hoàn thành”, until its last day (27/11/2026). |
 | 9 | Update Student | FE-02 | Allows School Manager to update student information. |
 | 10 | Parent Detail | FE-14 | Displays a parent and their linked children. Allows School Manager to link or unlink a child, reset the parent’s password and lock or unlock the account. |
-| 11 | Student Transfer & Promotion | FE-02 | Supports student transfers and grade promotion. |
+| 11 | Student Transfer & Promotion | FE-02 | Supports student transfers and grade promotion. Promotion: the destination year select only holds the year right after the source year (not ended), the destination class select only classes of the next grade (“Lên lớp”) and of the same grade (“Ở lại lớp”; grade 12 only the latter) (29/11/2026). |
 | 12 | Student Parent Detail | FE-02 | Displays relationship information between a student and associated parents. |
 | 13 | Update Student Relationship | FE-02 | Allows School Manager to update the relationship between a student and associated parents. |
 | 14 | Teacher List | FE-03 | Displays teachers managed by the school. |
