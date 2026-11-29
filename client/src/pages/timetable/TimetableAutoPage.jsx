@@ -254,7 +254,7 @@ export default function TimetableAutoPage() {
         grid: d.grid ?? [],
         periods: {},
         maxPerSubjectDay: d.maxPerSubjectDay,
-        rooms: d.rooms ?? {},
+        rooms: {}, // 29/11/2026: the "Phòng" column was removed (no rooms in the system) – no room limit is sent
         busy: [],
         heavySubjectIds: d.heavySubjectIds ?? [],
         afternoonSubjectIds: d.afternoonSubjectIds ?? [],
@@ -281,9 +281,10 @@ export default function TimetableAutoPage() {
       mode: form.mode,
       keepAssignments: form.mode === 'ALL' || form.mode === 'ASSIGN' ? form.keepAssignments : false,
       grid: form.grid.map((d) => ({ weekday: d.weekday, morning: Number(d.morning) || 0, afternoon: Number(d.afternoon) || 0 })),
-      periods: Object.fromEntries(Object.entries(form.periods).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, Number(v)])),
+      // 29/11/2026: the "HK này" column was removed – periods always follow the class type ("Loại lớp & số tiết").
+      periods: {},
       maxPerSubjectDay: num(form.maxPerSubjectDay),
-      rooms: Object.fromEntries(Object.entries(form.rooms).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, Number(v)])),
+      rooms: {},
       busy: form.busy,
       heavySubjectIds: form.heavySubjectIds,
       afternoonSubjectIds: form.afternoonSubjectIds,
@@ -327,6 +328,23 @@ export default function TimetableAutoPage() {
   const selected = form.classIds.map((id) => classById.get(String(id))).filter(Boolean);
   const tracks = new Set(selected.map((c) => String(c.trackId)));
   const usedSubjects = opts.subjects.filter((s) => Object.keys(s.periodsByTrack ?? {}).some((t) => tracks.has(String(t))));
+  // Class types (khối/ban) of the chosen classes, one "Tiết" column each in "Môn học" (29/11/2026).
+  // A class type belongs to one grade, and two grades can both have "Khối A", so the grade is shown with it.
+  const trackCols = [...new Map(selected.map((c) => [String(c.trackId), { trackId: String(c.trackId), name: c.trackName, grade: c.gradeName,
+    classes: selected.filter((x) => String(x.trackId) === String(c.trackId)).map((x) => x.className) }])).values()]
+    .sort((a, b) => a.grade.localeCompare(b.grade, 'vi', { numeric: true }) || a.name.localeCompare(b.name, 'vi'));
+  // Period labels for the busy / fixed selects: "Tiết 3 (08:50)", grouped by session.
+  const slotByPeriod = new Map((opts.timeSlots ?? []).map((t) => [Number(t.period), t]));
+  const periodLabel = (p) => {
+    const t = slotByPeriod.get(p);
+    return `Tiết ${p}${t ? ` (${t.start})` : ''}`;
+  };
+  const periodOptions = (
+    <>
+      <optgroup label="Buổi sáng">{Array.from({ length: opts.limits?.MORNING_MAX ?? 5 }, (_, i) => i + 1).map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}</optgroup>
+      <optgroup label="Buổi chiều">{Array.from({ length: opts.limits?.AFTERNOON_MAX ?? 5 }, (_, i) => i + 6).map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}</optgroup>
+    </>
+  );
   const grades = [...new Set(opts.classes.map((c) => c.gradeName))];
   const cells = form.grid.reduce((n, d) => n + (Number(d.morning) || 0) + (Number(d.afternoon) || 0), 0);
   const semester = opts.semesters.find((s) => String(s.semesterId) === String(form.semesterId));
@@ -637,12 +655,18 @@ export default function TimetableAutoPage() {
                   {opts.classes.filter((c) => c.gradeName === g).map((c) => (
                     <label key={c.classId} className={`ta-chip${form.classIds.includes(String(c.classId)) ? ' is-on' : ''}`} title={`${c.trackName} · ${c.periodsPerWeek} tiết/tuần · GVCN ${c.homeroomName ?? 'chưa có'}`}>
                       <input type="checkbox" checked={form.classIds.includes(String(c.classId))} onChange={() => toggleClass(c.classId)} /> {c.className}
+                      <span className="ta-chip-track">{c.trackName}</span>
                     </label>
                   ))}
                 </div>
               </div>
             ))}
             {!opts.classes.length && <p className="caption muted">Năm học này chưa có lớp.</p>}
+            {trackCols.length > 0 && (
+              <p className="caption muted ta-track-summary">
+                Loại lớp (khối/ban) đã chọn: {trackCols.map((t) => `${t.name} lớp ${t.grade} – ${t.classes.join(', ')}`).join(' · ')}
+              </p>
+            )}
           </div>
 
           {form.mode !== 'ASSIGN' && (
@@ -686,7 +710,7 @@ export default function TimetableAutoPage() {
                       {[1, 2, 3, 4, 5, 6].map((w) => <option key={w} value={w}>{WEEKDAY_LONG[w - 1]}</option>)}
                     </select>
                     <select className="input" value={s.period} aria-label="Tiết" onChange={(e) => set('fixed', { ...form.fixed, slots: form.fixed.slots.map((x, j) => (j === i ? { ...x, period: Number(e.target.value) } : x)) })}>
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((p) => <option key={p} value={p}>{p <= 5 ? `Sáng tiết ${p}` : `Chiều tiết ${p - 5}`}</option>)}
+                      {periodOptions}
                     </select>
                   </div>
                 ))}
@@ -699,19 +723,23 @@ export default function TimetableAutoPage() {
           {!usedSubjects.length ? <p className="caption muted">Chọn lớp để xem các môn.</p> : (
             <div className="ta-table-wrap">
               <table className="table ta-subjects">
-                <thead><tr><th>Môn</th><th title="Số tiết/tuần theo tổ hợp">Tiết</th><th title="Số tiết/tuần của học kỳ này (để trống = theo tổ hợp)">HK này</th>{form.mode !== 'ASSIGN' && <><th title="Số phòng dùng chung cho môn (để trống = không giới hạn)">Phòng</th><th title="Môn nặng: ưu tiên tiết 1–3">Nặng</th><th title="Ưu tiên xếp buổi chiều">Chiều</th></>}</tr></thead>
+                <thead>
+                  <tr>
+                    <th rowSpan={trackCols.length > 1 ? 2 : 1}>Môn</th>
+                    <th colSpan={trackCols.length} title="Số tiết/tuần theo Loại lớp & số tiết">Tiết/tuần</th>
+                    {form.mode !== 'ASSIGN' && <><th rowSpan={trackCols.length > 1 ? 2 : 1} title="Môn nặng: ưu tiên tiết 1–3">Nặng</th><th rowSpan={trackCols.length > 1 ? 2 : 1} title="Ưu tiên xếp buổi chiều">Chiều</th></>}
+                  </tr>
+                  {trackCols.length > 1 && <tr>{trackCols.map((t) => <th key={t.trackId} className="ta-track-th" title={`${t.name} lớp ${t.grade}: ${t.classes.join(', ')}`}>{t.name}<span>Lớp {t.grade}</span></th>)}</tr>}
+                </thead>
                 <tbody>
                   {usedSubjects.map((s) => {
                     const id = String(s.subjectId);
-                    const byTrack = [...new Set(Object.entries(s.periodsByTrack).filter(([t]) => tracks.has(String(t))).map(([, n]) => n))].join(' / ');
                     return (
                       <tr key={id}>
                         <td>{s.name}</td>
-                        <td>{byTrack}</td>
-                        <td><input className="input ta-num" type="number" min={0} max={15} placeholder="—" value={form.periods[id] ?? ''} aria-label={`Số tiết ${s.name}`} onChange={(e) => set('periods', { ...form.periods, [id]: e.target.value })} /></td>
+                        {trackCols.map((t) => <td key={t.trackId}>{s.periodsByTrack[t.trackId] ?? <span className="muted">—</span>}</td>)}
                         {form.mode !== 'ASSIGN' && (
                           <>
-                            <td><input className="input ta-num" type="number" min={1} max={100} placeholder="∞" value={form.rooms[id] ?? ''} aria-label={`Số phòng ${s.name}`} onChange={(e) => set('rooms', { ...form.rooms, [id]: e.target.value })} /></td>
                             <td><input type="checkbox" checked={form.heavySubjectIds.includes(id)} onChange={() => toggleIn('heavySubjectIds', id)} aria-label={`${s.name} là môn nặng`} /></td>
                             <td><input type="checkbox" checked={form.afternoonSubjectIds.includes(id)} onChange={() => toggleIn('afternoonSubjectIds', id)} aria-label={`${s.name} ưu tiên chiều`} /></td>
                           </>
@@ -723,7 +751,11 @@ export default function TimetableAutoPage() {
               </table>
             </div>
           )}
-          <p className="caption muted">Tiết: số tiết/tuần theo tổ hợp. HK này: đổi riêng cho học kỳ đang xếp (ví dụ Lịch sử học kỳ I 1 tiết, học kỳ II 2 tiết), để trống là giữ nguyên. Phòng: số phòng dùng chung (Tin học, sân GDTC), để trống là không giới hạn. Nặng: ưu tiên tiết 1–3. Chiều: ưu tiên buổi chiều.</p>
+          {usedSubjects.length > 0 && (
+            <p className="caption muted">
+              Tiết/tuần lấy theo <Link className="tt-link" to="/class-tracks">Loại lớp & số tiết</Link>{trackCols.length > 1 ? ', mỗi cột một loại lớp (khối/ban)' : ` của ${trackCols[0] ? `${trackCols[0].name} lớp ${trackCols[0].grade}` : ''}`}; muốn đổi số tiết thì sửa ở đó. Nặng: ưu tiên tiết 1–3. Chiều: ưu tiên buổi chiều.
+            </p>
+          )}
 
           <h2 className="title-sm">{form.mode === 'ASSIGN' ? '3' : '4'}. Giáo viên</h2>
           {/* School-wide limits of "Cài đặt hệ thống" (26/11/2026, replace the norms): shown here, edited in /school-settings. */}
@@ -747,10 +779,10 @@ export default function TimetableAutoPage() {
                 </select>
                 <select className="input" value={busyDraft.period} aria-label="Tiết" onChange={(e) => setBusyDraft({ ...busyDraft, period: Number(e.target.value) })}>
                   <option value={0}>Cả ngày</option>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((p) => <option key={p} value={p}>{p <= 5 ? `Sáng ${p}` : `Chiều ${p - 5}`}</option>)}
+                  {periodOptions}
                 </select>
                 <button type="button" className="btn btn-secondary" disabled={!busyDraft.teacherId} onClick={() => {
-                  const ps = busyDraft.period ? [busyDraft.period] : [1, 2, 3, 4, 5, 6, 7, 8];
+                  const ps = busyDraft.period ? [busyDraft.period] : [...Array.from({ length: opts.limits?.MORNING_MAX ?? 5 }, (_, i) => i + 1), ...Array.from({ length: opts.limits?.AFTERNOON_MAX ?? 5 }, (_, i) => i + 6)];
                   const add = ps.map((p) => ({ teacherId: busyDraft.teacherId, weekday: busyDraft.weekday, period: p }))
                     .filter((x) => !form.busy.some((b) => b.teacherId === x.teacherId && b.weekday === x.weekday && b.period === x.period));
                   set('busy', [...form.busy, ...add]);
@@ -760,7 +792,7 @@ export default function TimetableAutoPage() {
                 <div className="ta-chips">
                   {form.busy.map((b, i) => (
                     <span key={`${b.teacherId}-${b.weekday}-${b.period}`} className="ta-chip is-on">
-                      {teacherName.get(b.teacherId)} · {WEEKDAY_SHORT[b.weekday - 1]} {b.period <= 5 ? `S${b.period}` : `C${b.period - 5}`}
+                      {teacherName.get(b.teacherId)} · {WEEKDAY_SHORT[b.weekday - 1]} · Tiết {b.period}
                       <button type="button" className="ta-x" aria-label="Bỏ ô bận" onClick={() => set('busy', form.busy.filter((_, j) => j !== i))}>×</button>
                     </span>
                   ))}
