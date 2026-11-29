@@ -100,17 +100,31 @@ export function importRequest(req) {
   return { schoolYearId: String(b.schoolYearId), startDate, endDate, file };
 }
 
-// PUT /timetables/period-times – { sessionStarts: ['HH:MM', ...], duration: minutes, stamp }. Ranges are checked in
-// timetable.periods.js (they depend on the current sessions).
+// PUT /timetables/period-times – { sessionStarts: ['HH:MM', ...], duration: minutes, breaks?: { [period]: minutes },
+// stamp }. Ranges are checked in timetable.periods.js (they depend on the current sessions).
 export function periodTimesRequest(req) {
   const b = req.body;
   if (!isPlainObject(b)) throw badRequest(ERROR_CODES.INVALID_INPUT, 'Body must be an object.');
-  const extra = Object.keys(b).filter((k) => !['sessionStarts', 'duration', 'stamp'].includes(k));
+  const extra = Object.keys(b).filter((k) => !['sessionStarts', 'duration', 'breaks', 'stamp'].includes(k));
   if (extra.length) throw badRequest(ERROR_CODES.INVALID_INPUT, `Unknown field ${extra[0]}.`, { field: extra[0] });
   if (!Array.isArray(b.sessionStarts) || b.sessionStarts.length === 0 || b.sessionStarts.length > 4) {
     throw badRequest(ERROR_CODES.PERIOD_TIMES_INVALID, 'sessionStarts must be a list.', { field: 'sessionStarts', reason: 'FORMAT' });
   }
   const duration = typeof b.duration === 'string' && /^\d{1,3}$/.test(b.duration) ? Number(b.duration) : b.duration;
   if (typeof b.stamp !== 'string' || b.stamp.length > 2000) throw badRequest(ERROR_CODES.INVALID_INPUT, 'stamp is required.', { field: 'stamp' });
-  return { sessionStarts: b.sessionStarts, duration, stamp: b.stamp };
+  // breaks (29/11/2026): the break after a period, keyed by period number; a period left out keeps its current break.
+  const breaks = {};
+  if (b.breaks != null) {
+    if (!isPlainObject(b.breaks) || Object.keys(b.breaks).length > 30) {
+      throw badRequest(ERROR_CODES.PERIOD_TIMES_INVALID, 'breaks must be an object.', { field: 'breaks', reason: 'FORMAT' });
+    }
+    for (const [k, v] of Object.entries(b.breaks)) {
+      const minutes = typeof v === 'string' && /^\d{1,3}$/.test(v) ? Number(v) : v;
+      if (!/^\d{1,2}$/.test(k) || !Number.isInteger(minutes)) {
+        throw badRequest(ERROR_CODES.PERIOD_TIMES_INVALID, 'Invalid break.', { field: 'breaks', reason: 'FORMAT', period: k });
+      }
+      breaks[Number(k)] = minutes;
+    }
+  }
+  return { sessionStarts: b.sessionStarts, duration, breaks, stamp: b.stamp };
 }

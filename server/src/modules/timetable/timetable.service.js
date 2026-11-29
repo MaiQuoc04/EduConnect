@@ -187,17 +187,26 @@ export function listClasses({ schoolYearId }) {
 
 // ── UC-71 / UC-73 editor data (School Manager) ──────────────────────────────
 
-// Everything the editor needs. `date` picks the version to show (default: the one running today, else the next).
+// Everything the editor needs, for one week (29/11/2026, Dung): the grid shows the version in force in the week of
+// `date` (default: this week) – the same week as "Xem theo tuần", so a range saved for some weeks shows in those
+// weeks. The day used inside the week: today in the current week, otherwise its Monday. A week without a version
+// shows the next version (else the last one), as before.
 export function getEditor({ classId, date }) {
   return guard(async () => {
     const [cls, day, slots] = await Promise.all([classInfo(classId), today(), timeSlots()]);
     const [subjects, versions, homeroomTeacher, limits] = await Promise.all([classSubjects(cls), versionsOf(classId), homeroomOf(classId), schoolLimits()]);
-    const at = date ?? day;
+    const frame = await weekFrame(date ?? day);
+    const at = day >= frame.weekStart && day <= frame.weekEnd ? day : frame.weekStart;
+    const inWeek = (v) => v.startDate <= frame.weekEnd && v.endDate >= frame.weekStart;
     const shown =
-      versions.find((v) => v.startDate <= at && v.endDate >= at) ?? versions.find((v) => v.startDate > at) ?? versions.at(-1) ?? null;
+      versions.find((v) => v.startDate <= at && v.endDate >= at) ?? versions.find((v) => inWeek(v) && v.startDate > at)
+      ?? (date ? null : versions.find((v) => v.startDate > at) ?? versions.at(-1)) ?? null;
     const entries = shown ? await entriesOf(shown.timetableId) : [];
-    // Teachers on the first day a save could start (today, or the year's first day if it has not started).
-    const teacherDate = day < cls.schoolYear.startDate ? cls.schoolYear.startDate : day;
+    // Another version that starts later in the same week (the grid shows only the first one).
+    const alsoInWeek = shown ? versions.filter((v) => v !== shown && inWeek(v) && v.startDate > shown.startDate) : [];
+    // Teachers on the first day a save could start in that week (not before today / the year's first day).
+    const firstDay = [day, cls.schoolYear.startDate, frame.weekStart].sort().at(-1);
+    const teacherDate = firstDay > cls.schoolYear.endDate ? cls.schoolYear.endDate : firstDay;
     const teachers = await teachersOn(classId, teacherDate);
     return {
       class: { ...cls, homeroomTeacher },
@@ -210,6 +219,8 @@ export function getEditor({ classId, date }) {
       versions,
       stamp: stampOf(versions),
       shown: shown ? { ...shown, entries } : null,
+      week: { weekStart: frame.weekStart, weekEnd: frame.weekEnd, prevWeek: frame.prevWeek, nextWeek: frame.nextWeek, today: frame.today, days: frame.days },
+      alsoInWeek: alsoInWeek.map((v) => ({ startDate: v.startDate, endDate: v.endDate })),
     };
   });
 }

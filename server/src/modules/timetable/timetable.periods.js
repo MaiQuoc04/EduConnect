@@ -2,8 +2,9 @@
 // (period_number, start_time, end_time) for every day; timetables only store the period number, so changing the times
 // here moves every lesson of every day to the new times (past weeks too – time_slots keeps no history, ASSUMPTION).
 //
-// The School Manager sets the start of each session and one period length; the break after each period keeps its
-// current length ("nghỉ giữa các tiết giữ nguyên"). Sessions are found from the current times: a break longer than
+// The School Manager sets the start of each session, one period length and (29/11/2026) the break after each period
+// (BREAK_MIN..BREAK_MAX minutes; a period left out keeps its current break). There is no break column: the breaks are
+// read from the current times. Sessions are found from the current times: a break longer than
 // PERIOD_TIME_LIMITS.SESSION_GAP minutes starts a new session (seed: periods 1-5 morning, 6-10 afternoon).
 import { pool, withTransaction } from '../../config/db.js';
 import { AppError, badRequest } from '../../utils/AppError.js';
@@ -32,14 +33,16 @@ export function describe(slots) {
   return sessions;
 }
 
-// New times: each session starts at its new start, every period lasts `duration`, breaks unchanged.
-export function plan(sessions, { sessionStarts, duration }) {
+// New times: each session starts at its new start, every period lasts `duration`, the break after a period is
+// breaks[period] when given, otherwise its current break.
+export function plan(sessions, { sessionStarts, duration, breaks = {} }) {
   const out = [];
   sessions.forEach((se, k) => {
     let t = toMinutes(sessionStarts[k]);
     for (const p of se.periods) {
-      out.push({ slotId: p.slotId, period: p.period, start: toHm(t), end: toHm(t + duration), startMin: t, session: k });
-      t += duration + (p.breakAfter ?? 0);
+      const breakAfter = p.breakAfter == null ? null : (breaks[p.period] ?? p.breakAfter);
+      out.push({ slotId: p.slotId, period: p.period, start: toHm(t), end: toHm(t + duration), startMin: t, session: k, breakAfter });
+      t += duration + (breakAfter ?? 0);
     }
   });
   return out;
@@ -78,6 +81,14 @@ function check(sessions, input) {
   sessionStarts.forEach((v, k) => {
     if (!isHm(v)) throw invalid('sessionStarts', 'FORMAT', { session: k });
   });
+  const inSession = new Set(sessions.flatMap((se) => se.periods.filter((p) => p.breakAfter != null).map((p) => p.period)));
+  for (const [period, minutes] of Object.entries(input.breaks ?? {})) {
+    // The last period of a session has no break to set (the gap to the next session follows the session starts).
+    if (!inSession.has(Number(period))) throw invalid('breaks', 'PERIOD', { period: Number(period) });
+    if (!Number.isInteger(minutes) || minutes < L.BREAK_MIN || minutes > L.BREAK_MAX) {
+      throw invalid('breaks', 'RANGE', { period: Number(period), min: L.BREAK_MIN, max: L.BREAK_MAX });
+    }
+  }
   const rows = plan(sessions, input);
   for (let k = 0; k < sessions.length; k += 1) {
     const mine = rows.filter((r) => r.session === k);
@@ -97,7 +108,7 @@ function check(sessions, input) {
   return rows;
 }
 
-// PUT /timetables/period-times { sessionStarts: ['07:00', '13:30'], duration: 45, stamp }
+// PUT /timetables/period-times { sessionStarts: ['07:00', '13:30'], duration: 45, breaks: { 2: 20 }, stamp }
 export async function updatePeriodTimes(input, user, ip) {
   const result = await withTransaction(async (db) => {
     const slots = await readSlots(db, { lock: true });

@@ -495,6 +495,11 @@
 .tt-pt-time { font-variant-numeric: tabular-nums; }
 .tt-pt-session td { background: var(--graphite-50); font-size: 12px; font-weight: 600; color: var(--graphite-600); text-transform: uppercase; letter-spacing: 0.04em; }
 .tt-pt-table tr.is-moved td:nth-child(3) { color: var(--ink-700); font-weight: 600; }
+.tt-pt-break-cell { vertical-align: middle; }
+.tt-pt-break { display: inline-flex; align-items: center; gap: 8px; }
+.tt-pt-break-input { width: 72px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+.tt-pt-break-input.is-changed { border-color: var(--ink-400); color: var(--ink-700); font-weight: 600; }
+.tt-pt-break-cell .field-error { display: block; margin-top: 4px; white-space: normal; }
 @media (max-width: 900px) { .tt-pt-grid { grid-template-columns: 1fr; } }
 
 /* Automatic scheduling (ta-) */
@@ -527,7 +532,7 @@
 .ta-subjects td:first-child { white-space: normal; min-width: 120px; }
 .ta-subjects td:not(:first-child), .ta-subjects th:not(:first-child) { text-align: center; white-space: nowrap; }
 .ta-num { width: 52px; text-align: center; padding: 0 4px; }
-.ta-busy-add { display: grid; grid-template-columns: minmax(0, 2fr) 64px 92px auto; gap: 6px; }
+.ta-busy-add { display: grid; grid-template-columns: minmax(0, 2fr) 64px minmax(0, 1.4fr) auto; gap: 6px; }
 .ta-weights { display: grid; gap: 6px; }
 .ta-weight { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
 .ta-actions { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--graphite-100); }
@@ -707,3 +712,28 @@
 .tt-quota-alert li strong { color: var(--graphite-900); font-weight: 600; }
 .icon.tt-quota-icon { flex: none; font-size: 36px; color: var(--red-pen); }
 .icon.tt-quota-icon.is-warn { color: var(--amber); } /* warning only (subject over its periods, 27/11/2026) */
+/* Editor grid in the look of the weekly view (29/11/2026): .tt-wgrid + editable cells. */
+.tt-wgrid-edit td { position: relative; }
+.tt-wgrid-edit td.is-editing { z-index: 6; }
+.tt-wgrid-edit .tt-cell:disabled { cursor: default; }
+.tt-cell-edit.is-changed { background: rgba(244, 241, 250, 0.7); box-shadow: inset 3px 0 0 var(--ink-400); }
+.tt-cell-edit.is-warn { background: rgba(255, 244, 224, 0.6); }
+.tt-cell-edit.is-bad { background: rgba(253, 236, 234, 0.6); box-shadow: inset 3px 0 0 var(--red-pen); }
+.tt-cell-alert { color: var(--red-pen); }
+.tt-cell-sub.is-warn { color: var(--amber); font-weight: 500; }
+.tt-cell-sub.is-missing { color: var(--red-pen); font-weight: 500; }
+.tt-cell-flag.is-edited { color: var(--ink-700); }
+.tt-cell-add { width: 100%; border: 0; font: inherit; cursor: pointer; }
+.tt-cell-add .tt-add-hint { display: none; align-items: center; gap: 4px; color: var(--ink-600); font-weight: 500; }
+.tt-cell-add:hover:not(:disabled), .tt-cell-add:focus-visible { background: var(--ink-50); }
+.tt-cell-add:hover:not(:disabled) .tt-add-dash, .tt-cell-add:focus-visible .tt-add-dash { display: none; }
+.tt-cell-add:hover:not(:disabled) .tt-add-hint, .tt-cell-add:focus-visible .tt-add-hint { display: inline-flex; }
+.tt-cell-add:focus-visible { outline: 2px solid var(--ink-600); outline-offset: -2px; }
+.tt-cell-add:disabled { cursor: default; }
+.tt-cell-add.is-removed { color: var(--red-pen); font-size: 12px; }
+/* Auto scheduling (29/11/2026): class type on each class chip, one "Tiết/tuần" column per class type. */
+.ta-chip-track { padding: 0 6px; border-radius: 999px; background: var(--graphite-100); color: var(--graphite-600); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.ta-chip.is-on .ta-chip-track { background: var(--white); color: var(--ink-700); }
+.ta-track-summary { margin: 6px 0 0; }
+.ta-subjects th.ta-track-th { font-size: 11px; font-weight: 600; white-space: nowrap; line-height: 14px; }
+.ta-subjects th.ta-track-th span { display: block; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--graphite-500); }

@@ -62,7 +62,7 @@ export function autoOptions({ schoolYearId }) {
                 json_object_agg(ts.track_id, ts.periods_per_week) AS "periodsByTrack"
          FROM track_subjects ts JOIN subjects s ON s.subject_id = ts.subject_id AND s.deleted_at IS NULL
          WHERE ts.school_year_id = $1
-         GROUP BY s.subject_id, s.subject_code, s.subject_name ORDER BY s.subject_name`,
+         GROUP BY s.subject_id, s.subject_code, s.subject_name ORDER BY s.subject_id`, // same order as "Loại lớp & số tiết" (29/11/2026)
         [year.id],
       ),
       pool.query(

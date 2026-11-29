@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getTimetableEditor, saveClassTimetable } from '../../api/timetables.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
-import { clashWhen, dm, dmy, groupClashes, isMorning, WEEKDAY_LONG } from './WeekTimetable.jsx';
+import { clashWhen, dm, dmy, groupClashes, isMorning, sessionRange, WEEKDAY_LONG, WeekNav, weekNumber } from './WeekTimetable.jsx';
 import './timetable.css';
 
 // SCR-28 Create Time Table / SCR-30 Update Time Table – UC-71 / UC-73 (FE-10, School Manager), Stitch design.
 // The grid is the weekly pattern (Monday..Saturday × periods); a cell opens a small editor (subject + room). Saving
 // applies it from "Áp dụng từ" to "Đến": days before stay as they were, periods with attendance are kept, and each
 // period takes the teacher assigned to that subject on its date (the grid shows the teacher of `teacherDate`).
+// Week by week (29/11/2026, Dung): the grid shows the timetable in force in the chosen week (?date=, same weeks as
+// "Xem theo tuần"), and "Áp dụng từ" starts in that week, so a change saved for some weeks is edited in those weeks.
 
 const DAYS = [1, 2, 3, 4, 5, 6];
 const key = (weekday, slotId) => `${weekday}|${slotId}`;
@@ -152,6 +154,7 @@ function LimitDialog({ alert, onClose }) {
 
 export default function TimetableEditorPage() {
   const { classId } = useParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
   const [data, setData] = useState(null);
@@ -168,18 +171,19 @@ export default function TimetableEditorPage() {
   const [defaults, setDefaults] = useState({ start: '', end: '' });
   const [touched, setTouched] = useState(() => new Set()); // cells edited after the last failed save
 
+  const weekParam = params.get('date') ?? '';
   const load = useCallback(async (date) => {
     setLoadError('');
     try {
-      const d = await getTimetableEditor(classId, date);
+      const d = await getTimetableEditor(classId, date || undefined);
       setData(d);
       const c = toCells(d.shown?.entries);
       setCells(c);
       setInitial(c);
       const min = d.today > d.class.schoolYear.startDate ? d.today : d.class.schoolYear.startDate;
-      // Default range: from the shown version's start (or today if it already started) to its end; a version that
-      // already ended is re-applied from today to the end of the year.
-      const s0 = d.shown && d.shown.startDate > min ? d.shown.startDate : min;
+      // Default range: from the chosen week (not before today, not before the shown version's start) to the end of
+      // the shown version; with no version shown, to the end of the year.
+      const s0 = [min, d.week?.weekStart ?? '', d.shown?.startDate ?? ''].sort().at(-1);
       const e0 = d.shown && d.shown.endDate >= s0 ? d.shown.endDate : d.class.schoolYear.endDate;
       setStart(s0);
       setEnd(e0);
@@ -193,10 +197,15 @@ export default function TimetableEditorPage() {
       setLoadError(errorText(err));
     }
   }, [classId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(weekParam); }, [load, weekParam]);
 
   const cellsDirty = JSON.stringify(cells) !== JSON.stringify(initial);
   const dirty = cellsDirty || start !== defaults.start || end !== defaults.end;
+  // Another week: unsaved changes are lost, so ask first.
+  const goWeek = (d) => {
+    if (dirty && !window.confirm('Các thay đổi chưa lưu sẽ bị bỏ khi chuyển sang tuần khác. Tiếp tục?')) return;
+    setParams((p) => { const n = new URLSearchParams(p); n.set('date', d); return n; });
+  };
   // Unsaved changes: ask before closing the tab or reloading.
   useEffect(() => {
     if (!dirty) return undefined;
@@ -246,7 +255,9 @@ export default function TimetableEditorPage() {
   if (!data) return <div className="tt-page" aria-busy="true"><p className="tt-muted">Đang tải…</p></div>;
 
   const cls = data.class;
+  const week = data.week;
   const creating = data.versions.length === 0;
+  const pastWeek = week && week.weekEnd < data.today;
   const min = data.today > cls.schoolYear.startDate ? data.today : cls.schoolYear.startDate;
   const total = Object.values(cells).filter((v) => v.subjectId).length;
   const planned = data.subjects.reduce((n, s) => n + s.periodsPerWeek, 0);
@@ -323,7 +334,8 @@ export default function TimetableEditorPage() {
       const r = await saveClassTimetable(classId, { startDate: start, endDate: end, entries, stamp: data.stamp });
       if (r.unchanged) toast(`Thời khoá biểu lớp ${cls.className} từ ${dmy(r.startDate)} đến ${dmy(r.endDate)} không có gì thay đổi nên không lưu bản mới.`);
       else toast(`Đã lưu thời khoá biểu lớp ${cls.className} từ ${dmy(r.startDate)} đến ${dmy(r.endDate)}: tạo ${r.generated} tiết${r.kept ? `, giữ ${r.kept} tiết đã điểm danh` : ''}.`);
-      await load(r.startDate);
+      if (r.startDate === weekParam) await load(r.startDate);
+      else setParams((p) => { const n = new URLSearchParams(p); n.set('date', r.startDate); return n; });
     } catch (err) {
       if (err.code === 'MSG_TIMETABLE_CLASS_LIMIT' && err.details) setQuotaAlert(classAlert(true, err.details));
       else setSaveError(err);
@@ -367,7 +379,7 @@ export default function TimetableEditorPage() {
 
       {!creating && (
         <div className="tt-callout">
-          <Link to={`/timetable?classId=${cls.classId}`} className="tt-link">Xem theo tuần</Link>
+          <Link to={`/timetable?classId=${cls.classId}${week ? `&date=${week.weekStart}` : ''}`} className="tt-link">Xem theo tuần</Link>
         </div>
       )}
       {data.ended && <div className="notice amber"><Icon name="lock" /><p>Năm học đã kết thúc nên chỉ xem được thời khoá biểu.</p></div>}
@@ -383,6 +395,7 @@ export default function TimetableEditorPage() {
                 ))}
               </div>
             </div>
+            {week && <WeekNav week={week} busy={saving} weekNo={weekNumber(week.weekStart, cls.schoolYear.startDate)} onGo={goWeek} />}
             <div className="tt-edit-range">
               <label>Áp dụng từ
                 <input type="date" value={start} min={min} max={cls.schoolYear.endDate} disabled={data.ended} onChange={(e) => setStart(e.target.value)} />
@@ -395,6 +408,16 @@ export default function TimetableEditorPage() {
             </div>
           </div>
 
+          {week && !creating && (
+            <p className="tt-hidden-note caption">
+              <Icon name="info" size="sm" />
+              {data.shown
+                ? `Đang hiện thời khoá biểu áp dụng ${dmy(data.shown.startDate)} – ${dmy(data.shown.endDate)} trong tuần ${dm(week.weekStart)} – ${dmy(week.days[5])}.`
+                : `Tuần ${dm(week.weekStart)} – ${dmy(week.days[5])} chưa có thời khoá biểu; xếp tiết rồi lưu để áp dụng từ tuần này.`}
+              {data.alsoInWeek?.length > 0 && ` Từ ${dmy(data.alsoInWeek[0].startDate)} tuần này dùng bản khác – chọn tuần sau để xem.`}
+              {pastWeek && ' Tuần đã qua: lưu sẽ chỉ áp dụng từ hôm nay trở đi.'}
+            </p>
+          )}
           {hidden > 0 && (
             <p className="tt-hidden-note caption">
               <Icon name="visibility_off" size="sm" />Đang ẩn {hidden} tiết của buổi {shift === 'am' ? 'chiều' : 'sáng'}; các tiết này vẫn được lưu.
@@ -406,25 +429,35 @@ export default function TimetableEditorPage() {
               <span><Icon name="calendar_view_week" size="sm" /><strong>Bảng phân bổ tiết học tuần</strong></span>
               <span className="caption tt-muted">GVCN: <strong>{cls.homeroomTeacher ?? 'Chưa phân công'}</strong> · Giáo viên tính tại ngày {dmy(data.teacherDate)}</span>
             </div>
+            {/* Same look as "Xem theo tuần" (WeekTimetable): day + date header, session bands, flat cells (29/11/2026). */}
             <div className="tt-sheet-scroll">
-              <table className="tt-egrid">
+              <table className="tt-wgrid tt-wgrid-edit">
                 <thead>
                   <tr>
-                    <th scope="col" className="tt-egrid-corner">Tiết</th>
-                    {DAYS.map((d) => <th key={d} scope="col">{WEEKDAY_LONG[d - 1]}</th>)}
+                    <th scope="col" className="tt-wgrid-corner">Tiết học</th>
+                    {DAYS.map((d) => {
+                      const date = week?.days[d - 1];
+                      const today = date && date === week.today;
+                      return (
+                        <th key={d} scope="col" className={today ? 'is-today' : undefined}>
+                          <span className="tt-day-name">{WEEKDAY_LONG[d - 1]}{today && <i className="tt-today-dot" aria-hidden="true" />}</span>
+                          {date && <span className="tt-day-date">{dmy(date)}{today ? ' (Hôm nay)' : ''}</span>}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 {groups.map((g) => (
                   <tbody key={String(g.am)}>
                     <tr className="tt-band">
                       <td colSpan={7}>
-                        <span>Buổi {g.am ? 'sáng' : 'chiều'} · {g.slots[0].start} – {g.slots.at(-1).end}</span>
+                        <span><Icon name={g.am ? 'wb_sunny' : 'wb_twilight'} size="sm" />Buổi {g.am ? 'sáng' : 'chiều'} · {sessionRange(g.slots, g.am)}</span>
                         <span className="caption">{g.slots.length} tiết</span>
                       </td>
                     </tr>
                     {g.slots.map((s) => (
                       <tr key={s.slotId}>
-                        <th scope="row"><span className="tt-period">Tiết {s.period}</span><span className="tt-time">{s.start}–{s.end}</span></th>
+                        <th scope="row"><span className="tt-period">Tiết {s.period}</span><span className="tt-time">{s.start} – {s.end}</span></th>
                         {DAYS.map((d) => {
                           const k = key(d, s.slotId);
                           const v = cells[k];
@@ -435,18 +468,18 @@ export default function TimetableEditorPage() {
                           const missing = v && noTeacher(v.subjectId);
                           const warn = v && !missing && noTeacherToday(v.subjectId);
                           const label = `${WEEKDAY_LONG[d - 1]}, tiết ${s.period}`;
+                          const today = week && week.days[d - 1] === week.today;
                           return (
-                            <td key={d} className={editing === k ? 'is-editing' : undefined}>
+                            <td key={d} className={`${today ? 'is-today' : ''}${editing === k ? ' is-editing' : ''}`}>
                               {v ? (
                                 <button type="button" disabled={data.ended} onClick={() => setEditing(k)} aria-label={`${label}: ${sub?.name ?? ''}`}
-                                  className={`tt-ecard${clash || missing ? ' is-bad' : warn ? ' is-warn' : ''}${changed ? ' is-changed' : ''}`}>
-                                  <span className="tt-ecard-top">
-                                    <strong>{sub?.name ?? 'Môn không còn trong loại lớp'}</strong>
-                                    {clash || missing ? <Icon name={clash ? 'error' : 'warning'} size="sm" />
-                                      : changed ? <span className="tt-tag-new">{old ? 'Vừa sửa' : 'Vừa thêm'}</span>
-                                        : v.room ? <span className="tt-ecard-room">{v.room}</span> : null}
+                                  className={`tt-cell tt-cell-edit${clash || missing ? ' is-bad' : warn ? ' is-warn' : ''}${changed ? ' is-changed' : ''}`}>
+                                  <span className="tt-cell-top">
+                                    <span className="tt-cell-subject">{sub?.name ?? 'Môn không còn trong loại lớp'}</span>
+                                    {clash || missing ? <Icon name={clash ? 'error' : 'warning'} size="sm" className="tt-cell-alert" />
+                                      : v.room ? <span className="tt-cell-room">{v.room}</span> : null}
                                   </span>
-                                  <span className={`tt-ecard-teacher${missing ? ' is-missing' : warn ? ' is-warn' : ''}`}>
+                                  <span className={`tt-cell-sub${missing ? ' is-missing' : warn ? ' is-warn' : ''}`}>
                                     {sub?.teacher ? sub.teacher.teacherName : `Chưa có GV ngày ${dm(data.teacherDate)}`}
                                   </span>
                                   {clash && <span className="tt-pen">* Trùng lịch: {clash[0]}{clash.length > 1 ? ` (+${clash.length - 1})` : ''}</span>}
@@ -454,10 +487,17 @@ export default function TimetableEditorPage() {
                                   {!clash && !missing && changed && old && old.subjectId !== v.subjectId && (
                                     <span className="tt-swap"><s>{subjectsById[old.subjectId]?.name}</s><Icon name="arrow_forward" size="sm" /><em>{sub?.name}</em></span>
                                   )}
+                                  {!clash && !missing && changed && <span className="tt-cell-flag is-edited">{old ? 'Vừa sửa' : 'Vừa thêm'}</span>}
                                 </button>
                               ) : (
-                                <button type="button" className={`tt-eempty${old ? ' is-removed' : ''}`} disabled={data.ended} onClick={() => setEditing(k)} aria-label={`${label}: chọn môn`}>
-                                  {old ? <span><s>{subjectsById[old.subjectId]?.name}</s> · đã xoá</span> : <span><Icon name="add" size="sm" />Chọn môn</span>}
+                                <button type="button" className={`tt-cell-empty tt-cell-add${old ? ' is-removed' : ''}`} disabled={data.ended}
+                                  onClick={() => setEditing(k)} aria-label={`${label}: chọn môn`}>
+                                  {old ? <span><s>{subjectsById[old.subjectId]?.name}</s> · đã xoá</span> : (
+                                    <>
+                                      <span className="tt-add-dash">—</span>
+                                      <span className="tt-add-hint"><Icon name="add" size="sm" />Chọn môn</span>
+                                    </>
+                                  )}
                                 </button>
                               )}
                               {editing === k && (
@@ -484,7 +524,7 @@ export default function TimetableEditorPage() {
               <div>
                 <strong>{errorText(saveError)}</strong>
                 {saveError.code === 'MSG_TIMETABLE_STALE' && (
-                  <button type="button" className="btn btn-secondary tt-reload" onClick={() => load()}>Tải lại thời khoá biểu</button>
+                  <button type="button" className="btn btn-secondary tt-reload" onClick={() => load(weekParam)}>Tải lại thời khoá biểu</button>
                 )}
                 {problems && (
                   <ul>

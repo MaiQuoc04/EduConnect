@@ -73,7 +73,7 @@ function useNow() {
   return now;
 }
 
-function sessionRange(slots, morning) {
+export function sessionRange(slots, morning) {
   const s = slots.filter((x) => isMorning(x.period) === morning);
   return s.length ? `${s[0].start} – ${s[s.length - 1].end}` : '';
 }

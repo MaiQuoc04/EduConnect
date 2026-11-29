@@ -635,6 +635,14 @@ Boundaries that are easy to get wrong:
     (School Manager): every save with who / when, dates still in force, what replaced which dates, periods held and
     with attendance, the weekly pattern (cells changed from the replaced timetable highlighted) and a CSV export.
     Versions trimmed before 17/11/2026 only show the part left.
+  - **Editor week by week (29/11/2026, Dung):** the editor (SCR-28 / SCR-30) has the same week picker as "Xem theo
+    tuần" (`?date=`). The grid shows the timetable in force in the chosen week (in the current week: the one in force
+    today; another week: the one in force on its Monday, else one starting later that week – a note says when a second
+    one starts in the same week); a week without a timetable shows an empty grid. "Áp dụng từ" defaults to the chosen
+    week (not before today) and "đến" to the end of the shown timetable. Teachers are shown for the first day a save
+    could start in that week. Changing week with unsaved changes asks first; after a save the editor opens the week of
+    the start date. Before, the editor always showed the timetable in force today, so a change saved for later weeks
+    did not show there.
   - Saving the same pattern for exactly the same dates as the version in force changes nothing (`unchanged: true`,
     no new history entry); the editor keeps "Lưu" disabled until something changes. Automatic scheduling and import
     always save (they also regenerate the periods). The apply dialog of automatic scheduling says that days before
@@ -706,7 +714,11 @@ Boundaries that are easy to get wrong:
 
 - **Period times (13/11/2026, Dung, requested for the School Manager – no UC id yet, waiting for the lead):** the School
   Manager sets the **start of each session** (morning, afternoon) and **one length for every period** on
-  `/timetables/period-times` (button "Giờ học" on SCR-27); the **break after each period keeps its current length**.
+  `/timetables/period-times` (button "Giờ học" on SCR-27). **Breaks (29/11/2026, Dung):** the School Manager also sets
+  the **break after each period** (short breaks and the recess – seed 5 and 15 minutes) straight in the "Nghỉ sau tiết"
+  column; a break is 0–30 minutes (ASSUMPTION – it must stay under the 45-minute session gap below) and a period left
+  unchanged keeps its current break. The last period of a session has no break to set (the gap to the next session
+  follows the session starts). There is no break column: the breaks are read from the current times.
   Sessions are found from the current times (a break longer than 45 minutes starts a new session; seed: periods 1–5
   morning, 6–10 afternoon). Rules (ASSUMPTION): a period lasts 30–60 minutes; lessons between 05:00 and 22:00; at
   least 60 minutes between the end of one session and the start of the next. `time_slots` keeps no history and the
@@ -759,6 +771,12 @@ Boundaries that are easy to get wrong:
   - Hard rules (never broken, re-checked on apply): qualified teacher, one teacher per (class, subject), weekly cap,
     no teacher / class clash (lessons of classes not in the run included), exact periods per subject, only grid cells,
     rooms per subject (e.g. Tin học 1 room), teacher busy cells, at most 2 periods of a subject per day.
+  - **Screen (29/11/2026, Dung):** the "HK này" (periods for this semester) and "Phòng" (shared rooms) columns were
+    removed – the system has no rooms and the periods always follow "Loại lớp & số tiết", which is where a School
+    Manager changes them. The screen sends no room limit and no period override (the API still accepts them). Each
+    class chip shows its class type (khối/ban, e.g. "10A1 · Khối A"); "Môn học" lists the subjects in the order of
+    "Loại lớp & số tiết" with one "Tiết/tuần" column per class type chosen. Busy / fixed cells are picked as
+    "Tiết 3 (08:50)" under "Buổi sáng" / "Buổi chiều".
   - Soft rules (weighted penalty, weights editable): teacher gaps, two periods of a subject not adjacent, a subject
     packed into one day, heavy subjects (Toán, Văn, Anh) at periods 4–5 or afternoon, afternoon subjects in the
     morning, empty cells before a lesson (empty cells go to the end of a session), imbalance between teachers of a
