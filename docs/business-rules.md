@@ -365,10 +365,15 @@ Boundaries that are easy to get wrong:
     notes, the group and the post. **Xoá bình luận** deletes it (soft) and closes its reports; its author gets a
     personal notification that names nobody. **Bỏ qua** keeps it and closes the reports. A comment deleted from the
     thread (author, post author, moderator) closes its pending reports too – except "Cần được hỗ trợ" reports, which
-    stay open (§17). Tabs: waiting, deleted, dismissed. No
-    notification to the moderator when a report arrives (as the school feed today). Since 29/11/2026 homeroom teachers
-    see the number of waiting group comment reports on their menu item, highlighted for "Cần được hỗ trợ"; still no
-    bell notification.
+    stay open (§17). Tabs: waiting, deleted, dismissed. **Notification to the moderator (Anh 29/11/2026 – reverses the
+    decision of commit 5f1e3db; to be confirmed by the lead):** a new report on a class feed comment gives the class's
+    current homeroom teacher (role TEACHER) one bell notification "Có báo cáo mới" per round of reports (only for the
+    first pending report of the comment; more reports while it waits send nothing; reported again after it was handled
+    = a new round), plus one "Có báo cáo cần được hỗ trợ" for the first "Cần được hỗ trợ" report of the round (only
+    that one when it is the first report). No content, no reporter; it opens "Báo cáo bình luận nhóm". A class without a
+    homeroom teacher: nobody is told. Once the comment has no pending report left, these notifications are marked read
+    for everyone (never deleted). The menu item also shows the number of waiting reports, highlighted for "Cần được
+    hỗ trợ". The teacher group's reports go to every School Manager the same way (§17).
 - Images, files and videos can be attached to posts and messages: images / files ≤ 10 MB, video ≤ 50 MB.
   Files live in cloud storage; the DB stores the URL (`attachments`).
 - **Post states in detail** (Khanh's proposals, agreed by the lead 11/11/2026):
@@ -1096,11 +1101,17 @@ and videos are not checked.
      hiding / deleting needs at least one report with another reason, and the category comes from those other reasons
      (the most chosen; a tie goes in the order inappropriate language, harassment, spam, false information, other).
   3. It **always goes first** in its queue; the author is **never** told about it (not even in the notification of a
-     hide), and it is **never** a violation. For a message or a school post comment, every School Manager gets a
-     notification at once (no content, no reporter) and a real-time signal; since 29/11/2026 also for a comment in
-     the **teacher group** (like the school feed; the bell opens "Quy chuẩn cộng đồng" › Báo cáo bình luận, teacher
-     source). For a class group comment it only goes first in the homeroom teacher's queue and lights their menu
-     number (§5) – no notification.
+     hide), and it is **never** a violation. Its handler gets a notification "Có báo cáo cần được hỗ trợ" at once (no
+     content, no reporter) and a real-time signal, once per round of reports: every School Manager for a message, a
+     school post comment or a teacher group comment, the homeroom teacher for a class group comment (§5).
+  **Bell for every new report (Anh 29/11/2026, to be confirmed by the lead):** the handler – every School Manager for
+  messages (opens "Quy chuẩn cộng đồng" › Báo cáo tin nhắn), school post comments and teacher group comments (› Báo
+  cáo bình luận, school / teacher source); the homeroom teacher for class feed comments (§5) – gets ONE "Có báo cáo
+  mới" per round of reports (the first pending report of the content; when that first report is "Cần được hỗ trợ",
+  only the support notification is sent), never the content or the reporter; the reporter is never among the
+  recipients (e.g. a School Manager reporting a message: only the other School Managers). Every new report also sends the
+  real-time signal that refreshes the menu numbers. When the content has no pending report left (any decision, or a
+  comment deleted by someone else), its report notifications are marked read for every recipient – not deleted.
   A `NEEDS_SUPPORT` report **stays open when the content is deleted** another way (author, moderator): deleting does
   not help the person, so it waits for a "Kết quả hỗ trợ".
 - **Recalled / deleted by the author after a report** (27/11/2026): a message its sender recalls, or a comment its

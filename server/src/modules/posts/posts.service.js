@@ -3,7 +3,7 @@ import { AppError, forbidden, notFound } from '../../utils/AppError.js';
 import * as files from '../../utils/attachments.js';
 import * as feed from '../../utils/feedInteractions.js';
 import * as reports from '../../utils/commentReports.js';
-import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js'; // moderation (FE-08 Anh, 25/11/2026; support requests 29/11/2026)
+import { notifyContentHidden, notifyNewReport } from '../../utils/moderationNotify.js'; // moderation (FE-08 Anh, 25/11/2026; report notifications 29/11/2026)
 import { moderateText, moderationTermsOf } from '../../utils/moderationRules.js'; // moderation (FE-08 Anh, 27/11/2026)
 import { getNumberSetting } from '../../utils/settings.js';
 import { emitToUsers } from '../../sockets/index.js';
@@ -616,15 +616,18 @@ export async function reportComment(user, postId, commentId, input) {
       throw forbidden('MSG_CANNOT_REPORT_MODERATOR', "The group moderator's comments cannot be reported here.");
     }
     const report = await reports.reportComment(comment.commentId, user.userId, input, client);
-    return { commentId: comment.commentId, reportedByMe: true, created: report.created, groupType: group.groupType };
+    return {
+      commentId: comment.commentId, reportedByMe: true, created: report.created,
+      groupType: group.groupType, reportId: report.reportId,
+    };
   });
-  // FE-08 Anh 29/11/2026 (business-rules §17): a NEW "Cần được hỗ trợ" report in the TEACHER group tells every School
-  // Manager at once (as the school feed), after COMMIT, fire and forget. A class group sends nothing (commit 5f1e3db:
-  // the homeroom teacher only sees the number on the menu).
-  const { groupType, ...answer } = result;
-  if (groupType === 'TEACHER_SCHOOL' && answer.created && input?.reason === reports.NEEDS_SUPPORT) {
-    notifySupportRequest({ kind: 'TEACHER_COMMENT', id: answer.commentId })
-      .catch((err) => console.error(`[posts] support request for comment #${answer.commentId} not sent:`, err?.message));
+  // FE-08 Anh 29/11/2026 (business-rules §5 / §17, reverses commit 5f1e3db): a new report tells whoever handles it –
+  // the class's homeroom teacher (GENERAL) or every School Manager (teacher group) – once per round of reports, and
+  // once for "Cần được hỗ trợ" (moderationNotify.notifyNewReport). After COMMIT, fire and forget.
+  const { groupType, reportId, ...answer } = result;
+  if (answer.created) {
+    notifyNewReport({ kind: groupType === 'TEACHER_SCHOOL' ? 'TEACHER_COMMENT' : 'GROUP_COMMENT', id: answer.commentId, reportId, reason: input?.reason })
+      .catch((err) => console.error(`[posts] report notification for comment #${answer.commentId} not sent:`, err?.message));
   }
   return answer;
 }

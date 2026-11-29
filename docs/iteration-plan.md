@@ -43,6 +43,15 @@ reactions, attachments) is merged into one place after both are on `develop`.
   **Khanh:** small additions in `posts.service.js` `reportComment` (notification after COMMIT, teacher group only) and
   `GroupCommentReportsPage.jsx` (`announceModerationChange()` after a decision). **Quốc:** `LINK_SQL` gains
   `TEACHER_COMMENT_REPORT` → `/moderation?tab=comments&source=teacher`; `notificationShared.js` KIND gains `CHAT`.
+  Same branch, third change (Anh 29/11/2026, no DB change, no new endpoint, **reverses 5f1e3db – the lead must
+  confirm**): a bell notification for whoever handles a new report – every School Manager (messages, school post and
+  teacher group comments), the class's homeroom teacher (class feed comments) – one "Có báo cáo mới" per round of
+  reports and one "Có báo cáo cần được hỗ trợ" (`moderationNotify.notifyNewReport`, replaces `notifySupportRequest`);
+  marked read for everyone (never deleted) once nothing is pending (`markReportNotificationsRead`, in
+  `resolveMessageReport`, `commentReports.resolveReport` and `resolvePendingReports`), then FE-09's `notification:read`.
+  Business-rules §5 ("No notification to the moderator when a report arrives" replaced) and §17, moderation-plan updated.
+  **Khanh:** `posts.service.js` `reportComment` – the TEACHER_COMMENT call becomes one `notifyNewReport` call for class
+  and teacher groups. **Quốc:** `LINK_SQL` gains `GROUP_COMMENT_REPORT` → `/group-comment-reports`.
 
 - **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
   lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a

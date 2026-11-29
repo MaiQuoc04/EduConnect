@@ -7,7 +7,7 @@ import { useSocket } from '../../context/SocketContext.jsx';
 
 // Badge of "Quy chuẩn cộng đồng" in the menu (moderation phase 6, FE-08 Anh): every report waiting that the School
 // Manager handles on that page, highlighted when one of them is "Cần được hỗ trợ". Read again on 'moderation:report' (a
-// new support request, real time), on a reconnection, every minute, and when a decision is taken on the page
+// new report, real time – every new report since 29/11/2026), on a reconnection, every minute, and when a decision is taken on the page
 // (MODERATION_CHANGED). School Manager only (enabled).
 // FE-08 Anh 27/11/2026: comment reports joined the page (tab "Báo cáo bình luận"), so the badge adds them, with the
 // existing APIs only (no new endpoint):

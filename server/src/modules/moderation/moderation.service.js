@@ -4,7 +4,7 @@ import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.
 import { logActivity } from '../../utils/activityLog.js';
 import { ATTACHMENT_COLUMNS, listAttachmentsOf } from '../../utils/attachments.js';
 import { MAX_REPORT_NOTE_LENGTH, parseSupportNote } from '../../utils/commentReports.js';
-import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js';
+import { markReportNotificationsRead, notifyContentHidden, notifyNewReport } from '../../utils/moderationNotify.js';
 import { recordReportViolation, reportCategory } from '../../utils/moderationViolations.js';
 import { getNumberSetting } from '../../utils/settings.js';
 import { activeMemberIds, findVisibleMessage, openChat } from '../conversations/conversations.service.js';
@@ -83,7 +83,7 @@ export function parseMessageReport(body) {
  * of, or may not open with the active role (FE-06's openChat: 403 / 404); their own message (400
  * MSG_CANNOT_REPORT_OWN_MESSAGE); a system line (400 MSG_SYSTEM_MESSAGE); a message deleted for everyone or hidden
  * (409 MSG_MESSAGE_DELETED). Reporting again: 200, nothing changes (created false), as for comments.
- * NEEDS_SUPPORT: after COMMIT every School Manager is told at once (moderationNotify.notifySupportRequest).
+ * After COMMIT every School Manager is told (moderationNotify.notifyNewReport: new round of reports, NEEDS_SUPPORT).
  * @returns {Promise<{ messageId: number, reportedByMe: true, created: boolean, supportHint: boolean }>}
  *   supportHint: show the reporter the "báo ngay thầy cô hoặc gọi 111" line (reason NEEDS_SUPPORT).
  */
@@ -98,24 +98,27 @@ export async function reportMessage(user, { messageId, reason, note }) {
   if (message.senderId === user.userId) {
     throw badRequest('MSG_CANNOT_REPORT_OWN_MESSAGE', 'You cannot report your own message.');
   }
-  const created = await withTransaction(async (client) => {
+  const reportId = await withTransaction(async (client) => {
     // Read again FOR SHARE: the message cannot be deleted for everyone or hidden before the report is saved.
     const { rows: locked } = await client.query(
       `SELECT deleted_for_everyone_at IS NOT NULL AS "isDeleted" FROM messages WHERE message_id = $1 FOR SHARE`,
       [messageId],
     );
     if (message.isDeleted || locked[0]?.isDeleted) throw conflict('MSG_MESSAGE_DELETED', 'This message has been deleted.');
-    const { rowCount } = await client.query(
+    const { rows: inserted } = await client.query(
       `INSERT INTO message_reports (message_id, reported_by, reason, note, status, created_at)
        VALUES ($1, $2, $3, $4, 'PENDING', NOW())
-       ON CONFLICT ON CONSTRAINT message_reports_message_id_reported_by_key DO NOTHING`,
+       ON CONFLICT ON CONSTRAINT message_reports_message_id_reported_by_key DO NOTHING
+       RETURNING report_id AS "reportId"`,
       [messageId, user.userId, reason, note],
     );
-    return rowCount > 0;
+    return inserted[0]?.reportId ?? null;
   });
-  if (created && reason === 'NEEDS_SUPPORT') {
-    notifySupportRequest({ kind: 'MESSAGE', id: messageId }).catch((err) =>
-      console.error(`[moderation] support request for message #${messageId} not sent:`, err?.message),
+  const created = reportId !== null;
+  // 29/11/2026: every School Manager's bell for a new round of reports / "Cần được hỗ trợ" (moderationNotify).
+  if (created) {
+    notifyNewReport({ kind: 'MESSAGE', id: messageId, reportId, reason }).catch((err) =>
+      console.error(`[moderation] report notification for message #${messageId} not sent:`, err?.message),
     );
   }
   return { messageId, reportedByMe: true, created, supportHint: reason === 'NEEDS_SUPPORT' };
@@ -469,6 +472,8 @@ export async function resolveMessageReport(user, messageId, { action, supportNot
        WHERE message_id = $1 AND status = 'PENDING' AND deleted_at IS NULL`,
       [messageId, user.userId, status],
     );
+    // 29/11/2026: no report left → the School Managers' bell rows about it are marked read (not deleted).
+    await markReportNotificationsRead(client, { kind: 'MESSAGE', id: messageId });
     return {
       messageId, groupId: message.groupId, senderId: message.senderId, action, status, resolvedCount, hidden, confirmed,
       alreadyRemoved: message.recalled, category, hasSupportNote: Boolean(note),

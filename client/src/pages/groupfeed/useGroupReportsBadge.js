@@ -9,9 +9,9 @@ import { useSocket } from '../../context/SocketContext.jsx';
 // shape as useModerationBadge, existing API only: GET /group-comment-reports?status=PENDING&pageSize=1 →
 //   - count = pendingCount (server countPendingReports: one per comment with a pending report, whatever the page);
 //   - hasSupport = the first item has hasNeedsSupport (PENDING is sorted "Cần được hỗ trợ" first, listReports).
-// No bell notification for the homeroom teacher (decision of commit 5f1e3db) and no real-time event for a new report:
-// read again when the app opens, on a role switch, on a socket reconnection, every minute, and when a decision is
-// taken on the page (MODERATION_CHANGED, sent by GroupCommentReportsPage). A teacher without a homeroom class gets 0
+// Read again when the app opens, on a role switch, on a socket reconnection, every minute, on 'moderation:report' (a
+// new report on one of their classes, 29/11/2026 – the bell notification itself comes from FE-09), and when a decision
+// is taken on the page (MODERATION_CHANGED, sent by GroupCommentReportsPage). A teacher without a homeroom class gets 0
 // (the server lists nothing). An error keeps the last known number (0 at first): the menu still works.
 const PAUSE_MS = 300;
 const POLL_MS = 60_000;
@@ -50,8 +50,12 @@ export function useGroupReportsBadge(enabled) {
 
   useEffect(() => {
     if (!socket || !enabled) return undefined;
+    socket.on('moderation:report', refresh);
     socket.on('connect', refresh);
-    return () => socket.off('connect', refresh);
+    return () => {
+      socket.off('moderation:report', refresh);
+      socket.off('connect', refresh);
+    };
   }, [socket, enabled, refresh]);
 
   return enabled ? summary : EMPTY;

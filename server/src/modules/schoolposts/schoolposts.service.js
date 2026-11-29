@@ -13,7 +13,7 @@ import * as feed from '../../utils/feedInteractions.js';
 // Comment reports shared with FE-05 (17/11/2026): data only; who may report / handle in the school feed is here.
 import * as reports from '../../utils/commentReports.js';
 // Automatic content check (moderation, 25/11/2026): the author of a hidden comment is told after COMMIT.
-import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js';
+import { notifyContentHidden, notifyNewReport } from '../../utils/moderationNotify.js';
 // FE-02 (merged): the one rule for "the current school year" and "the class a student studies in this year".
 import { enrollmentsOfYear, resolveSchoolYearId } from '../students/students.service.js';
 
@@ -1184,17 +1184,18 @@ export async function reportSchoolPostComment(user, schoolPostId, commentId, inp
     const comment = await feed.findComment(post.target, commentId, { forShare: true }, client);
     if (!comment || comment.isDeleted) throw commentNotFound();
     const report = await reports.reportComment(comment.commentId, user.userId, input, client);
-    return { commentId: comment.commentId, reportedByMe: true, created: report.created };
+    return { commentId: comment.commentId, reportedByMe: true, created: report.created, reportId: report.reportId };
   });
-  // Moderation (25/11/2026): a new "Cần được hỗ trợ" report reaches every School Manager at once (notification +
+  // Moderation (25/11/2026; every new round of reports since 29/11/2026): every School Manager's bell (notification +
   // 'moderation:report' with the id only), after COMMIT, fire and forget. Never the content, never the reporter.
-  if (result.created && input.reason === reports.NEEDS_SUPPORT) {
-    sendSafely(`support request for comment #${result.commentId}`, () =>
-      notifySupportRequest({ kind: 'SCHOOL_COMMENT', id: result.commentId }),
+  const { reportId, ...answer } = result;
+  if (answer.created) {
+    sendSafely(`report notification for comment #${answer.commentId}`, () =>
+      notifyNewReport({ kind: 'SCHOOL_COMMENT', id: answer.commentId, reportId, reason: input.reason }),
     );
   }
   // supportHint: the client shows the "báo ngay thầy cô hoặc gọi 111" line to the reporter.
-  return { ...result, supportHint: input.reason === reports.NEEDS_SUPPORT };
+  return { ...answer, supportHint: input.reason === reports.NEEDS_SUPPORT };
 }
 
 // The School Manager's queue reads school post comments only (business-rules §1). Never 'ALL' / 'GROUP_POST' here.
