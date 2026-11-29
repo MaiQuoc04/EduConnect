@@ -1,5 +1,6 @@
 import { pool } from '../../config/db.js';
-import { notFound } from '../../utils/AppError.js';
+import { forbidden, notFound } from '../../utils/AppError.js';
+import { currentSchoolYear, studentInfo } from '../account/account.service.js';
 import { findGroupForUser, groupScopeSql } from './groupAccess.js';
 
 // FE-04 Class & Group Management – groups (owner: Khanh). UC-29 View Group List (SCR-20 / "Nhóm của tôi"),
@@ -134,7 +135,15 @@ export async function memberRows(db, groupId) {
                                                AND ce.class_id = g.class_id AND ce.status = 'STUDYING'
                       JOIN students cs ON cs.student_id = sp.student_id
                       JOIN users cu ON cu.user_id = cs.user_id
-                      WHERE p.user_id = u.user_id), '[]'::json) AS "children"
+                      WHERE p.user_id = u.user_id), '[]'::json) AS "children",
+            -- Parents linked to a student of the class (student_parents), whether or not they joined the group.
+            COALESCE((SELECT json_agg(json_build_object('fullName', pu.full_name,
+                                                        'relationship', sp.relationship_type)
+                                      ORDER BY sp.relationship_type, pu.full_name)
+                      FROM student_parents sp
+                      JOIN parents pp ON pp.parent_id = sp.parent_id
+                      JOIN users pu ON pu.user_id = pp.user_id
+                      WHERE sp.student_id = e.student_id), '[]'::json) AS "parents"
      FROM group_members m
      JOIN groups g ON g.group_id = m.group_id
      JOIN users u ON u.user_id = m.user_id
@@ -269,7 +278,16 @@ export async function listMembers(user, groupId) {
     subjects: m.subjects,
     children: m.children,
     joinedAt: m.joinedAt,
-    ...(contacts ? { studentCode: m.isStudent ? m.studentCode : null, email: m.email, phone: m.phone } : {}),
+    ...(contacts
+      ? {
+          studentCode: m.isStudent ? m.studentCode : null,
+          email: m.email,
+          phone: m.phone,
+          // Linked parents of a student ([] = not linked yet). ASSUMPTION: shown with the contacts (teachers and the
+          // School Manager), not to the students and parents of the class.
+          linkedParents: m.isStudent ? m.parents : null,
+        }
+      : {}),
   }));
   return {
     groupId: group.groupId,
@@ -281,7 +299,34 @@ export async function listMembers(user, groupId) {
     canRemoveMembers: group.canRemoveMembers, // 17/11/2026: the team leader only
     canSetNickname: group.canSetNickname,
     showContacts: contacts,
+    // SCR-22 (29/11/2026): the homeroom teacher opens a student's profile from the list (getMemberProfile checks again).
+    canViewStudentProfile: group.classId !== null && user.activeRole === 'TEACHER' && group.isHomeroom,
     counts: countKinds(members),
     members: list,
   };
+}
+
+// SCR-22 (29/11/2026, Khanh): the homeroom teacher (active role TEACHER, classes.homeroom_teacher_id) clicks a student
+// in a group of their class and sees the student's "Hồ sơ của tôi" read only – personal and school / class information,
+// the same fields as UC-04 / UC-109. ASSUMPTION: homeroom teacher only (subject teachers and the School Manager keep
+// SCR-22 / FE-02); only a student STUDYING in that class; anyone else -> 404 so other users stay hidden.
+export async function getMemberProfile(user, groupId, memberUserId) {
+  const group = await findGroupForUser(pool, user, groupId);
+  if (group.classId === null || user.activeRole !== 'TEACHER' || !group.isHomeroom) throw forbidden();
+  const id = Number(memberUserId);
+  if (!Number.isSafeInteger(id) || id <= 0) throw notFound();
+  const { rows } = await pool.query(
+    `SELECT s.student_id AS "studentId", u.username, u.full_name AS "fullName", u.email, u.phone,
+            u.avatar_url AS "avatarUrl", u.address, u.status
+     FROM students s
+     JOIN users u ON u.user_id = s.user_id
+     JOIN class_enrollments e ON e.student_id = s.student_id AND e.class_id = $2 AND e.status = 'STUDYING'
+     WHERE s.user_id = $1`,
+    [id, group.classId],
+  );
+  if (!rows.length) throw notFound();
+  const { studentId, ...profile } = rows[0];
+  const year = await currentSchoolYear();
+  const student = await studentInfo(id, year?.id ?? 0);
+  return { studentId, user: profile, schoolYear: year?.name ?? null, student };
 }

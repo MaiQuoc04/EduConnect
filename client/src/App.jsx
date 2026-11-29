@@ -14,6 +14,7 @@ import ClassListPage from './pages/classes/ClassListPage.jsx';
 import GroupLayout from './pages/groups/GroupLayout.jsx';
 import GroupListPage from './pages/groups/GroupListPage.jsx';
 import GroupMembersPage from './pages/groups/GroupMembersPage.jsx';
+import MemberProfilePage from './pages/groups/MemberProfilePage.jsx';
 import GroupOverview from './pages/groups/GroupOverview.jsx';
 import FeedGuard from './pages/groupfeed/FeedGuard.jsx';
 import GroupFeedPage from './pages/groupfeed/GroupFeedPage.jsx';
@@ -387,6 +388,8 @@ export default function App() {
             <Route path=":postId/edit" element={<GroupPostFormPage />} />
           </Route>
           <Route path="members" element={<GroupMembersPage />} />
+          {/* SCR-22: homeroom teacher views a student's profile read only (the server checks the homeroom teacher). */}
+          <Route path="members/:userId" element={<MemberProfilePage />} />
         </Route>
         {/* Split chat view: shell from FE-04, messages by FE-06 (Khanh); School Manager: teacher group only. */}
         {['chat', 'chat/:groupId'].map((path) => (

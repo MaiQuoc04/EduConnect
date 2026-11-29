@@ -70,3 +70,8 @@ export async function setLeader(req, res) {
 export async function rename(req, res) {
   res.json(await teamService.renameTeam(req.user, req.params.id, req.body?.groupName));
 }
+
+// SCR-22: the homeroom teacher views a student's profile read only (checked in the service).
+export async function memberProfile(req, res) {
+  res.json(await groupService.getMemberProfile(req.user, req.params.id, req.params.userId));
+}

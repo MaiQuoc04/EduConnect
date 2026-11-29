@@ -898,6 +898,9 @@ a.link-row .icon:last-child { color: var(--graphite-400); }
 .group-toolbar .input { width: 100%; }
 .group-member { display: flex; align-items: center; gap: 10px; }
 .group-member-sub { display: block; }
+.group-member-sub.is-unlinked { color: var(--amber); }
+.gm-profile-link { color: var(--ink-700); text-decoration: none; }
+.gm-profile-link:hover, .gm-profile-link:focus-visible { text-decoration: underline; }
 .group-member-contact { display: grid; }
 @media (max-width: 900px) {
   .group-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
