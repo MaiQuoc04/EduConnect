@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Avatar from '../../components/Avatar.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -219,7 +219,17 @@ export default function GroupMembersPage() {
                     <span className="group-member">
                       <Avatar src={m.avatarUrl} name={m.fullName} size={32} />
                       <span>
-                        <span className="subject-name">{m.fullName}</span>
+                        {data.canViewStudentProfile && m.kinds.includes('STUDENT') ? (
+                          <Link
+                            to={`/groups/${group.groupId}/members/${m.userId}`}
+                            className="subject-name gm-profile-link"
+                            title={`Xem hồ sơ của ${m.fullName}`}
+                          >
+                            {m.fullName}
+                          </Link>
+                        ) : (
+                          <span className="subject-name">{m.fullName}</span>
+                        )}
                         {m.studentCode && <span className="mono caption muted"> · {m.studentCode}</span>}
                         {memberSubline(m) && <span className="caption muted group-member-sub">{memberSubline(m)}</span>}
                         {linkedParentsText(m) && (

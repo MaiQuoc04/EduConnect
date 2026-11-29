@@ -7,7 +7,7 @@ import { detectImageType, saveFile } from '../../utils/storage.js';
 import { signAccessToken } from '../../utils/token.js';
 
 // The current school year is found by date (MOM-05: no is_current); between two years, the latest one that started.
-async function currentSchoolYear() {
+export async function currentSchoolYear() {
   const { rows } = await pool.query(
     `SELECT school_year_id AS id, year_name AS name FROM school_years
      WHERE start_date <= CURRENT_DATE ORDER BY start_date DESC LIMIT 1`,
@@ -15,7 +15,7 @@ async function currentSchoolYear() {
   return rows[0] ?? null;
 }
 
-async function studentInfo(userId, yearId) {
+export async function studentInfo(userId, yearId) {
   const { rows } = await pool.query(
     'SELECT student_id, student_code AS "studentCode", dob, gender FROM students WHERE user_id = $1',
     [userId],
