@@ -87,8 +87,6 @@
 .gf-menu-item.is-danger:focus-visible { background: var(--red-bg); }
 
 /* Right column: approval */
-.gf-approval-text { margin: 0 0 12px; color: var(--graphite-700); }
-.gf-approval-queue { width: 100%; justify-content: center; }
 
 /* Dialog quote: a group post has no title, so its text is quoted in the body font. */
 .sf-dialog .gf-dialog-quote { font-family: var(--font-ui); font-size: 14px; line-height: 22px; font-weight: 400; white-space: pre-wrap; }
@@ -184,3 +182,8 @@
   .feed-kind.is-blocked { white-space: normal; }
   .gf-blocked-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* 29/11/2026: the right column only holds the extracurricular box (homeroom teacher); empty for everyone else → the
+   feed takes the whole width instead of leaving a blank column. */
+.gf .feed-side:empty { display: none; }
+.gf .feed-layout:has(> .feed-side:empty) { grid-template-columns: minmax(0, 1fr); }
