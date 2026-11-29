@@ -19,10 +19,11 @@ import {
 // assessment Đạt / Chưa đạt – Giáo dục thể chất, Nghệ thuật, Hoạt động trải nghiệm…). A COMMENT structure has no
 // weights (stored as 1). The structures of one subject × grade level in a school year all have the same type.
 
-// ASSUMPTION (FE-11 owner, 10/11/2026): limits that keep the grade book usable – at most 10 components, 1–10 scores
-// each, weight > 0 and ≤ 100 with at most 2 decimals (DECIMAL(5,2)).
+// ASSUMPTION (FE-11 owner, 10/11/2026): limits that keep the grade book usable – at most 10 components. Weight and
+// number of scores are whole numbers from 1 to 10 (29/11/2026: Circular 22 weights are 1, 2, 3).
 const MAX_COMPONENTS = 10;
 const MAX_SCORE_COUNT = 10;
+const MAX_WEIGHT = 10;
 
 // SCR-25 list: every subject with, for this grade level and semester, whether it is taught in that grade (a class type
 // of the grade, or one for every grade, has it in the school year – FE-04 track_subjects), its component count and
@@ -78,8 +79,7 @@ function readComponents(body, assessmentType = 'SCORE') {
   const seen = new Map();
   const cleaned = list.map((c, index) => {
     const name = typeof c?.name === 'string' ? c.name.trim().replace(/\s+/g, ' ') : '';
-    const weightText = String(c?.weight ?? '').trim().replace(',', '.');
-    const weight = Number(weightText);
+    const weight = Number(String(c?.weight ?? '').trim() || NaN);
     const scoreCount = Number(c?.scoreCount);
     if (!name) errors.push({ index, field: 'name', code: 'REQUIRED' });
     else if (name.length > 100) errors.push({ index, field: 'name', code: 'TOO_LONG' });
@@ -89,7 +89,7 @@ function readComponents(body, assessmentType = 'SCORE') {
       seen.set(key, index);
     }
     const comment = assessmentType === 'COMMENT';
-    if (!comment && (!/^\d{1,3}(\.\d{1,2})?$/.test(weightText) || !(weight > 0) || weight > 100)) {
+    if (!comment && (!Number.isInteger(weight) || weight < 1 || weight > MAX_WEIGHT)) {
       errors.push({ index, field: 'weight', code: 'INVALID' });
     }
     if (!Number.isInteger(scoreCount) || scoreCount < 1 || scoreCount > MAX_SCORE_COUNT) {
