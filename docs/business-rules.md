@@ -240,7 +240,12 @@ Boundaries that are easy to get wrong:
   account is still imported, with a warning.
 - Homeroom teacher may be empty → show a warning so SM assigns one.
 - `teacher_subjects`: which subjects a teacher can teach (one teacher may teach several). Teaching assignments only
-  for subjects the teacher can teach.
+  for subjects the teacher can teach. **Exception – HĐTN belongs to the homeroom role (29/11/2026, Dung – proposed,
+  waiting for Quoc):** the homeroom teacher of a class may always be assigned HĐTN (Hoạt động trải nghiệm, hướng
+  nghiệp – subject code `HDTN`, else the name; Chào cờ and Sinh hoạt lớp are two of its periods) **of that class**, even
+  without HĐTN in `teacher_subjects` – on SCR-19 (the picker also lists the class's homeroom teacher), in the automatic
+  scheduling and when its draft is applied. Not for other classes. One teacher per (class, subject) is unchanged, so
+  the homeroom teacher takes all HĐTN periods of the class. Changing the homeroom teacher later does not move HĐTN.
 - **Teachers (FE-03, agreed 02/11/2026):**
   - SM updates a teacher's full name, department and subjects only; username / email / phone are System Admin only
     (UC-99). A teacher keeps **at least one subject**; a subject still used by a current or future teaching
@@ -765,8 +770,12 @@ Boundaries that are easy to get wrong:
   - Week grid (default 5 mornings × 5 + Tuesday and Thursday afternoons × 2 = 29 cells; a session ≤ 5 periods,
     ≤ 6 days; a day and the whole grid within the class limits below). Periods per week from `track_subjects`, changeable for the semester being scheduled
     (History: 1 in semester I, 2 in semester II). Fixed cells: Chào cờ (Monday period 1) and Sinh hoạt lớp (Friday
-    period 5) taken from HĐTN, a different teacher in every class (the homeroom teacher first), never a teacher who
-    teaches a class outside the run at a fixed cell (25/11/2026); they do not count towards the teacher's load.
+    period 5) taken from HĐTN, a different teacher in every class, never a teacher who teaches a class outside the run
+    at a fixed cell (25/11/2026); they do not count towards the teacher's load. **HĐTN goes to the class's homeroom
+    teacher** (29/11/2026, also without HĐTN in their subjects, see §4 `teacher_subjects`); another teacher only when the
+    homeroom teacher cannot take it (over the weekly cap, busy at a fixed cell, no homeroom teacher, or the old
+    assignment is kept) – the draft then lists it under "Cần chú ý" (`HDTN_NOT_HOMEROOM`, no penalty). The improvement
+    step never moves HĐTN away from the homeroom teacher.
   - **Period limits (26/11/2026, Dung – replace the norms; no separate norm for homeroom teachers, no periods over a
     norm, no teacher limit a day):** School Manager settings "Cài đặt hệ thống" (SCR-86, UC-133), one value for the
     whole school: most periods a teacher teaches a week (default 25 = norm 17 of Thông tư 05/2025 + at most 50 % over

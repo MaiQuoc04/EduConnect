@@ -16,6 +16,10 @@
 //   before a lesson in the same session (empty cells go to the end of a session).
 
 // S1 (over the norm) and S4 (teacher periods a day) were removed with the norms (26/11/2026, Dung).
+// HĐTN = homeroom role (29/11/2026, Dung): the homeroom teacher of a class counts as qualified for HĐTN of that class
+// (options.homeroomSubjectIds) and gets it first; another teacher only when the homeroom teacher cannot take it (over
+// the weekly cap, busy at Chào cờ / Sinh hoạt lớp, no homeroom teacher). The improvement step never moves it away.
+import { canTeachIn } from '../teacher/teacher.constants.js';
 export const DEFAULT_WEIGHTS = Object.freeze({ S2: 8, S3: 6, S5: 4, S6: 3, S7: 3, S8: 2, S9: 2, GAP: 20 });
 export const MORNING_LAST = 5; // periods 1..5 = morning, 6.. = afternoon (time_slots of the school)
 
@@ -52,6 +56,7 @@ export function assignTeachers({ classes, teachers, fixedAssignments = {}, optio
   const random = rng((o.seed ?? 1) * 7919 + 13);
   const load = new Map(teachers.map((t) => [String(t.teacherId), t.baseLoad ?? 0]));
   const fixedSubject = o.fixed?.slots?.length ? String(o.fixed.subjectId) : null;
+  const homeroomSubjects = new Set((o.homeroomSubjectIds ?? []).map(String));
   const fixedTaken = new Set(); // teachers that already teach the fixed-slot subject somewhere
   // Teachers busy at a fixed slot (a lesson of a class outside this run, or a cell marked busy) cannot take the
   // fixed-slot subject: its lessons are pinned to those cells in every class (25/11/2026, 12D1 / 10A1 case).
@@ -74,7 +79,7 @@ export function assignTeachers({ classes, teachers, fixedAssignments = {}, optio
         if (fixedSubject && String(s.subjectId) === fixedSubject) fixedTaken.add(t);
         continue;
       }
-      const qualified = teachers.filter((t) => t.subjectIds.map(String).includes(String(s.subjectId)));
+      const qualified = teachers.filter((t) => canTeachIn(t.teacherId, t.subjectIds, s.subjectId, c.homeroomTeacherId, homeroomSubjects));
       pairs.push({ k, c, s, counted, qualified, tie: random() });
     }
   }
@@ -103,8 +108,9 @@ export function assignTeachers({ classes, teachers, fixedAssignments = {}, optio
       unassigned.push({ classId: p.c.classId, subjectId: p.s.subjectId, reason });
       continue;
     }
-    // The fixed-slot subject (HĐTN) goes to the homeroom teacher when they may teach it.
-    const home = isFixed && fits.find((t) => String(t.teacherId) === String(p.c.homeroomTeacherId));
+    // The fixed-slot subject and HĐTN go to the homeroom teacher when they may take it.
+    const home = (isFixed || homeroomSubjects.has(String(p.s.subjectId)))
+      && fits.find((t) => String(t.teacherId) === String(p.c.homeroomTeacherId));
     let best = home || null;
     if (!best) {
       let bestCost = Infinity;
@@ -121,7 +127,8 @@ export function assignTeachers({ classes, teachers, fixedAssignments = {}, optio
 
   // Improvement: move a (class, subject) to another qualified teacher when it evens out the loads.
   const teacherCost = (id, l) => ((l / o.teacherMaxWeek - 1) ** 2) * W.S8 * 10;
-  const movable = pairs.filter((p) => assignments[p.k] && !(fixedSubject && String(p.s.subjectId) === fixedSubject));
+  const movable = pairs.filter((p) => assignments[p.k] && !(fixedSubject && String(p.s.subjectId) === fixedSubject)
+    && !(homeroomSubjects.has(String(p.s.subjectId)) && assignments[p.k] === String(p.c.homeroomTeacherId)));
   for (let round = 0; round < 3; round += 1) {
     let improved = false;
     for (const p of movable) {

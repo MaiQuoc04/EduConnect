@@ -122,6 +122,7 @@ function problemText(v, names, className) {
     case 'PERIODS_OVER': return `${cls} – ${sub}: xếp ${v.placed} tiết, thừa so với ${v.need} tiết/tuần.`;
     case 'FIXED_SLOT': return `${cls}: ô cố định ${v.label || ''} ${at} phải là ${sub}.`;
     case 'S9': return `${cls}: GVCN ${teacher} không dạy tiết nào của lớp mình.`;
+    case 'HDTN_NOT_HOMEROOM': return `${cls}: ${sub} (Chào cờ, Sinh hoạt lớp) giao cho ${teacher}, không phải GVCN ${names.teachers[v.homeroomTeacherId] ?? ''} (GVCN đã đủ số tiết tối đa, bận đúng giờ chào cờ / sinh hoạt, hoặc phân công cũ được giữ). Đổi ở tab Phân công nếu cần.`;
     case 'OVER_NORM': return `${teacher}: ${v.load} tiết/tuần, quá số tiết nên dạy ${v.norm} (chỉ cảnh báo, không chặn).`;
     default: return violationText(v, names, className);
   }
@@ -530,7 +531,10 @@ export default function TimetableAutoPage() {
       + assignList.filter((a) => a.teacherId === tid).reduce((n, a) => n + periodsOf2(a.classId, a.subjectId), 0);
     const add = periodsOf2(classId, sid);
     const cells = (timetablesNow?.[classId] ?? []).filter((e) => e.subjectId === sid).map((e) => `${e.weekday}-${e.period}`);
-    const list = opts.teachers.filter((t) => (t.subjectIds ?? []).map(String).includes(sid)).map((t) => {
+    // Teachers of the subject, and for HĐTN also the homeroom teacher of this class (29/11/2026).
+    const homeroomOf = String(opts.classes.find((c) => String(c.classId) === String(classId))?.homeroomTeacherId ?? '');
+    const hdtn = (opts.homeroomSubjectIds ?? []).map(String).includes(String(sid));
+    const list = opts.teachers.filter((t) => (t.subjectIds ?? []).map(String).includes(sid) || (hdtn && String(t.teacherId) === homeroomOf)).map((t) => {
       const tid = String(t.teacherId);
       const cap = Number(teaching.teacherMaxWeek);
       // "Nên dạy" (27/11/2026, warning only): the norm, 4 less for a homeroom teacher (Thông tư 05/2025).

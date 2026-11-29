@@ -1,5 +1,5 @@
 // FE-03 response shapes (DB rows -> JSON sent to the client).
-import { HOMEROOM_RULES, TEACHING_RULES } from './teacher.constants.js';
+import { HOMEROOM_RULES, isHomeroomSubject, TEACHING_RULES } from './teacher.constants.js';
 
 // ══ schoolYear ══════════════════════════════════════════════════════════════
 
@@ -148,10 +148,13 @@ export function toTeachingBoard({ schoolYears, schoolYear, from, to, today, clas
     date: from,
     today,
     subjects,
-    classes: classRows.map(({ homeroomTeacherId, ...c }) => ({ ...c, studentCount: Number(c.studentCount), subjects: classSubjects[c.classId] ?? {} })),
+    // homeroomTeacherId: the homeroom teacher may teach HĐTN of their class (29/11/2026).
+    classes: classRows.map(({ homeroomTeacherId, ...c }) => ({ ...c, homeroomTeacherId: homeroomTeacherId != null ? String(homeroomTeacherId) : null,
+      studentCount: Number(c.studentCount), subjects: classSubjects[c.classId] ?? {} })),
     assignments,
     teachers: teacherRows.map((t) => ({ ...t, subjectIds: canTeach[t.teacherId] ?? [] })),
-    rules: { lockedTeacherAllowed: TEACHING_RULES.LOCKED_TEACHER_ALLOWED },
+    rules: { lockedTeacherAllowed: TEACHING_RULES.LOCKED_TEACHER_ALLOWED,
+      homeroomSubjectIds: [...subjectMap.values()].filter((s) => isHomeroomSubject(s)).map((s) => String(s.subjectId)) },
   };
 }
 

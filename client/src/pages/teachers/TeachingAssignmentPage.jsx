@@ -55,7 +55,7 @@ function CellPicker({ anchor, cell, teachers, loads, history, range, onPick, onU
     <div className="ta-picker" ref={ref} style={{ top: pos.top, left: pos.left }} role="dialog" aria-label={`Chọn giáo viên ${cell.className} – ${cell.subjectName}`}>
       <div className="ta-picker-head">
         <div className="ta-picker-title">{cell.className} · {cell.subjectName}</div>
-        <div className="ta-picker-sub">{cell.periods} tiết/tuần · chỉ hiện giáo viên đã đăng ký dạy môn này</div>
+        <div className="ta-picker-sub">{cell.periods} tiết/tuần · chỉ hiện giáo viên đã đăng ký dạy môn này{cell.homeroomNote ? ' và GVCN của lớp' : ''}</div>
         {history.length > 0 && (
           <ul className="ta-picker-history" aria-label="Phân công trong khoảng đang xem">
             {history.map((a) => (
@@ -303,13 +303,18 @@ export default function TeachingAssignmentPage() {
       className: cls.className,
       subjectName: subjectById[picker.subjectId]?.name,
       periods: cls.subjects[picker.subjectId],
+      homeroomNote: (board.rules.homeroomSubjectIds ?? []).includes(String(picker.subjectId)),
       value: valueOf(k),
       changed: k in draft,
     };
   })();
+  // Teachers of the subject; for HĐTN also the homeroom teacher of the class (Chào cờ / Sinh hoạt lớp, 29/11/2026).
+  const pickerHomeroom = pickerCell && (board.rules.homeroomSubjectIds ?? []).includes(String(picker.subjectId))
+    ? String(classes.find((c) => c.classId === picker.classId)?.homeroomTeacherId ?? '') : '';
   const qualified = pickerCell
     ? Object.values(teacherById)
-      .filter((t) => t.subjectIds.includes(picker.subjectId) && (board.rules.lockedTeacherAllowed || t.status !== 'LOCKED'))
+      .filter((t) => (t.subjectIds.includes(picker.subjectId) || String(t.teacherId) === pickerHomeroom)
+        && (board.rules.lockedTeacherAllowed || t.status !== 'LOCKED'))
       .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
     : [];
 

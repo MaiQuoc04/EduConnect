@@ -48,6 +48,18 @@ export const TEACHING_RULES = Object.freeze({
   MAX_CHANGES_PER_SAVE: 1000,
 });
 
+// HĐTN (Hoạt động trải nghiệm, hướng nghiệp – Chào cờ and Sinh hoạt lớp are two of its periods) belongs to the homeroom
+// role (29/11/2026, Dung – waiting for Quoc): the homeroom teacher of a class may always teach HĐTN of THAT class, even
+// without HĐTN in teacher_subjects. Found by code HDTN, else by name (same rule as the automatic scheduling).
+export const isHomeroomSubject = ({ code, name } = {}) =>
+  String(code ?? '').toUpperCase() === 'HDTN' || /trải nghiệm/i.test(String(name ?? ''));
+
+// May `teacher` teach `subjectId` in a class whose homeroom teacher is `homeroomTeacherId`? `homeroomSubjectIds` = ids
+// of the HĐTN subject(s).
+export const canTeachIn = (teacherId, subjectIds, subjectId, homeroomTeacherId, homeroomSubjectIds) =>
+  (subjectIds ?? []).map(String).includes(String(subjectId))
+  || (homeroomSubjectIds.has(String(subjectId)) && homeroomTeacherId != null && String(homeroomTeacherId) === String(teacherId));
+
 // API error codes
 export const ERROR_CODES = Object.freeze({
   REQUIRED: 'MSG_REQUIRED',

@@ -62,3 +62,31 @@ describe('assignTeachers – fixed-slot subject', () => {
     }
   });
 });
+
+// 29/11/2026: HĐTN belongs to the homeroom role – the homeroom teacher takes HĐTN of their class even without HĐTN in
+// teacher_subjects (11A1 / Đỗ Thị Hồng Nhung case, year 2028-2029).
+describe('assignTeachers – HĐTN goes to the homeroom teacher', () => {
+  const opts = { ...options, homeroomSubjectIds: [HDTN] };
+  it('gives HĐTN to the homeroom teacher who only teaches another subject', () => {
+    const teachers = [teacher('H', [MATH], { homeroom: true }), teacher('T2', [HDTN]), teacher('M', [MATH])];
+    const { assignments, unassigned } = assignTeachers({ classes: [cls('1', 'H')], teachers, options: opts });
+    assert.equal(assignments[`1:${HDTN}`], 'H');
+    assert.deepEqual(unassigned, []);
+  });
+  it('gives HĐTN to another teacher when the homeroom teacher is busy at Chào cờ', () => {
+    const teachers = [teacher('H', [MATH], { homeroom: true, busy: ['1-1'] }), teacher('T2', [HDTN]), teacher('M', [MATH])];
+    const { assignments } = assignTeachers({ classes: [cls('1', 'H')], teachers, options: opts });
+    assert.equal(assignments[`1:${HDTN}`], 'T2');
+  });
+  it('does not let a homeroom teacher take HĐTN of another class without HĐTN in their subjects', () => {
+    const teachers = [teacher('H', [MATH], { homeroom: true }), teacher('T2', [HDTN]), teacher('T3', [HDTN]), teacher('M', [MATH])];
+    const { assignments } = assignTeachers({ classes: [cls('1', 'H'), cls('2', null)], teachers, options: opts });
+    assert.equal(assignments[`1:${HDTN}`], 'H');
+    assert.notEqual(assignments[`2:${HDTN}`], 'H');
+  });
+  it('without the option (old behaviour) the homeroom teacher needs HĐTN in their subjects', () => {
+    const teachers = [teacher('H', [MATH], { homeroom: true }), teacher('T2', [HDTN]), teacher('M', [MATH])];
+    const { assignments } = assignTeachers({ classes: [cls('1', 'H')], teachers, options });
+    assert.equal(assignments[`1:${HDTN}`], 'T2');
+  });
+});
