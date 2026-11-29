@@ -15,6 +15,15 @@ export function validScore(text) {
   return /^\d{1,2}(\.\d0?)?$/.test(t) && Number(t) <= 10;
 }
 
+// Why a typed score is refused, in words ('' when it is valid).
+export function scoreProblem(text) {
+  if (validScore(text)) return '';
+  const t = toApiScore(text);
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return 'Điểm phải là số';
+  if (Number(t) < 0 || Number(t) > 10) return 'Điểm từ 0 đến 10';
+  return 'Điểm tối đa 1 số thập phân';
+}
+
 // Same rounding as the server (grades.calc.js roundScore, Circular 22): 1 decimal, half up, without binary noise.
 export function roundScore(value) {
   if (value === null || value === undefined) return null;

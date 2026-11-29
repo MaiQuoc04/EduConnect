@@ -1,4 +1,4 @@
-import { fmtResult, fmtScore, isCommentBook, RESULT_LONG, slotLabel, validResult, validScore } from './gradeFormat.js';
+import { fmtResult, fmtScore, isCommentBook, RESULT_LONG, scoreProblem, slotLabel, validResult, validScore } from './gradeFormat.js';
 
 // The grade book grid (SCR-44, read only in SCR-68): one row per student, one column per score slot, then the
 // semester average. `edits` = { "enrollmentId:componentId:attempt": text } typed but not saved yet.
@@ -94,6 +94,7 @@ export default function GradeBookTable({ book, edits = {}, onEdit, editable }) {
                           inputMode="decimal"
                           maxLength={5}
                           aria-label={label}
+                          title={typed === undefined ? undefined : scoreProblem(typed) || undefined}
                           onChange={(e) => onEdit(key, e.target.value, saved)}
                         />
                       );

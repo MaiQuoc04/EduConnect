@@ -15,6 +15,7 @@ import {
   fmtScore,
   formatDateTime,
   isCommentBook,
+  scoreProblem,
   toApiResult,
   toApiScore,
   validResult,
@@ -90,7 +91,8 @@ export default function GradeEntryPage() {
   const changedKeys = Object.keys(edits);
   const data = book.data;
   const comment = isCommentBook(data); // subject assessed by comments: Đạt / Chưa đạt instead of scores (27/11/2026)
-  const invalid = changedKeys.some((k) => !(comment ? validResult : validScore)(edits[k]));
+  const invalidKeys = changedKeys.filter((k) => !(comment ? validResult : validScore)(edits[k]));
+  const invalid = invalidKeys.length > 0;
   const status = BOOK_STATUS[data?.lock.status ?? 'OPEN'];
 
   // Leaving with unsaved scores: ask first (browser close / reload).
@@ -255,11 +257,17 @@ export default function GradeEntryPage() {
                 </div>
               )}
               <GradeBookTable book={data} edits={edits} onEdit={onEdit} editable={data.canEdit} />
+              {data.canEdit && invalid && (
+                <div className="form-error" role="alert" style={{ marginTop: 16 }}>
+                  <Icon name="error" size="sm" />
+                  <span>{comment ? 'Chọn Đạt hoặc Chưa đạt' : scoreProblem(edits[invalidKeys[0]])}</span>
+                </div>
+              )}
               {data.canEdit && (
                 <div className="book-footer">
                   <span className="left">
                     {changedKeys.length
-                      ? `${changedKeys.length} ô đã sửa, chưa lưu.${invalid ? ' Có ô không hợp lệ (tô đỏ).' : ''}`
+                      ? `${changedKeys.length} ô đã sửa, chưa lưu.`
                       : comment
                         ? ''
                         : 'Xoá trắng một ô rồi lưu để xoá điểm đó.'}
