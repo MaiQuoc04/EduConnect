@@ -42,6 +42,7 @@ const KIND = {
   CLASS_EVENT: { icon: 'event', tone: 'amber', label: 'Lịch lớp' },
   SCHOOL_POST: { icon: 'campaign', tone: 'ink', label: 'Bảng tin trường' },
   GROUP_POST: { icon: 'forum', tone: 'ink', label: 'Bảng tin nhóm' },
+  CHAT: { icon: 'chat', tone: 'ink', label: 'Trò chuyện' }, // FE-08 29/11/2026: a chat message hidden / shown again (moderationNotify)
   MAINTENANCE: { icon: 'engineering', tone: 'amber', label: 'Bảo trì hệ thống' },
   SYSTEM: { icon: 'shield_person', tone: 'graphite', label: 'Hệ thống' },
 };

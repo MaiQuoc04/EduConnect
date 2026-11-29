@@ -3,7 +3,7 @@ import { AppError, forbidden, notFound } from '../../utils/AppError.js';
 import * as files from '../../utils/attachments.js';
 import * as feed from '../../utils/feedInteractions.js';
 import * as reports from '../../utils/commentReports.js';
-import { notifyContentHidden } from '../../utils/moderationNotify.js'; // moderation (FE-08 Anh, 25/11/2026)
+import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js'; // moderation (FE-08 Anh, 25/11/2026; support requests 29/11/2026)
 import { moderateText, moderationTermsOf } from '../../utils/moderationRules.js'; // moderation (FE-08 Anh, 27/11/2026)
 import { getNumberSetting } from '../../utils/settings.js';
 import { emitToUsers } from '../../sockets/index.js';
@@ -605,7 +605,7 @@ export async function setCommentLike(user, postId, commentId, liked) {
  * { created: false }, nothing changes (reports.reportComment).
  */
 export async function reportComment(user, postId, commentId, input) {
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
     const { comment, group } = await openCommentOfPost(client, user, postId, commentId);
     if (group.isModerator) {
       throw forbidden('MSG_MODERATOR_CANNOT_REPORT', 'The moderator deletes comments directly instead of reporting them.');
@@ -616,8 +616,17 @@ export async function reportComment(user, postId, commentId, input) {
       throw forbidden('MSG_CANNOT_REPORT_MODERATOR', "The group moderator's comments cannot be reported here.");
     }
     const report = await reports.reportComment(comment.commentId, user.userId, input, client);
-    return { commentId: comment.commentId, reportedByMe: true, created: report.created };
+    return { commentId: comment.commentId, reportedByMe: true, created: report.created, groupType: group.groupType };
   });
+  // FE-08 Anh 29/11/2026 (business-rules §17): a NEW "Cần được hỗ trợ" report in the TEACHER group tells every School
+  // Manager at once (as the school feed), after COMMIT, fire and forget. A class group sends nothing (commit 5f1e3db:
+  // the homeroom teacher only sees the number on the menu).
+  const { groupType, ...answer } = result;
+  if (groupType === 'TEACHER_SCHOOL' && answer.created && input?.reason === reports.NEEDS_SUPPORT) {
+    notifySupportRequest({ kind: 'TEACHER_COMMENT', id: answer.commentId })
+      .catch((err) => console.error(`[posts] support request for comment #${answer.commentId} not sent:`, err?.message));
+  }
+  return answer;
 }
 
 // The feeds whose comment reports the user handles (19/11/2026): a teacher, the GENERAL groups of the classes they

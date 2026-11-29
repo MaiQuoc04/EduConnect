@@ -366,7 +366,9 @@ Boundaries that are easy to get wrong:
     personal notification that names nobody. **Bỏ qua** keeps it and closes the reports. A comment deleted from the
     thread (author, post author, moderator) closes its pending reports too – except "Cần được hỗ trợ" reports, which
     stay open (§17). Tabs: waiting, deleted, dismissed. No
-    notification to the moderator when a report arrives (as the school feed today).
+    notification to the moderator when a report arrives (as the school feed today). Since 29/11/2026 homeroom teachers
+    see the number of waiting group comment reports on their menu item, highlighted for "Cần được hỗ trợ"; still no
+    bell notification.
 - Images, files and videos can be attached to posts and messages: images / files ≤ 10 MB, video ≤ 50 MB.
   Files live in cloud storage; the DB stores the URL (`attachments`).
 - **Post states in detail** (Khanh's proposals, agreed by the lead 11/11/2026):
@@ -1095,8 +1097,10 @@ and videos are not checked.
      (the most chosen; a tie goes in the order inappropriate language, harassment, spam, false information, other).
   3. It **always goes first** in its queue; the author is **never** told about it (not even in the notification of a
      hide), and it is **never** a violation. For a message or a school post comment, every School Manager gets a
-     notification at once (no content, no reporter) and a real-time signal; for a group comment it only goes first in
-     the moderator's queue (§5).
+     notification at once (no content, no reporter) and a real-time signal; since 29/11/2026 also for a comment in
+     the **teacher group** (like the school feed; the bell opens "Quy chuẩn cộng đồng" › Báo cáo bình luận, teacher
+     source). For a class group comment it only goes first in the homeroom teacher's queue and lights their menu
+     number (§5) – no notification.
   A `NEEDS_SUPPORT` report **stays open when the content is deleted** another way (author, moderator): deleting does
   not help the person, so it waits for a "Kết quả hỗ trợ".
 - **Recalled / deleted by the author after a report** (27/11/2026): a message its sender recalls, or a comment its

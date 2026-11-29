@@ -36,6 +36,13 @@ reactions, attachments) is merged into one place after both are on `develop`.
   `/violations/:id/content`; client `pages/moderation/ReportFiles.jsx` ("full" for the reported / violating message,
   "names" for the messages around it). Chat (FE-06) and `utils/attachments.js` unchanged. business-rules §17,
   SCR-92 / SCR-88 and moderation-plan updated.
+  Same branch, second change (29/11/2026, no DB change, no new endpoint): menu number on "Báo cáo bình luận nhóm" for
+  homeroom teachers (`pages/groupfeed/useGroupReportsBadge.js`, `pendingCount` of GET /group-comment-reports, highlighted
+  for "Cần được hỗ trợ"; still no bell – 5f1e3db stands); a new "Cần được hỗ trợ" report in the TEACHER group notifies
+  every School Manager (`notifySupportRequest` kind `TEACHER_COMMENT`); bell icon for `CHAT` notifications.
+  **Khanh:** small additions in `posts.service.js` `reportComment` (notification after COMMIT, teacher group only) and
+  `GroupCommentReportsPage.jsx` (`announceModerationChange()` after a decision). **Quốc:** `LINK_SQL` gains
+  `TEACHER_COMMENT_REPORT` → `/moderation?tab=comments&source=teacher`; `notificationShared.js` KIND gains `CHAT`.
 
 - **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
   lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a

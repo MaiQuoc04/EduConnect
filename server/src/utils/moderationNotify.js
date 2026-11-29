@@ -219,6 +219,24 @@ const SUPPORT_PLACES = Object.freeze({
       return `trong bài “${shorten(rows[0]?.title, PLACE_LENGTH)}” trên bảng tin trường`;
     },
   },
+  // 29/11/2026: a comment in the school's teacher group (TEACHER_SCHOOL) – its reports are the School Manager's, in
+  // "Quy chuẩn cộng đồng" › Báo cáo bình luận (source teacher). Class groups send nothing (decision of commit 5f1e3db:
+  // the homeroom teacher only sees the number on the menu).
+  TEACHER_COMMENT: {
+    noun: 'một bình luận',
+    queue: 'trang Quy chuẩn cộng đồng, tab Báo cáo bình luận',
+    targetType: 'TEACHER_COMMENT_REPORT',
+    async place(client, commentId) {
+      const { rows } = await client.query(
+        `SELECT g.group_name AS "groupName"
+         FROM comments c JOIN posts p ON p.post_id = c.post_id JOIN groups g ON g.group_id = p.group_id
+         WHERE c.comment_id = $1`,
+        [commentId],
+      );
+      const groupName = rows[0]?.groupName;
+      return groupName ? `trong nhóm giáo viên “${shorten(groupName, PLACE_LENGTH)}”` : 'trong nhóm giáo viên';
+    },
+  },
 });
 
 /**
@@ -231,7 +249,9 @@ const SUPPORT_PLACES = Object.freeze({
  * ASSUMPTION: type 'SYSTEM' and target_type 'MESSAGE_REPORT' / 'COMMENT_REPORT' with the message / comment id: the repo
  * has no notification type for reports, and notifications.service.js (FE-09) has no link for them yet, so the bell row
  * opens nothing until FE-09 adds the queue pages; the text says where to go.
- * @param {{ kind: 'MESSAGE' | 'SCHOOL_COMMENT', id: number }} input id = the message id or the comment id
+ * TEACHER_COMMENT (29/11/2026): a comment of the teacher group; target_type 'TEACHER_COMMENT_REPORT', which
+ * notifications.service.js links to /moderation?tab=comments&source=teacher.
+ * @param {{ kind: 'MESSAGE' | 'SCHOOL_COMMENT' | 'TEACHER_COMMENT', id: number }} input id = the message id or the comment id
  * @returns {Promise<{ notificationId: number, managerIds: number[] }>}
  */
 export async function notifySupportRequest({ kind, id }, db = pool) {
@@ -246,7 +266,7 @@ export async function notifySupportRequest({ kind, id }, db = pool) {
       `INSERT INTO notifications (type, title, detail, is_personal, target_type, target_id, created_by, created_at)
        VALUES ('SYSTEM', 'Có báo cáo cần được hỗ trợ', $1, TRUE, $2, $3, NULL, NOW())
        RETURNING notification_id AS "notificationId"`,
-      [detail, kind === 'MESSAGE' ? 'MESSAGE_REPORT' : 'COMMENT_REPORT', id],
+      [detail, spec.targetType ?? (kind === 'MESSAGE' ? 'MESSAGE_REPORT' : 'COMMENT_REPORT'), id],
     );
     const { notificationId } = rows[0];
     const { rows: managers } = await client.query(

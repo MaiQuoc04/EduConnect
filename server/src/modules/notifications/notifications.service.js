@@ -63,6 +63,8 @@ const LINK_SQL = `CASE n.target_type
     WHEN 'CHAT' THEN '/chat/' || n.target_id
     WHEN 'MESSAGE_REPORT' THEN '/moderation?tab=reports'
     WHEN 'COMMENT_REPORT' THEN '/moderation?tab=comments&source=school'
+    -- FE-08 29/11/2026: a "Cần được hỗ trợ" report on a comment of the teacher group → the same tab, teacher source.
+    WHEN 'TEACHER_COMMENT_REPORT' THEN '/moderation?tab=comments&source=teacher'
     ELSE NULL
   END`;
 

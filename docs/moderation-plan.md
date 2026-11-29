@@ -456,6 +456,7 @@ Báo cáo tin nhắn đặt trong module mới, không thêm route vào `convers
 - Trả lời một tin đã ẩn: `findVisibleMessage` đã từ chối tin `isDeleted`.
 
 **Thông báo và realtime.** Một file `utils/moderationNotify.js` theo khuôn `notifyCommentRemoved`: một `notifications` + một `notification_recipients` mỗi vai trò, gửi sau COMMIT, lỗi thì chỉ ghi log. Báo cáo `NEEDS_SUPPORT` mới thì phát `moderation:report` (chỉ mang id) tới `user:<id>` của mọi School Manager.
+Từ 29/11/2026: báo cáo `NEEDS_SUPPORT` mới về bình luận **nhóm giáo viên** cũng báo ngay mọi School Manager (`notifySupportRequest` kind `TEACHER_COMMENT`, target_type `TEACHER_COMMENT_REPORT` → `/moderation?tab=comments&source=teacher`, `moderation:report { commentId }`). Bình luận nhóm lớp: không thông báo (quyết định commit 5f1e3db); GVCN thấy số báo cáo đang chờ trên mục menu "Báo cáo bình luận nhóm", nổi màu khi có "Cần được hỗ trợ" (đọc lại mỗi 60 giây, khi kết nối lại, khi đổi vai trò, sau mỗi lần xử lý). Thông báo loại `CHAT` (tin nhắn bị ẩn / hiển thị lại) có biểu tượng trò chuyện trong chuông.
 
 **Client**
 
