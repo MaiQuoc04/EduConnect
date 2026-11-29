@@ -187,3 +187,7 @@
    feed takes the whole width instead of leaving a blank column. */
 .gf .feed-side:empty { display: none; }
 .gf .feed-layout:has(> .feed-side:empty) { grid-template-columns: minmax(0, 1fr); }
+
+/* Cover video of a post card (FE-08 Anh 29/11/2026): the same frame as the picture (.feed-image), never wider. */
+.gf-cover-video { background: var(--graphite-900); }
+.gf-cover-video video { display: block; width: 100%; height: 100%; object-fit: contain; }

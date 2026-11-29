@@ -1,5 +1,5 @@
 import { pool, withTransaction } from '../../config/db.js';
-import { AppError, forbidden, notFound } from '../../utils/AppError.js';
+import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import * as files from '../../utils/attachments.js';
 import * as feed from '../../utils/feedInteractions.js';
 import * as reports from '../../utils/commentReports.js';
@@ -111,7 +111,7 @@ async function decorate(posts, user, group, db = pool) {
   const [likes, comments, attachments, activities] = await Promise.all([
     feed.countLikes(POST, ids, user.userId, db),
     feed.countComments(POST, ids, db),
-    files.summarizeAttachments(FILES, ids, db),
+    files.summarizeAttachments(FILES, ids, db, { withCover: true }), // coverFile: FE-08 Anh 29/11/2026
     activitiesOfPosts(ids, db), // FE-07 (Dung): a post that carries an extracurricular activity
   ]);
   // moderation (FE-08 Anh, 27/11/2026): the author of a BLOCKED post is told what to change, checked again now with the
@@ -131,6 +131,8 @@ async function decorate(posts, user, group, db = pool) {
       commentCount: comments.get(post.postId) ?? 0,
       attachmentCount: attachments.get(post.postId)?.attachmentCount ?? 0,
       firstImageUrl: attachments.get(post.postId)?.firstImageUrl ?? null, // signed for one hour
+      // FE-08 Anh 29/11/2026: the first image OR video in the author's order (the card shows it), { url, mimeType } | null
+      coverFile: attachments.get(post.postId)?.coverFile ?? null,
       activity,
       // FE-07: an activity's post is edited / cancelled through the activity screens (UC-51, UC-52), not here.
       can: activity ? { ...can, edit: false, delete: false } : can,
@@ -392,7 +394,7 @@ export async function createPost(user, groupId, { content, attachments = [] }) {
  * Files: attachments (new, as UC-38) are added, removeAttachmentIds (files of this post) are soft deleted; a change of
  * files counts as an edit (same new state as a text change).
  */
-export async function updatePost(user, postId, { content, attachments = [], removeAttachmentIds = [] }) {
+export async function updatePost(user, postId, { content, attachments = [], removeAttachmentIds = [], attachmentOrder }) {
   const addRows = await files.readUploadedFiles(attachments); // storage is read before the lock
   // moderation (FE-08 Anh, 27/11/2026): the new text is checked before the transaction, as in createPost.
   const check = await moderateText(content);
@@ -401,11 +403,20 @@ export async function updatePost(user, postId, { content, attachments = [], remo
     assertWritable(group);
     if (post.authorId !== user.userId) throw forbidden('FORBIDDEN', 'You can only edit your own posts.');
     await assertNotActivity(client, post.postId); // FE-07: 409 MSG_POST_IS_ACTIVITY
-    const filesChanged = await files.changeAttachments(
+    let filesChanged = await files.changeAttachments(
       filesOf(post.postId),
       { add: addRows, removeIds: removeAttachmentIds, uploadedBy: user.userId, max: MAX_ATTACHMENTS },
       client,
     );
+    // FE-08 Anh 29/11/2026 – order of the files (as the school feed's UC-61): the whole list after the change, the
+    // first image or video becomes the cover. Without attachmentOrder the order is kept and new files go last.
+    // ASSUMPTION: a new order counts as a change of files (filesChanged), so it leads to the same new state as adding or
+    // removing a file – back to PENDING when approval is on, as the rule above says for any change of files.
+    if (attachmentOrder) {
+      if (await files.setAttachmentOrder(filesOf(post.postId), await orderedFileIds(client, post.postId, attachmentOrder, addRows), client)) {
+        filesChanged = true;
+      }
+    }
     // moderation (FE-08 Anh, 27/11/2026): new text that breaks a rule → BLOCKED (leaves the feed / queue, unpinned; the
     // hidden mark is kept, so a hidden post edited clean later still goes to the moderator). A BLOCKED post edited clean
     // is "released" with the usual state below and counts as a NEW post: posted now, no "edited" mark.
@@ -452,6 +463,27 @@ export async function updatePost(user, postId, { content, attachments = [], remo
     postChanged(result.group, result.post, isBlocked(result.before) ? 'created' : 'updated', isLive(result.before));
   }
   return result.post;
+}
+
+// attachmentOrder items → attachment ids (FE-08 Anh 29/11/2026): { attachmentId } as given, { storageKey } = a file of
+// this request, already inserted by changeAttachments (looked up by its key). A key that is not a file of this post →
+// 400 MSG_INVALID_PARAM { field: 'attachmentOrder' }, as the school feed. setAttachmentOrder checks the whole list.
+async function orderedFileIds(db, postId, order, added) {
+  const sent = new Set(added.map((r) => r.storageKey)); // only the files of THIS request, as the school feed
+  const keys = order.filter((item) => item.storageKey && sent.has(item.storageKey)).map((item) => item.storageKey);
+  const { rows } = keys.length
+    ? await db.query(
+        `SELECT storage_key AS "storageKey", attachment_id AS "attachmentId" FROM attachments
+         WHERE post_id = $1 AND deleted_at IS NULL AND storage_key = ANY($2::varchar[])`,
+        [postId, keys],
+      )
+    : { rows: [] };
+  const byKey = new Map(rows.map((r) => [r.storageKey, r.attachmentId]));
+  return order.map((item) => {
+    const id = item.storageKey ? byKey.get(item.storageKey) : item.attachmentId;
+    if (!id) throw badRequest('MSG_INVALID_PARAM', 'attachmentOrder names a file that is not sent with this request.', { field: 'attachmentOrder' });
+    return id;
+  });
 }
 
 // --- UC-40 Delete Own Post ------------------------------------------------------------------------------------------

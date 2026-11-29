@@ -42,10 +42,11 @@ export async function getGroupPost(postId, { signal } = {}) {
 
 // UC-39 PATCH /posts/:postId { content, attachments? (new files), removeAttachmentIds? } -> post (may go back to
 // PENDING, business-rules §5; a change of files counts as an edit)
-export async function updateGroupPost(postId, content, { attachments = [], removeAttachmentIds = [] } = {}) {
+export async function updateGroupPost(postId, content, { attachments = [], removeAttachmentIds = [], attachmentOrder = null } = {}) {
   const body = { content };
   if (attachments.length) body.attachments = attachments;
   if (removeAttachmentIds.length) body.removeAttachmentIds = removeAttachmentIds;
+  if (attachmentOrder) body.attachmentOrder = attachmentOrder; // FE-08 Anh 29/11/2026: files in the chosen order
   const { data } = await api.patch(postPath(postId), body);
   return data;
 }

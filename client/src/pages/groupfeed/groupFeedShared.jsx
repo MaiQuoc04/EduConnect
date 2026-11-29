@@ -14,6 +14,22 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { CommentCount, formatDateTime, isEdited, LikeButton, useLike } from '../schoolfeed/schoolFeedShared.jsx';
 import './GroupFeed.css';
+
+// The cover file of a group post card (FE-08 Anh 29/11/2026): the first image OR video in the author's order
+// (server coverFile). A picture as before (firstImageUrl, FeedCardImage); a video in the same frame, with controls,
+// muted, never autoplay, only its metadata loaded. A click on the player does not open the post. A video that cannot be
+// loaded (link expired) is hidden, as a picture.
+function CardCover({ post }) {
+  const [failed, setFailed] = useState(false);
+  const cover = post.coverFile;
+  if (!cover?.mimeType?.startsWith('video/')) return <FeedCardImage src={post.firstImageUrl} />;
+  if (!cover.url || failed) return null;
+  return (
+    <figure className="feed-image gf-cover-video" onClick={(e) => e.stopPropagation()}>
+      <video src={cover.url} controls muted preload="metadata" playsInline onError={() => setFailed(true)} />
+    </figure>
+  );
+}
 import ActivityFeedCard from '../extracurricular/ActivityFeedCard.jsx';
 import { BLOCKED_POST_LABEL, blockedPostNotice, blockedPostRecheck, blockedPostTerms } from '../../utils/moderation.js'; // moderation (FE-08 Anh, 27/11/2026)
 
@@ -238,7 +254,7 @@ export function PostCard({ post, groupId, onAction, onOpen }) {
           {post.activity && <ActivityFeedCard activity={post.activity} />}
           <PostMeta post={post} timeTo={postPopupPath(groupId, post.postId)} timeState={POPUP_STATE} />
         </div>
-        <FeedCardImage src={post.firstImageUrl} />
+        <CardCover post={post} />
       </div>
       {hasFoot && (
         <div className="feed-card-foot">

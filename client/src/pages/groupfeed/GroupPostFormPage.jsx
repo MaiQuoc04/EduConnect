@@ -8,7 +8,7 @@ import {
   updateGroupPost,
 } from '../../api/groupPosts.js';
 import { UPLOAD_TARGETS } from '../../api/uploads.js';
-import AttachmentPicker, { useAttachmentUploads } from '../../components/AttachmentPicker.jsx';
+import AttachmentPicker, { arrangeAttachments, attachmentOrderOf, useAttachmentUploads } from '../../components/AttachmentPicker.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -110,9 +110,19 @@ export default function GroupPostFormPage() {
     limits: fileLimits.limits,
     existingCount: existingFiles.length - removedIds.size + draftFiles.length,
   });
+  // FE-08 Anh 29/11/2026 – order of the files (as the school feed): keys of arrangeAttachments; the first image or
+  // video is the post's cover file (shown on its card). Create: the files are sent in this order. Edit: the whole list
+  // is sent as attachmentOrder when it is not the order the server keeps anyway.
+  const [fileOrder, setFileOrder] = useState([]);
+  const pickerExisting = editing ? existingFiles : draftFiles.map((f) => ({ ...f, attachmentId: draftFileId(f) }));
+  const arranged = arrangeAttachments({ order: fileOrder, existing: pickerExisting, removedIds, items: uploads.items });
+  const orderedFiles = arranged.live
+    .filter((e) => e.kind === 'existing' || e.item.status === 'done')
+    .map((e) => (e.kind === 'existing' ? draftFiles.find((f) => draftFileId(f) === e.file.attachmentId) : e.item.result));
+  const attachmentOrder = editing ? attachmentOrderOf({ arranged, existing: existingFiles, items: uploads.items }) : null;
 
   // Draft autosave (create only): a short delay after each change, and at once when the page is left or hidden.
-  const draftJson = editing ? null : JSON.stringify({ text, files: [...draftFiles, ...uploads.uploaded] });
+  const draftJson = editing ? null : JSON.stringify({ text, files: orderedFiles }); // in the chosen order
   const pendingDraft = useRef(null);
   const saveDraft = useCallback(() => {
     if (finished.current || pendingDraft.current === null) return;
@@ -156,6 +166,7 @@ export default function GroupPostFormPage() {
           setOriginal(p.content);
           setText(p.content);
           setExistingFiles(p.attachments ?? []);
+          setFileOrder([]);
         })
         .catch((err) => !controller.signal.aborted && setLoadError(errorText(err)));
     } else {
@@ -168,7 +179,7 @@ export default function GroupPostFormPage() {
 
   // Stays true while saving: leave() then removes the guard's extra history entry itself before navigating.
   // Edit: any unsaved change. Create: the draft keeps text and uploaded files, so only a file still uploading is at risk.
-  const filesChanged = uploads.items.length > 0 || removedIds.size > 0;
+  const filesChanged = uploads.items.length > 0 || removedIds.size > 0 || Boolean(attachmentOrder);
   const dirty = editing
     ? original !== null && (text.normalize('NFC').trim() !== original || filesChanged)
     : uploads.busy;
@@ -180,7 +191,7 @@ export default function GroupPostFormPage() {
   const empty = length === 0;
   const unchanged =
     // moderation (FE-08 Anh, 27/11/2026): a BLOCKED post can always be sent again (checked again with the current rules)
-    editing && post?.approvalStatus !== 'BLOCKED' && original !== null && text.normalize('NFC').trim() === original && !uploads.uploaded.length && !removedIds.size;
+    editing && post?.approvalStatus !== 'BLOCKED' && original !== null && text.normalize('NFC').trim() === original && !uploads.uploaded.length && !removedIds.size && !attachmentOrder;
   // A hidden post always goes back to the moderator when edited, even with approval off (§5, 12/11/2026).
   const willWait = !moderator && (g.requireApproval || Boolean(post?.isHidden));
   const resend = editing && (post?.isHidden || post?.approvalStatus === 'REJECTED');
@@ -204,6 +215,7 @@ export default function GroupPostFormPage() {
     setText(fresh.content);
     setExistingFiles(fresh.attachments ?? []);
     setRemovedIds(new Set());
+    setFileOrder([]);
     setDraftFiles([]);
     uploads.items.forEach((item) => uploads.remove(item.id));
     setShowRestored(false);
@@ -222,8 +234,8 @@ export default function GroupPostFormPage() {
     try {
       // Files that failed to upload are left out (the picker shows them with their error).
       const saved = editing
-        ? await updateGroupPost(editId, content, { attachments: uploads.uploaded, removeAttachmentIds: [...removedIds] })
-        : await createGroupPost(g.groupId, content, [...draftFiles, ...uploads.uploaded]);
+        ? await updateGroupPost(editId, content, { attachments: uploads.uploaded, removeAttachmentIds: [...removedIds], attachmentOrder })
+        : await createGroupPost(g.groupId, content, orderedFiles);
       if (!editing) {
         finished.current = true;
         clearDraft(user?.id, g.groupId);
@@ -351,11 +363,10 @@ export default function GroupPostFormPage() {
         ? 'Gửi duyệt'
         : 'Đăng bài';
   const submitLabel = saving ? 'Đang lưu…' : actionLabel;
-  // What the post will carry, for the preview: kept files of the post / draft, then the new uploads.
-  const previewFiles = [
-    ...(editing ? existingFiles.filter((f) => !removedIds.has(f.attachmentId)).map((f) => ({ mimeType: f.mimeType, previewUrl: f.url })) : draftFiles),
-    ...uploads.items.filter((item) => item.status !== 'error'),
-  ];
+  // What the post will carry, for the preview, in the chosen order (29/11/2026): kept files, then the new uploads.
+  const previewFiles = arranged.live
+    .filter((e) => e.kind === 'existing' || e.item.status !== 'error')
+    .map((e) => (e.kind === 'existing' ? { mimeType: e.file.mimeType, previewUrl: e.file.previewUrl ?? e.file.url } : e.item));
 
   return (
     <div className="school-post-form gf-form-page">
@@ -430,10 +441,14 @@ export default function GroupPostFormPage() {
               limits={fileLimits.limits}
               limitsError={fileLimits.error}
               onReloadLimits={fileLimits.reload}
-              existing={editing ? existingFiles : draftFiles.map((f) => ({ ...f, attachmentId: draftFileId(f) }))}
+              existing={pickerExisting}
               removedIds={removedIds}
               onToggleExisting={toggleExisting}
               disabled={saving}
+              sortable
+              order={fileOrder}
+              onOrderChange={setFileOrder}
+              cover="media"
             />
           </section>
 
@@ -513,7 +528,9 @@ export default function GroupPostFormPage() {
 // Live preview as the post will look in the group feed, in the school form's preview frame (.spf-preview*).
 function GroupPostPreview({ text, authorName, groupTitle, files, waits, who }) {
   const clean = text.normalize('NFC').trim();
-  const picture = files.find((f) => f.mimeType?.startsWith('image/') && f.previewUrl)?.previewUrl;
+  // The cover file (29/11/2026): the first image or video in the chosen order, as the card will show it.
+  const cover = files.find((f) => (f.mimeType ?? '').startsWith('image/') || (f.mimeType ?? '').startsWith('video/'));
+  const coverUrl = cover?.previewUrl ?? null;
   return (
     <aside className="spf-preview" aria-label="Xem trước trên bảng tin">
       <div className="spf-preview-head">
@@ -534,9 +551,13 @@ function GroupPostPreview({ text, authorName, groupTitle, files, waits, who }) {
           {authorName && <span aria-hidden="true"> · </span>}
           <span>{groupTitle}</span>
         </p>
-        {picture && (
+        {coverUrl && (
           <figure className="spf-preview-image">
-            <img src={picture} alt="" />
+            {cover.mimeType.startsWith('video/') ? (
+              <video src={coverUrl} controls muted preload="metadata" playsInline />
+            ) : (
+              <img src={coverUrl} alt="" />
+            )}
           </figure>
         )}
         {files.length > 0 && (

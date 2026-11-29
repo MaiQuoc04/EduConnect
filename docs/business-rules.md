@@ -375,6 +375,8 @@ Boundaries that are easy to get wrong:
     for everyone (never deleted). The menu item also shows the number of waiting reports, highlighted for "Cần được
     hỗ trợ". The teacher group's reports go to every School Manager the same way (§17).
 - Images, files and videos can be attached to posts and messages: images / files ≤ 10 MB, video ≤ 50 MB.
+  Group post files can be reordered when posting and editing (29/11/2026); the first image or video is the post's
+  cover file, shown on its card (a video plays only when pressed, muted). A new order counts as a change of files.
   Files live in cloud storage; the DB stores the URL (`attachments`).
 - **Post states in detail** (Khanh's proposals, agreed by the lead 11/11/2026):
   - **Moderator posts are auto-approved:** the homeroom teacher in the class feed, the School Manager in the teacher

@@ -52,6 +52,15 @@ reactions, attachments) is merged into one place after both are on `develop`.
   Business-rules §5 ("No notification to the moderator when a report arrives" replaced) and §17, moderation-plan updated.
   **Khanh:** `posts.service.js` `reportComment` – the TEACHER_COMMENT call becomes one `notifyNewReport` call for class
   and teacher groups. **Quốc:** `LINK_SQL` gains `GROUP_COMMENT_REPORT` → `/group-comment-reports`.
+  Same branch, fourth change (FE-05 work done by Anh 29/11/2026, no DB change, no new endpoint): group post files can be
+  reordered on SCR-36 / SCR-38 (the school feed's sortable `AttachmentPicker`, `cover="media"`); the first image or
+  video is the post's cover file – cards get `coverFile: { url, mimeType } | null` (`summarizeAttachments(..., {
+  withCover: true })`; `firstImageUrl` unchanged) and show a muted video player when it is a video. UC-39 accepts
+  `attachmentOrder` with the school feed's checks (moved unchanged to `utils/requestParsers.js attachmentOrderList`;
+  `attachmentOrderOf` moved to `AttachmentPicker.jsx`); a new order counts as a change of files (back to PENDING when
+  approval is on). School feed behaviour unchanged. **Khanh (FE-05 files touched):** `posts.controller.js` (update),
+  `posts.service.js` (`decorate`, `updatePost`, `orderedFileIds`), `GroupPostFormPage.jsx`, `groupFeedShared.jsx`
+  (`CardCover`), `GroupFeed.css`, `api/groupPosts.js` (`updateGroupPost`).
 
 - **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
   lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a

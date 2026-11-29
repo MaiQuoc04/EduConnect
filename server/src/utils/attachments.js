@@ -254,8 +254,42 @@ async function mapLimit(items, limit, fn) {
  * image of each post), and only that first image is signed (at most 6 at a time). A link that cannot be signed gives
  * null: the card shows no picture. Ids without files are missing from the map.
  * @param {'post_id' | 'message_id' | 'school_post_id'} column
+ * options.withCover (FE-05 group posts, 29/11/2026): also coverFile = { url, mimeType } of the FIRST image OR video in
+ * the post's order (null when it cannot be signed or there is none), one more query; the link is reused when it is
+ * the first image. Without it (FE-08 school feed) nothing changes: firstImageUrl only.
  */
-export async function summarizeAttachments(column, ids, db = pool) {
+export async function summarizeAttachments(column, ids, db = pool, { withCover = false } = {}) {
+  const summary = await summarizeImages(column, ids, db);
+  if (!withCover || !summary.size) return summary;
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (${column}) ${column} AS "id", attachment_id AS "attachmentId", mime_type AS "mimeType",
+            file_url AS "fileUrl", storage_key AS "storageKey", bucket,
+            mime_type LIKE 'image/%' AS "isImage"
+     FROM attachments
+     WHERE ${column} = ANY($1::bigint[]) AND deleted_at IS NULL AND (mime_type LIKE 'image/%' OR mime_type LIKE 'video/%')
+     ORDER BY ${column}, ${FILE_ORDER}`,
+    [[...summary.keys()]],
+  );
+  const covers = new Map(
+    await mapLimit(rows, 6, async ({ id, mimeType, fileUrl, storageKey, bucket, isImage }) => {
+      // The first image or video IS the first image when it is an image: same file, same link.
+      if (isImage) {
+        const url = summary.get(id)?.firstImageUrl ?? null;
+        return [id, url ? { url, mimeType } : null];
+      }
+      if (!storageKey) return [id, { url: fileUrl, mimeType }];
+      try {
+        return [id, { url: await signedUrl(bucket, storageKey), mimeType }];
+      } catch (err) {
+        console.error(`[attachments] cover video of ${column} ${id} not signed: ${err.message}`);
+        return [id, null];
+      }
+    }),
+  );
+  return new Map([...summary].map(([id, s]) => [id, { ...s, coverFile: covers.get(id) ?? null }]));
+}
+
+async function summarizeImages(column, ids, db) {
   const counts = await countAttachments(column, ids, db);
   if (!counts.size) return new Map();
   const { rows } = await db.query(
