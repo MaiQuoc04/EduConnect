@@ -5,13 +5,12 @@ import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, GENDER_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
+import { checkFullName, fullNameError, legacyWarning } from '../../utils/personText.js';
 import { handOverDetail } from './detailHandoff.js';
 import './UpdateStudentPage.css';
 
-const MAX_FULL_NAME_LENGTH = 150; // users.full_name VARCHAR(150)
 const MAX_ADDRESS_LENGTH = 500; // users.address, business-rules §3 (same limit as the server)
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
-const REQUIRED = 'Trường này là bắt buộc.'; // MSG02
 const LOAD_ERROR = 'Không tải được thông tin học sinh. Vui lòng thử lại.';
 const SAVE_ERROR = 'Không lưu được thông tin học sinh. Vui lòng thử lại.';
 const EMPTY_VALUE = 'Chưa cập nhật';
@@ -55,11 +54,11 @@ function dobValue(text) {
   return text.trim() === '' ? null : parseDob(text);
 }
 
-function validate(form) {
+// student: the loaded student – their current name, unchanged, is accepted even if it breaks the rule (LEGACY).
+function validate(form, student) {
   const errors = {};
-  const name = normalizeName(form.fullName);
-  if (!name) errors.fullName = REQUIRED;
-  else if ([...name].length > MAX_FULL_NAME_LENGTH) errors.fullName = `Họ và tên tối đa ${MAX_FULL_NAME_LENGTH} ký tự.`;
+  const nameError = fullNameError(checkFullName(form.fullName, student.fullName).reason);
+  if (nameError) errors.fullName = nameError;
   const dob = dobValue(form.dob);
   if (dob === undefined) errors.dob = 'Ngày sinh không hợp lệ. Nhập theo dạng ngày/tháng/năm.';
   else if (dob && dob > todayIso()) errors.dob = 'Ngày sinh không được ở tương lai.';
@@ -318,11 +317,19 @@ function ReadOnlyField({ label, value, help, mono, multiline, wide }) {
   );
 }
 
-function FieldMessage({ id, error, help }) {
+// warning: shown instead of the help, not red (e.g. a current name that breaks today's rule).
+function FieldMessage({ id, error, help, warning }) {
   if (error) {
     return (
       <span id={id} className="field-error" role="alert">
         {error}
+      </span>
+    );
+  }
+  if (warning) {
+    return (
+      <span id={id} className="field-help field-warning">
+        {warning}
       </span>
     );
   }
@@ -456,7 +463,7 @@ export default function UpdateStudentPage() {
   if (loading || !data || !form) return <Skeleton backTo={backTo} detailPath={detailPath} />;
 
   const current = data.currentEnrollment;
-  const errors = validate(form);
+  const errors = validate(form, student);
   const shown = (field) => serverErrors[field] ?? ((touched[field] || submitted) && errors[field]) ?? null;
 
   function setField(field, value, { touch = true } = {}) {
@@ -509,7 +516,8 @@ export default function UpdateStudentPage() {
       } else if (['MSG_INVALID_PARAM', 'MSG_ADDRESS_TOO_LONG'].includes(err.code) && SERVER_FIELD_ERRORS[err.details?.field]) {
         const field = err.details.field;
         if (!hasText) console.warn(`[UpdateStudent] No Vietnamese message for ${err.code} (${field}):`, err.message);
-        setServerErrors({ [field]: hasText ? known : SERVER_FIELD_ERRORS[field] });
+        // MSG_INVALID_PARAM has only a general text in messages.js: the text of the field is clearer here.
+        setServerErrors({ [field]: hasText && err.code !== 'MSG_INVALID_PARAM' ? known : SERVER_FIELD_ERRORS[field] });
         document.getElementById(`update-student-${field}`)?.focus();
       } else {
         if (!hasText) console.warn(`[UpdateStudent] No Vietnamese message for error code ${err.code}:`, err.message);
@@ -561,7 +569,8 @@ export default function UpdateStudentPage() {
                   id="update-student-fullName"
                   className="input"
                   value={form.fullName}
-                  onChange={(e) => setField('fullName', e.target.value)}
+                  // Checked when leaving the field first, then at every key (touched).
+                  onChange={(e) => setField('fullName', e.target.value, { touch: false })}
                   onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
                   autoComplete="off"
                   disabled={saving}
@@ -572,6 +581,7 @@ export default function UpdateStudentPage() {
               <FieldMessage
                 id="update-student-fullName-msg"
                 error={nameError}
+                warning={legacyWarning('fullName', checkFullName(form.fullName, student.fullName).reason)}
                 help="Ghi chính xác theo giấy khai sinh."
               />
             </div>

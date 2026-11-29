@@ -123,6 +123,15 @@ reactions, attachments) is merged into one place after both are on `develop`.
   (`className` null), so every student counted as "already in the destination year"; only rows with a class count
   now (checked in a browser with Playwright on the local DB: 21 / 21, a student already placed stays unticked,
   promotion of 20 succeeded).
+  - **Name / occupation validation (29/11/2026, same branch, NOT merged; defect fix, no schema or data change):**
+    UC-09 / UC-106 forms check the full name with the exact rule of `utils/fullName.js` and the parent's occupation
+    when leaving the field (then at every key), with the reason (digit, other sign, fewer than 2 letters, length);
+    an unchanged older value that breaks the rule is not blocked, only an amber warning. New
+    `client/src/utils/personText.js` (same regexes as the server files). Server (FE-14): new
+    `server/src/utils/occupation.js` (+ unit tests), called in `updateParent` → 400 `MSG_INVALID_PARAM`
+    `{ field: 'occupation' }`. **Still without the occupation rule:** UC-108 (parent edits own occupation, FE-01,
+    Quoc) and the occupation of FE-13's account creation / import / UC-99 (Linh) – please call
+    `utils/occupation.js` there too.
 
 - **FE-02 enrollment status labels after a promotion (27/11/2026, Anh, `fix/fe-02-enrollment-status-label`;
   merged into `develop` 27/11/2026 by Anh on GitHub, PR #26, merge `12f65a9` – reviewed by the lead before the merge:

@@ -96,6 +96,10 @@ Boundaries that are easy to get wrong:
   every user, UC-107) and, for a parent, the occupation (`parents.occupation`, max 100 characters, with the Parent role
   active, UC-108). Both may be cleared. Every other field is managed by the school (SM profiles, SA login
   identifiers). Not logged.
+- **Occupation** (29/11/2026, `server/src/utils/occupation.js`, checked in UC-106): letters, spaces and , . -, at least
+  2 letters, no digits; empty clears it. An unchanged older value stays editable (as for the full name,
+  `utils/fullName.js`). The UC-09 / UC-106 forms check the full name and occupation when leaving the field, with the
+  reason.
 - **Parent views a child's profile** (agreed 01/11/2026, UC-109): with the Parent role active, a parent opens the
   profile of each linked child (`student_parents`) from their own profile: personal information (name, username,
   date of birth, gender, email, phone, address, avatar, account status), student code, current class, class type,
