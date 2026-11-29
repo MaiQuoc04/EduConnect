@@ -54,9 +54,11 @@ reactions, attachments) is merged into one place after both are on `develop`.
     `requireAuth` is now async and ends a session whose active role was locked (`AUTH_INVALID`), the socket handshake
     refuses it too (lock state cached 10 s per user, cleared on lock / unlock).
   - **Schema:** `educonnect_schema_v0.3.sql` has `user_roles.locked_at` / `locked_by` (FK `users`).
-    **`database/patch_v0.3_role_lock.sql` NOT YET RUN on the shared DB – needs the lead's approval.** Until it runs
-    the app works as before (`roleLock.js` reads the column through `to_jsonb`, so a missing column means nothing is
-    locked); only locking a role fails.
+    **`database/patch_v0.3_role_lock.sql` approved and run on the shared DB 29/11/2026 by the lead:** the columns were
+    **already there before** (`locked_at` TIMESTAMPTZ NULL, `locked_by` BIGINT NULL, FK `user_roles_locked_by_fkey`;
+    276 `user_roles` rows, 1 role already locked), although the patch header says "NOT YET RUN" – who ran it first is
+    not recorded (Linh to confirm and update the patch header). The run changed nothing (`ADD COLUMN IF NOT EXISTS`).
+    `roleLock.js` reads the column through `to_jsonb`, so a database without the patch still works (nothing locked).
   - Owed: run the 6 DB test suites on a working local test DB; Linh / Dung add the new behaviour to their R3–R5 parts
     (Quoc's R5.2 / 5.3 FE-01 sign-in and role switch cases may get a locked-role case).
 
