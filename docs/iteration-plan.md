@@ -29,6 +29,16 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Team chat: current school year only (FE-04 UC-35, work done by Anh 29/11/2026, branch
+  `fix/fe-08-report-attachments`, NOT merged, defect fix, no DB change):** `teamClasses` allowed every year not ended,
+  so a student already placed in next year's class (UC-11) saw two classes and could make a team with next year's
+  class. Now only classes of the current year (FE-02 `resolveSchoolYearId`, §4) are offered; POST /groups/teams with
+  another year's class → 409 `MSG_TEAM_NOT_CURRENT_YEAR` (an ended year keeps `MSG_SCHOOL_YEAR_ENDED`); an existing
+  team of next year's class → candidates / add members 409 (chat, rename, leave unchanged); the form shows "Bạn chưa có
+  lớp nào trong năm học hiện tại để tạo team." when no class is left. **Khanh (FE-04 files touched):**
+  `server/src/modules/groups/teams.service.js` (`teamClasses`, `createTeam`, `assertCurrentYearTeam` in
+  `listTeamCandidates` / `addTeamMembers`), `client/src/pages/groups/TeamCreatePanel.jsx`; plus `client/src/messages.js`.
+
 - **Report attachments for the School Manager (Anh, 29/11/2026, branch `fix/fe-08-report-attachments`, NOT merged,
   defect fix, no DB change):** a reported message showed only its file names. Now `moderation.service.js`
   `reportFilesOf` / `withReportFiles` add `attachments: [{ attachmentId, fileName, mimeType, sizeBytes, url }]` after

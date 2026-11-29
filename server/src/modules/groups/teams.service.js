@@ -1,6 +1,7 @@
 import { pool, withTransaction } from '../../config/db.js';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import { classPeopleSql } from '../classes/classGroups.js';
+import { resolveSchoolYearId } from '../students/students.service.js'; // FE-02: the current school year (§4)
 import { findGroupForUser } from './groupAccess.js';
 import { byRankThenName } from './groups.service.js';
 import { EVENTS, insertSystemLine, publish } from './teamEvents.js';
@@ -36,22 +37,43 @@ function kindsFor(user) {
   return kinds;
 }
 
-// Classes of a school year that has not ended, which the user belongs to through the active role.
+// Classes of the CURRENT school year (business-rules §4, FE-02 resolveSchoolYearId: the latest year that has started,
+// else the earliest), while it has not ended, which the user belongs to through the active role. Anh 29/11/2026: a
+// class of next year (students already placed by UC-11) or of a past year is never offered.
 async function teamClasses(db, user, kinds, classId = null) {
+  const yearId = await resolveSchoolYearId({}, db);
+  if (!yearId) return [];
   const { rows } = await db.query(
     `SELECT cl.class_id AS "classId", cl.class_name AS "className", gl.grade_level_name AS "gradeLevel",
             sy.year_name AS "yearName"
      FROM classes cl
      JOIN grade_levels gl ON gl.grade_level_id = cl.grade_level_id
      JOIN school_years sy ON sy.school_year_id = cl.school_year_id
-     WHERE cl.deleted_at IS NULL AND CURRENT_DATE <= sy.end_date
+     WHERE cl.deleted_at IS NULL AND CURRENT_DATE <= sy.end_date AND cl.school_year_id = $4
        AND ($3::bigint IS NULL OR cl.class_id = $3)
        AND EXISTS (SELECT 1 FROM (${classPeopleSql('cl.class_id')}) p
                    WHERE p.user_id = $1 AND p.kind = ANY($2::text[]))
      ORDER BY sy.start_date DESC, gl.grade_level_name, cl.class_name`,
-    [user.userId, kinds, classId],
+    [user.userId, kinds, classId, yearId],
   );
   return rows;
+}
+
+// Anh 29/11/2026: a class team of a school year that is not the current one and has not ended (next year) cannot take
+// new members – 409 MSG_TEAM_NOT_CURRENT_YEAR. An ended year is stopped before (openTeam: MSG_GROUP_READ_ONLY); a
+// teacher team (no class) is never concerned. Chat, renaming and leaving such a team work as before.
+async function assertCurrentYearTeam(db, team) {
+  if (team.classId === null || team.classId === undefined) return;
+  const { rows } = await db.query(
+    `SELECT c.school_year_id AS "schoolYearId", CURRENT_DATE > sy.end_date AS "ended"
+     FROM classes c JOIN school_years sy ON sy.school_year_id = c.school_year_id
+     WHERE c.class_id = $1`,
+    [team.classId],
+  );
+  if (!rows[0] || rows[0].ended) return; // ended: openTeam's read-only rule
+  if (rows[0].schoolYearId !== (await resolveSchoolYearId({}, db))) {
+    throw conflict('MSG_TEAM_NOT_CURRENT_YEAR', 'Teams can only be changed in a class of the current school year.');
+  }
 }
 
 // Everyone of these classes except the user, with why they belong (same labels as the member list). Student codes
@@ -208,7 +230,7 @@ export async function createTeam(user, input) {
   return withTransaction(async (client) => {
     // Lock the class row so its teams and people are read consistently.
     const { rows: cls } = await client.query(
-      `SELECT CURRENT_DATE > sy.end_date AS "ended"
+      `SELECT CURRENT_DATE > sy.end_date AS "ended", c.school_year_id AS "schoolYearId"
        FROM classes c JOIN school_years sy ON sy.school_year_id = c.school_year_id
        WHERE c.class_id = $1 AND c.deleted_at IS NULL
        FOR SHARE OF c`,
@@ -217,6 +239,10 @@ export async function createTeam(user, input) {
     const allowed = cls.length ? await teamClasses(client, user, kinds, classId) : [];
     if (!allowed.length) {
       if (cls[0]?.ended) throw conflict('MSG_SCHOOL_YEAR_ENDED', 'An ended school year cannot be changed.');
+      // Anh 29/11/2026: a class of another (not ended) year, e.g. next year's class of a promoted student.
+      if (cls[0] && cls[0].schoolYearId !== (await resolveSchoolYearId({}, client))) {
+        throw conflict('MSG_TEAM_NOT_CURRENT_YEAR', 'Teams can only be created in a class of the current school year.');
+      }
       throw forbidden('MSG_TEAM_CLASS_NOT_ALLOWED', 'You can only create a team in one of your classes.');
     }
     const eligible = new Set(
@@ -385,6 +411,7 @@ export async function listTeamCandidates(user, groupId) {
   return withTransaction(async (client) => {
     const team = await openTeam(client, user, groupId);
     assertLeader(team, user);
+    await assertCurrentYearTeam(client, team); // Anh 29/11/2026
     return {
       groupId: team.groupId,
       maxMembers: MAX_MEMBERS,
@@ -403,6 +430,7 @@ export async function addTeamMembers(user, groupId, ids) {
   const result = await withTransaction(async (client) => {
     const team = await openTeam(client, user, groupId);
     assertLeader(team, user);
+    await assertCurrentYearTeam(client, team); // Anh 29/11/2026
     const already = ids.filter((id) => team.memberIds.includes(id));
     if (already.length) {
       throw conflict('MSG_GROUP_MEMBER_EXISTS', 'Some people are already in the team.', { userIds: already });

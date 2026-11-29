@@ -297,7 +297,11 @@ Boundaries that are easy to get wrong:
 - Student **nickname** (max 50 characters) is set by the homeroom teacher only and shown only inside that class:
   to the members of the class's groups and to the School Manager (never in the teacher group or outside the class).
 - **Teams in detail** (agreed 03/11/2026): the creator picks the members when creating it – the creator plus 2–54
-  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique. After that
+  others from the same class (3–55 people, Khanh 29/11/2026), no locked accounts; name 2–100 characters, not unique.
+  A class team is created only in a class of the **current school year** (definition above; none once it has ended) –
+  a class of next year (students already placed by UC-11) is refused with MSG_TEAM_NOT_CURRENT_YEAR, and a team that
+  already exists in such a class takes no new members (chat, renaming and leaving work as before; Anh 29/11/2026).
+  Teacher teams are not concerned. After that
   **only the leader adds and removes members** (Khanh's decision 17/11/2026, replaces "nobody adds or removes
   members"): people of the team's class (a teacher team: teachers of the teacher group), active accounts, up to 55; a
   removed member loses the team at once and can be added again (then sees the whole history, §6); the leader cannot
