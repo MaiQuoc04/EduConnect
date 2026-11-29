@@ -29,6 +29,14 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Report attachments for the School Manager (Anh, 29/11/2026, branch `fix/fe-08-report-attachments`, NOT merged,
+  defect fix, no DB change):** a reported message showed only its file names. Now `moderation.service.js`
+  `reportFilesOf` / `withReportFiles` add `attachments: [{ attachmentId, fileName, mimeType, sizeBytes, url }]` after
+  the query (links signed for 600 s, never logged) to the reported message, the 6 + 6 window and
+  `/violations/:id/content`; client `pages/moderation/ReportFiles.jsx` ("full" for the reported / violating message,
+  "names" for the messages around it). Chat (FE-06) and `utils/attachments.js` unchanged. business-rules §17,
+  SCR-92 / SCR-88 and moderation-plan updated.
+
 - **School year visibility (Khanh, 29/11/2026, branch `feature/fe-05-group-feed`, not merged, needs the
   lead's OK):** UC-20 no school year ending before today (`MSG_SCHOOL_YEAR_PAST`); Students and Parents only see a
   school year once the year before has ended (`groupAccess.js` `yearReachedSql`, used by `groupScopeSql`,

@@ -2,6 +2,7 @@ import { pool, withTransaction } from '../../config/db.js';
 import { emitToUsers } from '../../sockets/index.js';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import { logActivity } from '../../utils/activityLog.js';
+import { ATTACHMENT_COLUMNS, listAttachmentsOf } from '../../utils/attachments.js';
 import { MAX_REPORT_NOTE_LENGTH, parseSupportNote } from '../../utils/commentReports.js';
 import { notifyContentHidden, notifySupportRequest } from '../../utils/moderationNotify.js';
 import { recordReportViolation, reportCategory } from '../../utils/moderationViolations.js';
@@ -232,7 +233,8 @@ export async function listMessageReports(user, { status, page, pageSize }) {
 //   - deleted for everyone by its sender (deleted_for_everyone_by set): no content, no files – as FE-06 shows it;
 //   - hidden by the moderation (deleted_for_everyone_by NULL): its content, with isModerated (this is the evidence);
 //   - a system line: as FE-06 sends it (type / event / content / targetName);
-//   - files: their names only, never a link.
+//   - files (29/11/2026, UC-136 / UC-137): NOT in this SELECT – withReportFiles() adds them after the query, with a
+//     link signed for REPORT_FILE_TTL_SECONDS, to the messages that keep their content (same condition as content).
 // $1 = the reported message id (isReported); the WHERE / ORDER / LIMIT come from the caller.
 // One exception to "recalled = no content" (docs "Rào chắn" 5, 25/11/2026): the REPORTED message itself, recalled by
 // its sender AFTER its first report – the content stays readable, with recalledAfterReport, so recalling cannot erase
@@ -250,12 +252,7 @@ const MESSAGE_FIELDS = `
   COALESCE(${RECALLED_AFTER_REPORT}, FALSE) AS "recalledAfterReport",
   (m.deleted_for_everyone_at IS NOT NULL AND m.deleted_for_everyone_by IS NULL) AS "isModerated",
   m.reply_to_message_id AS "replyToMessageId",
-  (m.message_id = $1) AS "isReported",
-  CASE WHEN m.deleted_for_everyone_by IS NOT NULL AND NOT COALESCE(${RECALLED_AFTER_REPORT}, FALSE) THEN '[]'::json
-       ELSE COALESCE((SELECT json_agg(json_build_object('fileName', a.file_name)
-                                      ORDER BY a.sort_order NULLS LAST, a.created_at, a.attachment_id)
-                      FROM attachments a WHERE a.message_id = m.message_id AND a.deleted_at IS NULL), '[]'::json)
-  END AS attachments`;
+  (m.message_id = $1) AS "isReported"`;
 const MESSAGE_FROM = `
   FROM messages m
   JOIN groups g ON g.group_id = m.group_id
@@ -263,6 +260,38 @@ const MESSAGE_FROM = `
   LEFT JOIN users tu ON tu.user_id = m.target_user_id
   LEFT JOIN students st ON st.user_id = m.sender_id
   LEFT JOIN class_enrollments e ON e.student_id = st.student_id AND e.class_id = g.class_id`;
+
+// Files of chat messages as the School Manager sees them (29/11/2026, FE-08 UC-136 / UC-137, business-rules §17): the
+// system scans no file, so a report is the only way file content is handled and the School Manager must be able to open
+// the files to decide. Links are signed NOW, valid 10 minutes, never stored nor written to a log / notification
+// (opening a file is not logged: the reported message is not, the 6 + 6 window already is, with its reason). Soft
+// deleted files are not listed (listAttachmentsOf); a file that cannot be signed has url null.
+export const REPORT_FILE_TTL_SECONDS = 600;
+
+/**
+ * Map messageId → [{ attachmentId, fileName, mimeType, sizeBytes, url }] in the files' order, for the given ids.
+ * The caller decides which messages may show files; nothing here checks who reads.
+ * ASSUMPTION: listAttachmentsOf (FE-06's helper, not changed) sorts by attachment_id; that IS the files' order for a
+ * message – only FE-08 school posts write sort_order, and a message's files are inserted in one statement.
+ */
+export async function reportFilesOf(messageIds, db = pool) {
+  const byId = await listAttachmentsOf(ATTACHMENT_COLUMNS.MESSAGE, [...new Set(messageIds)], db, {
+    ttlSeconds: REPORT_FILE_TTL_SECONDS,
+  });
+  const out = new Map();
+  for (const [id, files] of byId) {
+    out.set(id, files.map(({ attachmentId, fileName, mimeType, sizeBytes, url }) => ({ attachmentId, fileName, mimeType, sizeBytes, url })));
+  }
+  return out;
+}
+
+// Adds `attachments` to messages read with MESSAGE_FIELDS: a message recalled by its sender has none (as FE-06 shows
+// it), except the reported one recalled AFTER its report (recalledAfterReport) – the same rule as its content.
+async function withReportFiles(messages) {
+  const keepsFiles = (m) => !m.isRecalled || m.recalledAfterReport;
+  const files = await reportFilesOf(messages.filter(keepsFiles).map((m) => m.messageId));
+  return messages.map((m) => ({ ...m, attachments: keepsFiles(m) ? (files.get(m.messageId) ?? []) : [] }));
+}
 
 // The reported message, its chat and its reports – or the reason it cannot be read: no such message / no report at
 // all → 404 MSG_REPORT_NOT_FOUND; every report already decided → 403 MSG_REPORT_CLOSED (reading belongs to an OPEN
@@ -311,7 +340,7 @@ const selectMessages = (messageId, groupId, where, order, limit) =>
 
 /**
  * GET /moderation/message-reports/:messageId (School Manager, 27/11/2026): the reported message ALONE – its content,
- * sender, time and file names (recalledAfterReport rule as above) – while it has an open report. No other message of
+ * sender, time and files, links signed for 10 minutes (recalledAfterReport rule as above) – while it has an open report. No other message of
  * the chat, and not logged (business-rules §17: it is what was reported).
  * @returns {Promise<{ messageId, group: { groupId, groupName, groupType }, message: object }>}
  */
@@ -321,7 +350,8 @@ export async function getReportedMessage(user, messageId) {
   const group = { groupId: report.groupId, groupName: report.groupName, groupType: report.groupType };
   const { rows } = await selectMessages(messageId, report.groupId, 'm.message_id = $1', 'm.message_id', 1);
   if (!rows.length) throw reportNotFound();
-  return { messageId, group, message: rows[0] };
+  const [message] = await withReportFiles(rows);
+  return { messageId, group, message };
 }
 
 /**
@@ -350,7 +380,8 @@ export async function readReportContext(user, messageId, { reason } = {}) {
   });
   const { rows: older } = await selectMessages(messageId, report.groupId, 'm.message_id <= $1', 'm.message_id DESC', size + 1);
   const { rows: newer } = await selectMessages(messageId, report.groupId, 'm.message_id > $1', 'm.message_id', size);
-  return { messageId, group, window: size, messages: [...older.reverse(), ...newer] };
+  const messages = await withReportFiles([...older.reverse(), ...newer]);
+  return { messageId, group, window: size, messages };
 }
 
 // --- The decision ---------------------------------------------------------------------------------------------------

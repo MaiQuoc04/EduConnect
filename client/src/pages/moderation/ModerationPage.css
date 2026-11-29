@@ -71,7 +71,30 @@
 .mod-body .mod-cr-toolbar { margin-bottom: 0; }
 .mod-body .cr-list, .mod-body .feed-pager { max-width: 880px; }
 
+/* ReportFiles.jsx – files of a reported / violating message, read only (29/11/2026). */
+.rf { display: grid; gap: 8px; margin-top: 4px; min-width: 0; }
+.rf-images { display: flex; flex-wrap: wrap; gap: 8px; }
+.rf-image { padding: 0; border: 1px solid var(--graphite-200); border-radius: var(--radius-control); background: var(--white); cursor: zoom-in; overflow: hidden; line-height: 0; }
+.rf-image img { display: block; width: 160px; height: 120px; max-width: 100%; object-fit: cover; }
+.rf-image:focus-visible { outline: 2px solid var(--ink-400); outline-offset: 2px; }
+.rf-video { margin: 0; display: grid; gap: 4px; max-width: 480px; }
+.rf-video video { display: block; width: 100%; max-height: 320px; border-radius: var(--radius-control); background: var(--graphite-900); }
+.rf-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rf-files li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--graphite-200); border-radius: var(--radius-control); background: var(--white); }
+.rf-file-text { flex: 1 1 auto; min-width: 0; display: grid; }
+.rf-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-open { flex: none; }
+.rf-viewer { max-width: min(96vw, 1200px); max-height: 94vh; padding: 0; border: 0; border-radius: var(--radius-dialog); background: var(--white); box-shadow: var(--shadow-dialog); }
+.rf-viewer::backdrop { background: rgba(28, 27, 25, 0.72); }
+.rf-viewer img { display: block; max-width: 100%; max-height: calc(94vh - 64px); margin: 0 auto; object-fit: contain; }
+.rf-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--graphite-200); }
+.rf-viewer-name { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (max-width: 640px) {
+  .rf-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rf-image img { width: 100%; height: 110px; }
+  .rf-video { max-width: 100%; }
+  .rf-video video { max-height: 240px; }
   .mod-filter, .mod-filter-search { flex: 1 1 100%; }
   .mod-toolbar .btn, .mod-decide .btn { width: 100%; justify-content: center; }
   .mod-test-row { flex-direction: column; }

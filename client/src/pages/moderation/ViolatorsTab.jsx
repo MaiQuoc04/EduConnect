@@ -11,6 +11,7 @@ import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import ModDialog from './ModDialog.jsx';
+import ReportFiles from './ReportFiles.jsx';
 import {
   SOURCE_TEXT,
   STATUS_TEXT,
@@ -278,12 +279,10 @@ function ContentDialog({ viewing, onClose }) {
             <p className="mod-quote-meta caption">
               <strong>{content.authorName}</strong> · {formatWhen(content.writtenAt)}
             </p>
-            <p className="mod-quote-text">{content.content ?? '(không có chữ)'}</p>
-            {content.attachments?.length > 0 && (
-              <p className="caption muted">
-                <Icon name="attach_file" size="sm" /> {content.attachments.map((a) => a.fileName).join(', ')}
-              </p>
+            {(content.content !== null || !content.attachments?.length) && (
+              <p className="mod-quote-text">{content.content ?? '(không có chữ)'}</p>
             )}
+            <ReportFiles files={content.attachments} mode="full" />
           </blockquote>
           <div className="notice">
             <Icon name="history" size="sm" />

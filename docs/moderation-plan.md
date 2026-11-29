@@ -166,7 +166,7 @@ Báo cáo là lưới thứ hai cho nội dung lọt qua bộ lọc. Bình luậ
 *School Manager xử lý:*
 
 1. Hàng đợi "Báo cáo tin nhắn": mỗi dòng là một tin bị báo cáo, kèm tên nhóm, loại nhóm, người gửi (họ tên, vai trò, lớp), các lý do và số người chọn mỗi lý do, ghi chú. Mục có `NEEDS_SUPPORT` luôn ở đầu.
-2. Mở một mục: chỉ thấy đúng tin bị báo cáo (nội dung, người gửi, thời điểm, tên tệp đính kèm), không có tin nào xung quanh. Lần xem này không ghi nhật ký.
+2. Mở một mục: chỉ thấy đúng tin bị báo cáo (nội dung, người gửi, thời điểm, tệp đính kèm), không có tin nào xung quanh. Lần xem này không ghi nhật ký. Tệp hiện đầy đủ (29/11/2026): ảnh thu nhỏ bấm xem lớn, video có trình phát (không tự phát), tệp khác có tên, kích thước và nút "Mở" – hệ thống không quét tệp, nên báo cáo là cách duy nhất xử lý nội dung dạng tệp.
 3. Nếu cần, bấm **Xem hội thoại xung quanh**, nhập lý do: thấy 6 tin trước + 6 tin sau tin bị báo cáo (của mọi người trong cuộc trò chuyện), tin bị báo cáo được tô nổi. Mỗi lần xem ghi nhật ký kèm lý do. Không có cách nào xem nhiều hơn (điều kiện ở mục Quyền xem nội dung).
 4. Ra một quyết định cho cả tin, đóng mọi báo cáo đang chờ của tin đó:
    - **Ẩn tin nhắn**: tin bị ẩn với mọi người, ghi vi phạm nguồn `REPORT` với loại là lý do được chọn nhiều nhất (trừ `NEEDS_SUPPORT`), người viết nhận thông báo kèm loại đó.
@@ -199,7 +199,7 @@ School Manager được đọc tin nhắn riêng, kể cả trong hội thoại 
 2. **Chỉ khi báo cáo còn mở.** Xử lý xong thì nút biến mất: quyền xem gắn với một việc đang làm, không phải quyền thường trực.
 3. **Bắt buộc nhập lý do trước khi mở** (không rỗng, tối đa 500 ký tự), lưu cùng lần xem; mọi SM thấy lại lý do ở tab Đã xử lý.
 4. **Giới hạn cứng 6 + 6.** Không có xem toàn bộ hội thoại, không tải thêm trang (bỏ 27/11/2026). `moderation.context_window` mặc định 6, luôn giữ trong 0-20.
-5. **Chỉ đọc.** Không gửi tin, không xuất, không tải tệp hàng loạt; tệp đính kèm hiện tên, bấm từng cái mới mở. Tin đã thu hồi vẫn là chỗ trống. Ngoại lệ duy nhất: chính tin bị báo cáo, nếu người gửi thu hồi nó **sau** thời điểm báo cáo đầu tiên của tin đó, SM vẫn thấy nội dung, kèm cờ `recalledAfterReport`; mục đích là chặn việc thu hồi để xoá bằng chứng sau khi bị báo cáo.
+5. **Chỉ đọc.** Không gửi tin, không xuất, không tải tệp hàng loạt. Tệp đính kèm (29/11/2026): tin bị báo cáo hiện đầy đủ (ảnh, video, tệp như mục 2 của luồng); các tin xung quanh chỉ hiện tên, kích thước và nút "Mở" (không ảnh thu nhỏ, không trình phát). Đường dẫn ký lúc đọc, hiệu lực 10 phút, không lưu, không ghi vào nhật ký / thông báo; mở tệp không ghi nhật ký riêng. Tệp đã xoá mềm không hiện; ký lỗi thì hiện tên kèm "Không mở được tệp này.". Tin đã thu hồi vẫn là chỗ trống, không tệp. Ngoại lệ duy nhất: chính tin bị báo cáo, nếu người gửi thu hồi nó **sau** thời điểm báo cáo đầu tiên của tin đó, SM vẫn thấy nội dung, kèm cờ `recalledAfterReport`; mục đích là chặn việc thu hồi để xoá bằng chứng sau khi bị báo cáo.
 6. **Không báo cho thành viên nhóm** khi SM mở xem, vì trong ca bắt nạt hay tự hại, báo trước có thể làm hỏng việc xử lý. Thay vào đó là thông báo chung từ trước trong điều khoản sử dụng (bên dưới).
 
 **Nhật ký.** Dùng bảng `activity_logs` và `logActivity` sẵn có, thêm các `action` mới, `detail` là JSON không chứa nội dung:

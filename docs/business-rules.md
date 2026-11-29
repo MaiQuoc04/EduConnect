@@ -1120,6 +1120,10 @@ and videos are not checked.
     default 6, kept within 0-20), from every member, only in the chat of that message, only after giving a **reason**
     (required, ≤ 500 characters); every view is logged (`CHAT_CONTEXT_VIEW` with the reason). **6 + 6 is the most
     the School Manager can ever read of a chat: there is no "whole conversation" view** (removed 27/11/2026);
+  - **files** (29/11/2026, FE-08): files are never scanned, so the School Manager can open them – the reported message
+    (also when recalled after its report) and a message opened from the violation history show every file in full
+    (pictures, video player, other files with "Mở"); the messages around it show only name, size and "Mở". Links are
+    signed at the read, valid 10 minutes, never stored or logged; opening a file is not logged separately;
   - both only while the message has a **pending** report: once the reports are handled, the content is never returned
     again;
   - every School Manager sees, for each handled message report, its "Hành vi xử lý": the decision (hide / keep), who
