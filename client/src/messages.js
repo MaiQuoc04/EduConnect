@@ -298,8 +298,10 @@ const ERROR_MESSAGES = {
     `Bản nháp vi phạm quy tắc (${problem}${teacher ? ` – ${teacher}` : ''}${className ? ` – lớp ${className}` : ''}${subject ? ` – ${subject}` : ''}). Hãy xếp lại.`,
   MSG_AUTO_INCOMPLETE: ({ items = [] } = {}) => `Bản nháp còn thiếu: ${items.join('; ')}.`,
   // FE-10 period times (School Manager)
-  MSG_PERIOD_TIMES_INVALID: ({ field, reason, min, max, earliest, gap, end } = {}) =>
+  MSG_PERIOD_TIMES_INVALID: ({ field, reason, min, max, earliest, gap, end, period } = {}) =>
     field === 'duration' ? `Thời lượng một tiết từ ${min} đến ${max} phút.`
+      : field === 'breaks' ? (reason === 'RANGE' ? `Giờ nghỉ sau tiết ${period} phải từ ${min} đến ${max} phút.`
+        : 'Giờ nghỉ giữa các tiết không hợp lệ. Vui lòng tải lại trang.')
       : reason === 'OVERLAP' ? `Buổi sau phải bắt đầu từ ${earliest} trở đi (nghỉ giữa hai buổi ít nhất ${gap} phút).`
         : reason === 'DAY' ? `Giờ học phải nằm trong ${min} – ${max} (đang kết thúc lúc ${end}).`
           : reason === 'COUNT' ? 'Số buổi học vừa thay đổi. Vui lòng tải lại trang.'

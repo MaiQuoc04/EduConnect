@@ -7,9 +7,13 @@ import { errorText } from '../../messages.js';
 import { checkTimes, planTimes, SESSION_NAMES } from './periodTimes.js';
 import './timetable.css';
 
-// FE-10 period times (School Manager, 13/11/2026): the start of each session and one length for every period; the
-// breaks between periods stay as they are. Every class timetable stores period numbers only, so all lessons (every
-// day, past weeks too) move to the new times.
+// FE-10 period times (School Manager, 13/11/2026): the start of each session, one length for every period and
+// (29/11/2026) the break after each period, typed straight into the "Nghỉ sau tiết" column. Every class timetable
+// stores period numbers only, so all lessons (every day, past weeks too) move to the new times.
+
+// { period: 'minutes' } for every period that has a break after it (the last period of a session has none).
+const breaksOf = (sessions) => Object.fromEntries(sessions.flatMap((se) => se.periods)
+  .filter((p) => p.breakAfter != null).map((p) => [p.period, String(p.breakAfter)]));
 
 export default function PeriodTimesPage() {
   const toast = useToast();
@@ -17,6 +21,7 @@ export default function PeriodTimesPage() {
   const [loadError, setLoadError] = useState('');
   const [starts, setStarts] = useState([]);
   const [duration, setDuration] = useState('');
+  const [breaks, setBreaks] = useState({});
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -29,6 +34,7 @@ export default function PeriodTimesPage() {
       setData(d);
       setStarts(d.sessions.map((s) => s.start));
       setDuration(d.duration != null ? String(d.duration) : '');
+      setBreaks(breaksOf(d.sessions));
     } catch (err) {
       setLoadError(errorText(err));
     }
@@ -36,12 +42,18 @@ export default function PeriodTimesPage() {
   useEffect(() => { load(); }, [load]);
 
   const minutes = /^\d{1,3}$/.test(duration) ? Number(duration) : NaN;
+  const breakMinutes = useMemo(
+    () => Object.fromEntries(Object.entries(breaks).map(([p, v]) => [p, /^\d{1,3}$/.test(v) ? Number(v) : NaN])),
+    [breaks],
+  );
   const problems = useMemo(
-    () => (data?.sessions.length ? checkTimes(data.sessions, starts, minutes, data.limits) : {}),
-    [data, starts, minutes],
+    () => (data?.sessions.length ? checkTimes(data.sessions, starts, minutes, data.limits, breakMinutes) : {}),
+    [data, starts, minutes, breakMinutes],
   );
   const valid = data && Object.keys(problems).length === 0;
-  const rows = valid ? planTimes(data.sessions, starts, minutes) : [];
+  const rows = valid ? planTimes(data.sessions, starts, minutes, breakMinutes) : [];
+  const breakNow = Object.fromEntries((data?.sessions ?? []).flatMap((se) => se.periods).map((p) => [p.period, p.breakAfter]));
+  const changedBreaks = Object.entries(breakMinutes).filter(([p, v]) => v !== breakNow[p]);
   const current = Object.fromEntries((data?.slots ?? []).map((s) => [s.period, s]));
   const changed = rows.filter((r) => current[r.period]?.start !== r.start || current[r.period]?.end !== r.end).length;
 
@@ -56,11 +68,12 @@ export default function PeriodTimesPage() {
     setSaving(true);
     setSaveError(null);
     try {
-      const d = await savePeriodTimes({ sessionStarts: starts, duration: minutes, stamp: data.stamp });
+      const d = await savePeriodTimes({ sessionStarts: starts, duration: minutes, breaks: breakMinutes, stamp: data.stamp });
       setConfirming(false);
       setData(d);
       setStarts(d.sessions.map((s) => s.start));
       setDuration(d.duration != null ? String(d.duration) : '');
+      setBreaks(breaksOf(d.sessions));
       toast(d.changed ? `Đã cập nhật giờ học cho ${d.changed} tiết.` : 'Giờ học không thay đổi.');
     } catch (err) {
       setConfirming(false);
@@ -83,7 +96,7 @@ export default function PeriodTimesPage() {
       <div className="tt-head">
         <div>
           <h1 className="headline-xl">Giờ học các tiết</h1>
-          <p>Đặt giờ bắt đầu của từng buổi và thời lượng một tiết. Giờ nghỉ giữa các tiết giữ nguyên như hiện tại.</p>
+          <p>Đặt giờ bắt đầu của từng buổi, thời lượng một tiết và giờ nghỉ sau từng tiết (sửa ngay ở cột "Nghỉ sau tiết").</p>
         </div>
       </div>
 
@@ -120,7 +133,7 @@ export default function PeriodTimesPage() {
               </div>
             )}
             <div className="tt-pt-actions">
-              <button type="button" className="btn btn-secondary" disabled={!changed || saving} onClick={() => { setStarts(data.sessions.map((s) => s.start)); setDuration(data.duration != null ? String(data.duration) : ''); }}>Đặt lại</button>
+              <button type="button" className="btn btn-secondary" disabled={!changed || saving} onClick={() => { setStarts(data.sessions.map((s) => s.start)); setDuration(data.duration != null ? String(data.duration) : ''); setBreaks(breaksOf(data.sessions)); }}>Đặt lại</button>
               <button type="button" className="btn btn-primary" disabled={!valid || !changed || saving} onClick={() => setConfirming(true)}>
                 <Icon name="save" size="sm" /> Lưu giờ học
               </button>
@@ -144,7 +157,20 @@ export default function PeriodTimesPage() {
                           <td className="tt-pt-num">{p.period}</td>
                           <td className="tt-pt-time">{now.start} – {now.end}</td>
                           <td className="tt-pt-time">{next ? `${next.start} – ${next.end}` : '—'}</td>
-                          <td className="muted">{p.breakAfter != null ? `${p.breakAfter} phút` : 'Hết buổi'}</td>
+                          <td className="tt-pt-break-cell">
+                            {p.breakAfter != null ? (
+                              <>
+                                <span className="tt-pt-break">
+                                  <input type="number" className={`input tt-pt-break-input${breakMinutes[p.period] !== p.breakAfter ? ' is-changed' : ''}`}
+                                    inputMode="numeric" min={data.limits.BREAK_MIN} max={data.limits.BREAK_MAX} value={breaks[p.period] ?? ''}
+                                    aria-label={`Nghỉ sau tiết ${p.period} (phút)`} aria-invalid={Boolean(problems[`break${p.period}`])}
+                                    onChange={(e) => { const v = e.target.value.trim(); setBreaks((b) => ({ ...b, [p.period]: v })); }} />
+                                  <span className="muted">phút</span>
+                                </span>
+                                {problems[`break${p.period}`] && <span className="field-error">{problems[`break${p.period}`]}</span>}
+                              </>
+                            ) : <span className="muted">Hết buổi</span>}
+                          </td>
                         </tr>
                       );
                     }),
@@ -162,6 +188,9 @@ export default function PeriodTimesPage() {
             <header className="tt-dialog-head"><div><span className="label-upper">Giờ học</span><h2 id="pt-confirm" className="tt-dialog-title">Lưu giờ học mới?</h2></div></header>
             <div className="tt-dialog-body">
               <p>{changed} tiết sẽ đổi giờ: {data.sessions.map((se, k) => `${(SESSION_NAMES[k] ?? `Buổi ${k + 1}`).toLowerCase()} từ ${starts[k]}`).join(', ')}, mỗi tiết {minutes} phút.</p>
+              {changedBreaks.length > 0 && (
+                <p>Giờ nghỉ mới: {changedBreaks.map(([p, v]) => `sau tiết ${p} nghỉ ${v} phút`).join(', ')}.</p>
+              )}
               <p className="muted">Mọi thời khoá biểu và lịch dạy hiển thị theo giờ mới, kể cả các tuần đã qua.</p>
             </div>
             <footer className="tt-dialog-foot">
