@@ -233,3 +233,19 @@
 }
 .cal-dialog-icon.is-ink { background: var(--ink-50); color: var(--ink-600); }
 .cal-picker-panel .cal-warn { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+
+/* 30/11/2026 – time rules per category: test periods, free windows for meetings */
+.cal-types label.is-locked { opacity: 0.55; cursor: not-allowed; }
+.cal-slots { display: flex; flex-direction: column; gap: 8px; }
+.cal-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-chip { height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--ink-200, #d9d0ef); background: #fff; color: var(--ink-700); font-size: 14px; font-weight: 600; cursor: pointer; }
+.cal-chip:hover:not(:disabled) { background: rgba(244, 241, 250, 0.8); }
+.cal-chip.is-on, .cal-chip.is-on:hover:not(:disabled) { background: var(--ink-600); border-color: var(--ink-600); color: #fff; }
+.cal-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.cal-slots .cal-small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.cal-busy summary { cursor: pointer; font-size: 13px; color: var(--graphite-600); }
+.cal-busy ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--graphite-700); }
+.cal-busy li { margin: 2px 0; }
+.cal-school-note { display: flex; gap: 8px; padding: 10px 12px; border-radius: 6px; background: #fff8e1; outline: 1px solid #f0d78c; font-size: 13px; color: var(--graphite-800, #2b2b2b); }
+.cal-school-note ul { margin: 4px 0; padding-left: 18px; }
+.cal-school-note .cal-small { color: var(--graphite-600); }
