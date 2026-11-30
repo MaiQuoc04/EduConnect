@@ -736,7 +736,8 @@ Boundaries that are easy to get wrong:
     ended school year is read only. Title 1–255 characters, description up to 2000
     (ASSUMPTION).
   - An event that has started can no longer be updated or deleted (ASSUMPTION: it is class history). Delete = soft.
-  - **Time rules per category (30/11/2026, proposed by Dung, waiting for Quoc)** – `calendar.slots.js`, form SCR-40 /
+  - **Time rules per category (30/11/2026, proposed by Dung, approved by the lead 30/11/2026 as written, incl. the
+    three ASSUMPTIONs 07:00–21:00, 30-minute windows, 15-minute meetings)** – `calendar.slots.js`, form SCR-40 /
     SCR-42. They apply when an event is created, and on update only when its category, subject or time changes (events
     saved before keep working):
     - **Kiểm tra (TEST):** needs a subject; it takes exactly 1 or 2 consecutive lessons of that subject in the class

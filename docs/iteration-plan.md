@@ -29,6 +29,23 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **FE-11 and FE-10 merged into `develop` (30/11/2026, lead):** `feature/fe-11-grade-management` (Linh, 2 commits:
+  delete a grade structure that has no grades – `DELETE /grades/structures/:semesterId/:gradeLevelId/:subjectId`, hard
+  delete of `grade_components` under the save lock, `MSG_STRUCTURE_LOCKED` / `MSG_STRUCTURE_EMPTY`; a saved structure
+  opens read only, "edit" on request – UC-81) fast-forwarded to `678225e`; then `feature/fe-10-event-rules` (Dung,
+  3 commits: class event time rules per category, required audience, no duplicate tests / meetings, school calendar
+  reminder, `GET /class-events/classes/:classId/day` – UC-78, UC-79, SCR-40, SCR-42; business rules §10) merged as
+  `de10b53`. **The §10 rules were approved by the lead as written** (incl. ASSUMPTIONs 07:00–21:00, free windows of
+  at least 30 minutes, meetings of at least 15 minutes). On `de10b53`: server `npm test` 147/147, client build passes;
+  not clicked through in a browser. No schema change. Demo note: a "Kiểm tra" event must now sit on lessons of its
+  subject in the class timetable.
+- **Shared DB: every bell notification deleted (30/11/2026, lead's request, data only, no schema change):** hard
+  `DELETE` of all rows of `notification_recipients` (29,080) and `notifications` (1,871: ATTENDANCE 1519, GROUP_POST
+  227, CLASS_EVENT 96, SYSTEM 11, SCHOOL_POST 9, EXTRACURRICULAR 6, CHAT 2, MAINTENANCE 1) in one transaction, no
+  backup; both tables counted 0 afterwards. `class_events.reminded_at` kept (24 events still marked reminded). Side
+  effect: the extracurricular deadline reminder (JOB-02) finds earlier reminders in `notifications`, so an activity
+  whose deadline is within 24 hours gets its reminder once more.
+
 - **Team chat: current school year only (FE-04 UC-35, work done by Anh 29/11/2026, branch
   `fix/fe-08-report-attachments`, NOT merged, defect fix, no DB change):** `teamClasses` allowed every year not ended,
   so a student already placed in next year's class (UC-11) saw two classes and could make a team with next year's
