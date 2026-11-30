@@ -15,6 +15,9 @@ export const saveStructure = (semesterId, gradeLevelId, subjectId, components, a
   api
     .put(`/grades/structures/${semesterId}/${gradeLevelId}/${subjectId}`, { components, assessmentType })
     .then((r) => r.data);
+// Only while the structure has no grades.
+export const deleteStructure = (semesterId, gradeLevelId, subjectId) =>
+  api.delete(`/grades/structures/${semesterId}/${gradeLevelId}/${subjectId}`).then((r) => r.data);
 // to = { semesterId, gradeLevelId, subjectIds: [...] }
 export const copyStructure = (from, to) => api.post('/grades/structures/copy', { from, to }).then((r) => r.data);
 

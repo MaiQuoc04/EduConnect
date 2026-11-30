@@ -168,6 +168,28 @@ export async function saveStructure({ semesterId, gradeLevelId, subjectId }, bod
   return getStructure({ semesterId, gradeLevelId, subjectId });
 }
 
+// UC-81: removes the structure of a subject × grade level × semester, only while it has no grades.
+export async function deleteStructure({ semesterId, gradeLevelId, subjectId }) {
+  const semester = await loadSemester(pool, semesterId);
+  const grade = await loadGradeLevel(pool, gradeLevelId);
+  const subject = await loadSubject(pool, subjectId);
+  if (semester.yearEnded) throw conflict('MSG_YEAR_ENDED', 'This school year has ended.');
+  const key = [subject.subjectId, grade.gradeLevelId, semester.semesterId];
+  await withTransaction(async (client) => {
+    // The same lock as saving, so no grade can be entered while the components are removed.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('grade-structure:' || $1 || ':' || $2 || ':' || $3))", key.map(String));
+    if (await structureLocked(client, ...key)) {
+      throw conflict('MSG_STRUCTURE_LOCKED', 'This grade structure already has grades and can no longer be changed.');
+    }
+    const { rowCount } = await client.query(
+      'DELETE FROM grade_components WHERE subject_id = $1 AND grade_level_id = $2 AND semester_id = $3',
+      key,
+    );
+    if (!rowCount) throw badRequest('MSG_STRUCTURE_EMPTY', 'This subject has no grade structure.');
+  });
+  return getStructure({ semesterId, gradeLevelId, subjectId });
+}
+
 // UC-82 Copy Grade Structure: the shown structure → one or several subjects of a semester × grade level, each an
 // independent copy (later edits of one do not change the others). Each target's components are replaced.
 // `to.subjectIds` lists the subjects (`to.subjectId` = one subject, as before). All or nothing, in one transaction:

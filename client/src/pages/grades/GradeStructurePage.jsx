@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { copyStructure, getStructure, listStructures, saveStructure } from '../../api/grades.js';
+import { copyStructure, deleteStructure, getStructure, listStructures, saveStructure } from '../../api/grades.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
@@ -49,6 +49,8 @@ export default function GradeStructurePage() {
   const [rowErrors, setRowErrors] = useState([]);
   const [saving, setSaving] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!options.data) return;
@@ -144,6 +146,28 @@ export default function GradeStructurePage() {
     }
   }
 
+  async function remove() {
+    setDeleting(true);
+    try {
+      const d = await deleteStructure(semesterId, gradeLevelId, subjectId);
+      setDetail(d);
+      setType('SCORE');
+      setRows(defaultsOf('SCORE'));
+      setRowErrors([]);
+      toast('Đã xoá cấu trúc điểm.');
+      loadList();
+    } catch (err) {
+      toast(errorText(err), { type: 'error' });
+      if (err.code === 'MSG_STRUCTURE_LOCKED') loadList();
+    } finally {
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  }
+
+  // Saved and untouched: the button says so instead of only being dimmed.
+  const saved = Boolean(detail?.components.length) && !dirty;
+
   const firstRowError = rowErrors.find((e) => e.index === -1);
 
   return (
@@ -215,8 +239,10 @@ export default function GradeStructurePage() {
                     <span className="gtag amber">
                       <Icon name="lock" size="sm" /> Đã có điểm – không sửa được
                     </span>
+                  ) : detail.components.length && dirty ? (
+                    <span className="gtag amber">Chưa lưu thay đổi</span>
                   ) : detail.components.length ? (
-                    <span className="gtag green">Đã cấu hình</span>
+                    <span className="gtag green">Đã lưu</span>
                   ) : (
                     <span className="gtag">Chưa cấu hình</span>
                   )}
@@ -341,6 +367,11 @@ export default function GradeStructurePage() {
                     <Icon name="add" size="sm" /> Thêm thành phần
                   </button>
                 )}
+                {!readOnly && detail.components.length > 0 && (
+                  <button type="button" className="btn btn-secondary" onClick={() => setDeleteOpen(true)}>
+                    <Icon name="delete" size="sm" /> Xoá cấu trúc
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -351,8 +382,9 @@ export default function GradeStructurePage() {
                   <Icon name="content_copy" size="sm" /> Sao chép sang…
                 </button>
                 {!readOnly && (
-                  <button type="button" className="btn btn-primary" onClick={save} disabled={saving || (!dirty && detail.components.length > 0)}>
-                    {saving ? 'Đang lưu…' : 'Lưu cấu trúc'}
+                  <button type="button" className="btn btn-primary" onClick={save} disabled={saving || saved}>
+                    {saved && <Icon name="check" size="sm" />}
+                    {saving ? 'Đang lưu…' : saved ? 'Đã lưu' : 'Lưu cấu trúc'}
                   </button>
                 )}
               </div>
@@ -360,6 +392,29 @@ export default function GradeStructurePage() {
           )}
         </section>
       </div>
+
+      {deleteOpen && detail && (
+        <Dialog
+          title="Xoá cấu trúc điểm"
+          icon="delete"
+          tone="red"
+          onClose={() => setDeleteOpen(false)}
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setDeleteOpen(false)}>
+                Huỷ
+              </button>
+              <button type="button" className="btn btn-danger-solid" onClick={remove} disabled={deleting}>
+                {deleting ? 'Đang xoá…' : 'Xoá'}
+              </button>
+            </>
+          }
+        >
+          <p>
+            Xoá cấu trúc điểm môn {subject?.subjectName}, khối {grade?.gradeLevelName}, học kỳ {semester?.semesterNo}?
+          </p>
+        </Dialog>
+      )}
 
       {copyOpen && detail && (
         <CopyDialog

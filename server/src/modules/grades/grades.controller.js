@@ -22,6 +22,9 @@ export async function getStructure(req, res) {
 export async function saveStructure(req, res) {
   res.json(await structure.saveStructure(req.params, req.body));
 }
+export async function deleteStructure(req, res) {
+  res.json(await structure.deleteStructure(req.params));
+}
 export async function copyStructure(req, res) {
   res.json(await structure.copyStructure(req.body));
 }

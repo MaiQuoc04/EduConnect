@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { rollbackEachTest, skipReason, value } from '../../testing/localDb.js';
 
-const { saveStructure } = await import('./structure.service.js');
+const { deleteStructure, saveStructure } = await import('./structure.service.js');
 
 // Địa lí, the last semester: not the books other test files write in parallel.
-describe('saveStructure limits', { skip: skipReason }, () => {
+describe('grade structure', { skip: skipReason }, () => {
   rollbackEachTest({ beforeEach, afterEach, after });
 
   async function save(weight, scoreCount) {
@@ -34,5 +34,32 @@ describe('saveStructure limits', { skip: skipReason }, () => {
 
   it('refuses any other number of scores', async () => {
     for (const count of [0, -1, 11, 1.5]) await assert.rejects(save('1', count), refused('scoreCount'), `count ${count}`);
+  });
+
+  // deleteStructure: in the same suite, because rollbackEachTest closes the pool when its suite ends.
+  const keyOf = async () => ({
+    semesterId: await value('SELECT semester_id FROM semesters ORDER BY semester_id DESC LIMIT 1'),
+    gradeLevelId: await value("SELECT grade_level_id FROM grade_levels WHERE grade_level_name = '10'"),
+    subjectId: await value("SELECT subject_id FROM subjects WHERE subject_code = 'DIA'"),
+  });
+
+  it('removes a structure without grades, then there is nothing to remove', async () => {
+    const key = await keyOf();
+    await saveStructure(key, { components: [{ name: 'TX', weight: '1', scoreCount: 1 }] });
+    assert.deepEqual((await deleteStructure(key)).components, []);
+    await assert.rejects(deleteStructure(key), (err) => err.code === 'MSG_STRUCTURE_EMPTY');
+  });
+
+  it('is refused once the structure has a grade', async () => {
+    const key = await keyOf();
+    await saveStructure(key, { components: [{ name: 'TX', weight: '1', scoreCount: 1 }] });
+    await value(
+      `INSERT INTO grades (enrollment_id, component_id, score, entered_by)
+       SELECT (SELECT MIN(enrollment_id) FROM class_enrollments), component_id, 8, (SELECT MIN(teacher_id) FROM teachers)
+       FROM grade_components WHERE subject_id = $1 AND grade_level_id = $2 AND semester_id = $3
+       RETURNING grade_id`,
+      [key.subjectId, key.gradeLevelId, key.semesterId],
+    );
+    await assert.rejects(deleteStructure(key), (err) => err.code === 'MSG_STRUCTURE_LOCKED');
   });
 });

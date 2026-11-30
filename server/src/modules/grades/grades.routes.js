@@ -21,6 +21,7 @@ router.get('/structures', SM, ctrl.listStructures); // ?semesterId&gradeLevelId
 router.post('/structures/copy', SM, ctrl.copyStructure); // UC-82
 router.get('/structures/:semesterId/:gradeLevelId/:subjectId', SM, ctrl.getStructure);
 router.put('/structures/:semesterId/:gradeLevelId/:subjectId', SM, ctrl.saveStructure); // UC-81
+router.delete('/structures/:semesterId/:gradeLevelId/:subjectId', SM, ctrl.deleteStructure); // UC-81, no grades yet
 
 // SCR-44 Grade Entry
 router.get('/my-books', TEACHER, ctrl.myBooks); // ?semesterId
