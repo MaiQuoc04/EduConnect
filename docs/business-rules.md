@@ -736,6 +736,33 @@ Boundaries that are easy to get wrong:
     ended school year is read only. Title 1–255 characters, description up to 2000
     (ASSUMPTION).
   - An event that has started can no longer be updated or deleted (ASSUMPTION: it is class history). Delete = soft.
+  - **Time rules per category (30/11/2026, proposed by Dung, waiting for Quoc)** – `calendar.slots.js`, form SCR-40 /
+    SCR-42. They apply when an event is created, and on update only when its category, subject or time changes (events
+    saved before keep working):
+    - **Kiểm tra (TEST):** needs a subject; it takes exactly 1 or 2 consecutive lessons of that subject in the class
+      timetable on that day (start = start of the first lesson, end = end of the last). The form lists the subject's
+      lessons of the day to pick from. Borrowing another subject's period = the School Manager changes the timetable
+      of that week first (UC-73). A class without a timetable that day cannot get a test.
+    - **Họp phụ huynh (PARENT_MEETING), Sinh hoạt lớp (CLASS_MEETING):** homeroom teacher of the class only, always a
+      general event (no subject), end time required. Not allowed over a lesson of the class nor over a lesson the
+      homeroom teacher teaches in another class, and only between 07:00 and 21:00 (ASSUMPTION). A class meeting may
+      also take a HĐTN lesson of the class (the "Sinh hoạt lớp" period). The form shows the free windows of the day
+      (at least 30 minutes, ASSUMPTION) as buttons, the busy ranges under "Xem các khoảng không chọn được", and the
+      next days with a free window when the day is full.
+    - **Hạn nộp bài (DEADLINE):** needs a subject; one moment (the form asks only "Giờ hạn nộp", no end time).
+      **Khác (OTHER):** no extra rule; the form only shows which lesson the class has then.
+    - **School calendar reminder:** when the chosen day has a school calendar date (`school_events`, whole school or
+      the class's grade, e.g. "Kiểm tra cuối học kỳ I"), the form shows it above the time choice. Only a reminder:
+      saving is not blocked.
+    - **Audience by category:** a test, a deadline and a class meeting must be shown to the students ("Học sinh"
+      ticked), a parent meeting to the parents ("Phụ huynh học sinh" ticked); the form ticks and locks it.
+    - **No duplicates:** a class cannot have two tests at overlapping times, nor two meetings (parent / class meeting –
+      both need the homeroom teacher) at overlapping times, whoever created them; the form greys out a period that
+      already has a test and leaves planned meetings out of the free windows. A meeting lasts at least 15 minutes
+      (ASSUMPTION).
+    - New error codes: `MSG_EVENT_CATEGORY_HOMEROOM_ONLY` (403), `MSG_EVENT_TEST_PERIOD`, `MSG_EVENT_BUSY`,
+      `MSG_EVENT_AUDIENCE`, `MSG_EVENT_DEADLINE_SUBJECT` (400), `MSG_EVENT_DUPLICATE` (409).
+      New endpoint `GET /class-events/classes/:classId/day?date=` (lessons, free windows, busy ranges, next free days).
   - Two tabs / two people saving the same event: the update sends the version it was opened with (`stamp`, built
     from the event's content); if the event was saved in between the server answers 409 `MSG_EVENT_CHANGED` and the
     form offers "Tải lại". Leaving the form with unsaved changes asks first.
