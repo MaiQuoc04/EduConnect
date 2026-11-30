@@ -1,5 +1,5 @@
 import * as calendarService from './calendar.service.js';
-import { classIdParam, eventBody, eventIdParam, listQuery } from './calendar.validation.js';
+import { classIdParam, dayQuery, eventBody, eventIdParam, listQuery } from './calendar.validation.js';
 
 // FE-10 class calendar (Dung, It3). Controllers check the request, call the service and send the result.
 
@@ -16,6 +16,11 @@ export async function options(req, res) {
 // GET /api/v1/class-events/classes/:classId/people  (pick people one by one)
 export async function people(req, res) {
   res.json(await calendarService.people(classIdParam(req), req.user));
+}
+
+// GET /api/v1/class-events/classes/:classId/day?date=  (SCR-40 / SCR-42: lessons, free windows of a day)
+export async function day(req, res) {
+  res.json(await calendarService.classDay(classIdParam(req), dayQuery(req), req.user));
 }
 
 // GET /api/v1/class-events/:eventId  (SCR-41, UC-77)

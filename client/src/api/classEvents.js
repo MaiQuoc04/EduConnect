@@ -26,6 +26,13 @@ export async function getClassPeople(classId) {
   return data;
 }
 
+// SCR-40 / SCR-42 – a day of the class: lessons (test periods, HĐTN period), free windows for a meeting, ranges
+// that cannot be chosen, next days with a free window (30/11/2026)
+export async function getClassEventDay(classId, date) {
+  const { data } = await api.get(`/class-events/classes/${classId}/day`, { params: { date } });
+  return data;
+}
+
 // UC-78 – { classId, subjectId|null, categoryId, title, description, startAt, endAt, forStudents, forParents,
 // forSubjectTeachers, viewerIds }
 export async function createClassEvent(body) {

@@ -161,7 +161,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-75 | View Teaching Schedule | Teacher | Teaching Schedule | View the schedule built automatically from teaching assignments. |
 | UC-76 | View Class Calendar | Teacher, Student, Parent | Class Calendar Events | View class events by day; events appear automatically for their audience. |
 | UC-77 | View Calendar Event Detail | Teacher, Student, Parent | Class Calendar Events | View a class event. |
-| UC-78 | Create Calendar Event | Teacher | Class Calendar Events | Create a class event for one's own subject (homeroom teacher: also general class events) and choose its audience. |
+| UC-78 | Create Calendar Event | Teacher | Class Calendar Events | Create a class event for one's own subject (homeroom teacher: also general class events) and choose its audience. Test = 1–2 lessons of its subject; parent / class meeting = homeroom teacher, outside lessons (business rules §10, proposed 30/11/2026). |
 | UC-79 | Update Calendar Event | Teacher (event creator) | Class Calendar Events | Update one's own event. |
 | UC-80 | Delete Calendar Event | Teacher (event creator) | Class Calendar Events | Delete one's own event. |
 | UC-122 | Configure Period Times | School Manager | Class Timetable | Set the start of each session, one length for every period and the break after each period (short breaks and recess, 0–30 minutes – added 29/11/2026); every timetable, past weeks included, shows the new times (added 18/11/2026). |

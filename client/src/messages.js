@@ -341,6 +341,24 @@ const ERROR_MESSAGES = {
       : reason === 'END_BEFORE_START' ? 'Thời gian kết thúc phải sau thời gian bắt đầu.'
         : reason === 'END_OTHER_DAY' ? 'Sự kiện diễn ra trong một ngày; giờ kết thúc phải cùng ngày với giờ bắt đầu.'
           : `Sự kiện phải nằm trong năm học (${formatVnDate(min)} – ${formatVnDate(max)}).`,
+  MSG_EVENT_CATEGORY_HOMEROOM_ONLY: 'Chỉ giáo viên chủ nhiệm của lớp được tạo lịch họp phụ huynh và sinh hoạt lớp.',
+  MSG_EVENT_TEST_PERIOD: ({ reason, max } = {}) =>
+    reason === 'NO_SUBJECT' ? 'Lịch kiểm tra phải gắn với một môn. Hãy chọn môn bạn dạy.'
+      : reason === 'NO_LESSON' ? 'Ngày này lớp không có tiết của môn đã chọn nên không đặt lịch kiểm tra được.'
+        : reason === 'TOO_MANY' ? `Một bài kiểm tra chiếm tối đa ${max ?? 2} tiết liền nhau.`
+          : 'Lịch kiểm tra phải trùng đúng tiết của môn đã chọn (1 hoặc 2 tiết liền nhau). Hãy chọn tiết trong danh sách.',
+  MSG_EVENT_AUDIENCE: ({ required } = {}) => (required === 'forParents'
+    ? 'Lịch họp phụ huynh phải gửi cho phụ huynh học sinh. Hãy tick "Phụ huynh học sinh".'
+    : 'Sự kiện loại này phải gửi cho học sinh của lớp. Hãy tick "Học sinh".'),
+  MSG_EVENT_DUPLICATE: ({ categoryName, subjectName, start, end } = {}) =>
+    `Lớp đã có lịch ${(categoryName ?? '').toLowerCase()}${subjectName ? ` ${subjectName}` : ''} lúc ${start ?? ''}${end ? ` – ${end}` : ''}. Hãy chọn giờ khác hoặc sửa sự kiện đó.`,
+  MSG_EVENT_DEADLINE_SUBJECT: 'Hạn nộp bài phải gắn với một môn. Hãy chọn môn bạn dạy.',
+  MSG_EVENT_BUSY: ({ reason, from, to, lesson, min } = {}) =>
+    reason === 'END_REQUIRED' ? 'Vui lòng nhập giờ kết thúc buổi họp.'
+      : reason === 'TOO_SHORT' ? `Buổi họp kéo dài ít nhất ${min ?? 15} phút.`
+      : reason === 'OUTSIDE_HOURS' ? `Chỉ đặt lịch họp trong khoảng ${from ?? '07:00'} – ${to ?? '21:00'}.`
+        : reason === 'TEACHER_LESSON' ? `Giờ này bạn đang dạy lớp ${lesson?.className ?? ''} tiết ${lesson?.period ?? ''} (${lesson?.start ?? ''} – ${lesson?.end ?? ''}). Hãy chọn khung giờ trống.`
+          : `Giờ này lớp ${lesson?.className ?? ''} đang học tiết ${lesson?.period ?? ''} (${lesson?.start ?? ''} – ${lesson?.end ?? ''}). Hãy chọn khung giờ trống.`,
   MSG_EVENT_CHANGED: 'Sự kiện vừa được lưu ở nơi khác sau khi bạn mở trang. Hãy tải lại để xem bản mới rồi sửa tiếp.',
   MSG_EVENT_VIEWERS: ({ reason, max } = {}) =>
     reason === 'TOO_MANY' ? `Chỉ chọn tối đa ${max ?? 100} người; hãy dùng các ô "Tất cả học sinh / phụ huynh / giáo viên".`

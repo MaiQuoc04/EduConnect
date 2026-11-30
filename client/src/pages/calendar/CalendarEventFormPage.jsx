@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  createClassEvent, deleteClassEvent, getClassEvent, getClassEventOptions, getClassPeople, updateClassEvent,
+  createClassEvent, deleteClassEvent, getClassEvent, getClassEventDay, getClassEventOptions, getClassPeople, updateClassEvent,
 } from '../../api/classEvents.js';
-import { getClassWeek } from '../../api/timetables.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { foldVietnamese } from '../../utils/teacherValidation.js';
 import { DeleteDialog } from './CalendarEventPage.jsx';
-import { dmy, hm, isoDate, styleOf } from './calendarUtils.js';
+import { dmy, hm, isoDate, longDate, styleOf } from './calendarUtils.js';
 import './calendar.css';
 
 // SCR-40 Create Calendar Event / SCR-42 Update Calendar Event – UC-78 / UC-79 (FE-10, Teacher), Stitch design.
@@ -20,6 +19,36 @@ const TITLE_MAX = 255;
 const DESCRIPTION_MAX = 2000;
 const GENERAL = 'general';
 const PEOPLE_TABS = [['students', 'Học sinh'], ['parents', 'Phụ huynh'], ['teachers', 'Giáo viên']];
+// Time rules per category (30/11/2026, Dung – proposed, waiting for Quoc; server calendar.slots.js):
+// TEST = 1–2 consecutive lessons of its subject; PARENT_MEETING / CLASS_MEETING = homeroom teacher only, outside the
+// class's lessons and the homeroom teacher's own lessons (a class meeting may also take the class's HĐTN period).
+const MEETINGS = ['PARENT_MEETING', 'CLASS_MEETING'];
+const NEEDS_SUBJECT = ['TEST', 'DEADLINE'];
+// The people the event is for must see it (server REQUIRED_AUDIENCE).
+const REQUIRED_AUDIENCE = { TEST: 'forStudents', DEADLINE: 'forStudents', CLASS_MEETING: 'forStudents', PARENT_MEETING: 'forParents' };
+const MEETING_MIN = 15;
+const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const overlaps = (a, b) => toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
+
+// The first clash of a meeting with the day's lessons (same rule as the server), or ''.
+function meetingProblem(code, start, end, day, selfId) {
+  if (!day || !start || !end || end <= start) return '';
+  const ev = { start, end };
+  if (toMin(end) - toMin(start) < MEETING_MIN) return `Buổi họp kéo dài ít nhất ${MEETING_MIN} phút.`;
+  const other = day.events.find((e) => MEETINGS.includes(e.categoryCode) && String(e.eventId) !== String(selfId)
+    && overlaps({ start: e.start, end: e.end ?? e.start }, ev));
+  if (other) return `Lớp đã có lịch ${other.categoryName.toLowerCase()} lúc ${other.start}${other.end ? ` – ${other.end}` : ''}.`;
+  const inHdtn = code === 'CLASS_MEETING' && day.classLessons.some((l) => l.isHomeroomSubject && l.start <= start && end <= l.end);
+  const taught = day.teacherLessons.find((l) => overlaps(l, ev));
+  if (inHdtn) return taught ? `Giờ này bạn đang dạy lớp ${taught.className} tiết ${taught.period} (${taught.start} – ${taught.end}).` : '';
+  if (start < day.rules.dayFrom || end > day.rules.dayTo) return `Chỉ đặt lịch họp trong khoảng ${day.rules.dayFrom} – ${day.rules.dayTo}.`;
+  const lesson = day.classLessons.find((l) => overlaps(l, ev));
+  if (lesson) return `Trùng tiết ${lesson.period} của lớp ${lesson.className} (${lesson.start} – ${lesson.end} · ${lesson.subjectName}).`;
+  if (taught) return `Giờ này bạn đang dạy lớp ${taught.className} tiết ${taught.period} (${taught.start} – ${taught.end}).`;
+  return '';
+}
+
+const periodText = (from, to) => (from === to ? `tiết ${from}` : `tiết ${from}–${to}`);
 
 function PeoplePicker({ classId, selected, onChange, onClose }) {
   const [people, setPeople] = useState(null);
@@ -114,7 +143,7 @@ export default function CalendarEventFormPage() {
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
-  const [lesson, setLesson] = useState(null);
+  const [day, setDay] = useState(null); // lessons and free windows of the chosen day (getClassEventDay)
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [leaveTo, setLeaveTo] = useState(null); // path the user tried to open while the form had unsaved changes
@@ -154,7 +183,9 @@ export default function CalendarEventFormPage() {
           const time = (k) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(params.get(k) ?? '') ? params.get(k) : '');
           const askedSubject = cls?.subjects.some((s) => String(s.subjectId) === params.get('subjectId')) ? params.get('subjectId') : '';
           f = {
-            classId: cls ? String(cls.classId) : '', subjectId: askedSubject, categoryId: String(o.categories[0]?.categoryId ?? ''),
+            // A homeroom teacher who teaches no subject in the class starts on "Khác" (a test needs a subject).
+            classId: cls ? String(cls.classId) : '', subjectId: askedSubject,
+            categoryId: String((cls && !cls.subjects.length ? o.categories.find((c) => c.code === 'OTHER') : null)?.categoryId ?? o.categories[0]?.categoryId ?? ''),
             title: '', description: '', date, start: time('start'), end: time('end') > time('start') ? time('end') : '',
             forStudents: true, forParents: false, forSubjectTeachers: false, viewerIds: new Set(),
           };
@@ -168,6 +199,11 @@ export default function CalendarEventFormPage() {
   }, [editing, eventId, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cls = options?.classes.find((c) => String(c.classId) === form?.classId);
+  const catCode = options?.categories.find((c) => String(c.categoryId) === form?.categoryId)?.code;
+  const isTest = catCode === 'TEST';
+  const isMeeting = MEETINGS.includes(catCode);
+  const needsSubject = NEEDS_SUBJECT.includes(catCode);
+  const requiredAudience = REQUIRED_AUDIENCE[catCode];
   // Subjects of the teacher in this class on the chosen day (+ "general" for the homeroom teacher).
   const subjects = useMemo(() => {
     if (!cls || !form) return [];
@@ -180,29 +216,35 @@ export default function CalendarEventFormPage() {
     return [...seen.values()];
   }, [cls, form]);
 
-  // Default subject when the class changes: first subject taught that day, else general (homeroom), else the first.
+  // Default subject when the class or the category changes: a meeting is a general event (homeroom teacher); a test
+  // needs a subject; otherwise the first subject taught that day, else general (homeroom), else the first.
   useEffect(() => {
     if (!form || !cls) return;
-    const valid = form.subjectId === GENERAL ? cls.isHomeroom : subjects.some((s) => String(s.subjectId) === form.subjectId);
+    if (isMeeting && !cls.isHomeroom) {
+      // Another class where the teacher is not homeroom teacher: meetings are not allowed there.
+      const next = options.categories.find((c) => c.code === (subjects.length ? 'TEST' : 'OTHER'));
+      if (next) setForm((f) => ({ ...f, categoryId: String(next.categoryId), start: '', end: '' }));
+      return;
+    }
+    if (isMeeting) {
+      if (form.subjectId !== GENERAL) setForm((f) => ({ ...f, subjectId: GENERAL }));
+      return;
+    }
+    const valid = form.subjectId === GENERAL ? cls.isHomeroom && !needsSubject : subjects.some((s) => String(s.subjectId) === form.subjectId);
     if (!valid) {
       const first = subjects.find((s) => s.covers) ?? subjects[0];
-      setForm((f) => ({ ...f, subjectId: first ? String(first.subjectId) : cls.isHomeroom ? GENERAL : '' }));
+      setForm((f) => ({ ...f, subjectId: first ? String(first.subjectId) : cls.isHomeroom && !needsSubject ? GENERAL : '' }));
     }
-  }, [cls, subjects]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cls, subjects, catCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // "Khớp lịch học": the class's lesson at that date and time (FE-10 timetable).
+  // The chosen day of the class: lessons ("Khớp lịch học", test periods, HĐTN period) and free windows (meetings).
   useEffect(() => {
-    setLesson(null);
-    if (!form?.classId || !isoDate(form.date) || !form.start) return undefined;
+    setDay(null);
+    if (!form?.classId || !isoDate(form.date)) return undefined;
     let alive = true;
-    getClassWeek(form.classId, form.date)
-      .then((w) => {
-        if (!alive) return;
-        setLesson(w.lessons.find((l) => l.date === form.date && l.start <= form.start && form.start < l.end) ?? null);
-      })
-      .catch(() => {});
+    getClassEventDay(form.classId, form.date).then((d) => { if (alive) setDay(d); }).catch(() => {});
     return () => { alive = false; };
-  }, [form?.classId, form?.date, form?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [form?.classId, form?.date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const snapshot = form ? JSON.stringify({ ...form, viewerIds: [...form.viewerIds].sort() }) : '';
   const dirty = !!form && snapshot !== initial;
@@ -250,9 +292,55 @@ export default function CalendarEventFormPage() {
   const set = (patch) => { setForm((f) => ({ ...f, ...patch })); setSaveError(null); };
   const now = options.now;
   const startAt = form.date && form.start ? `${form.date}T${form.start}` : '';
+  const lesson = day?.date === form.date && form.start
+    ? day.classLessons.find((l) => l.start <= form.start && form.start < l.end) ?? null : null;
+  // Editing an event saved before the rules: they apply only when its category, subject or time changes.
+  const timingChanged = !editing || !original || String(original.categoryId) !== form.categoryId
+    || (original.subjectId ? String(original.subjectId) : GENERAL) !== form.subjectId
+    || original.startAt !== startAt || (original.endAt ?? '') !== (form.end ? `${form.date}T${form.end}` : '');
+  const ready = day?.date === form.date;
+  const future = (l) => `${form.date}T${l.start}` > now;
+  // TEST: lessons of the subject that day, and the ones the chosen time covers.
+  const testOptions = isTest && ready ? day.classLessons.filter((l) => String(l.subjectId) === form.subjectId) : [];
+  // A period that already has a test of the class (another event) cannot get a second one.
+  const testTaken = (l) => (day?.events ?? []).find((e) => e.categoryCode === 'TEST' && String(e.eventId) !== String(eventId ?? '')
+    && overlaps({ start: e.start, end: e.end ?? e.start }, l));
+  const testPicked = testOptions.filter((l) => form.start && form.end && form.start <= l.start && l.end <= form.end);
+  const testOk = testPicked.length > 0 && testPicked[0].start === form.start && testPicked[testPicked.length - 1].end === form.end
+    && testPicked.every((l, i) => i === 0 || l.period === testPicked[i - 1].period + 1) && testPicked.length <= (day?.rules.testMaxPeriods ?? 2);
+  const pickTest = (l) => {
+    const sel = testPicked.map((x) => x.period);
+    let next;
+    if (sel.includes(l.period)) next = sel.length === 2 ? sel.filter((p) => p !== l.period) : [];
+    else if (sel.length === 1 && Math.abs(sel[0] - l.period) === 1) next = [...sel, l.period].sort((a, b) => a - b);
+    else next = [l.period];
+    const chosen = testOptions.filter((x) => next.includes(x.period));
+    set(chosen.length ? { start: chosen[0].start, end: chosen[chosen.length - 1].end } : { start: '', end: '' });
+  };
+  // MEETINGS: the HĐTN period of the class (class meeting) and the free windows.
+  const hdtnLessons = catCode === 'CLASS_MEETING' && ready ? day.classLessons.filter((l) => l.isHomeroomSubject && future(l)) : [];
+  const clash = isMeeting && ready ? meetingProblem(catCode, form.start, form.end, day, eventId) : '';
+  const testClash = testPicked.map(testTaken).find(Boolean);
+  // "Các khoảng không chọn được": lessons of the class, lessons of the homeroom teacher, meetings already planned.
+  const busyList = isMeeting && ready ? [
+    ...day.busy.map((x) => ({ key: `${x.kind}${x.className}${x.fromPeriod}`, start: x.start, end: x.end,
+      text: x.kind === 'CLASS' ? `Lớp ${x.className} học ${periodText(x.fromPeriod, x.toPeriod)}` : `Bạn dạy lớp ${x.className} ${periodText(x.fromPeriod, x.toPeriod)}` })),
+    ...day.events.filter((e) => MEETINGS.includes(e.categoryCode) && String(e.eventId) !== String(eventId ?? ''))
+      .map((e) => ({ key: `e${e.eventId}`, start: e.start, end: e.end, text: `Đã có lịch ${e.categoryName.toLowerCase()}` })),
+  ].sort((x, y) => x.start.localeCompare(y.start)) : [];
+  const subjectName = subjects.find((s) => String(s.subjectId) === form.subjectId)?.name ?? 'của môn đã chọn';
+  const ruleProblem = !timingChanged ? ''
+    : isMeeting && !cls?.isHomeroom ? 'Chỉ giáo viên chủ nhiệm của lớp được tạo lịch họp phụ huynh và sinh hoạt lớp.'
+      : needsSubject && form.subjectId === GENERAL ? `${isTest ? 'Lịch kiểm tra' : 'Hạn nộp bài'} phải gắn với một môn.`
+        : isTest && testClash ? `Lớp đã có lịch kiểm tra ${testClash.subjectName ?? ''} lúc ${testClash.start} – ${testClash.end}.`
+        : isTest && ready && !testOk ? (testOptions.length ? 'Chọn tiết kiểm tra (1 hoặc 2 tiết liền nhau).' : `Ngày này lớp không có tiết ${subjectName}.`)
+          : isMeeting && form.start && !form.end ? 'Vui lòng nhập giờ kết thúc buổi họp.'
+            : clash;
+  const audienceProblem = requiredAudience && !form[requiredAudience]
+    ? (requiredAudience === 'forParents' ? 'Lịch họp phụ huynh phải gửi cho phụ huynh học sinh.' : 'Sự kiện loại này phải gửi cho học sinh của lớp.') : '';
   const problems = {
     title: !form.title.trim() ? 'Vui lòng nhập tiêu đề sự kiện.' : '',
-    time: !form.date || !form.start ? 'Chọn ngày và giờ bắt đầu.'
+    time: !form.date || !form.start ? (isTest ? 'Chọn tiết kiểm tra.' : 'Chọn ngày và giờ bắt đầu.')
       : startAt <= now ? 'Thời gian bắt đầu phải sau thời điểm hiện tại.'
         : cls && (form.date > cls.yearEnd || form.date < cls.yearStart) ? `Sự kiện phải nằm trong năm học (${dmy(cls.yearStart)} – ${dmy(cls.yearEnd)}).`
           : form.end && form.end <= form.start ? 'Giờ kết thúc phải sau giờ bắt đầu.' : '',
@@ -260,6 +348,8 @@ export default function CalendarEventFormPage() {
       : form.subjectId !== GENERAL && !subjects.find((s) => String(s.subjectId) === form.subjectId)?.covers
         ? `Bạn không được phân công dạy môn này vào ngày ${dmy(form.date)}.` : '',
     description: form.description.length > DESCRIPTION_MAX ? `Mô tả tối đa ${DESCRIPTION_MAX} ký tự.` : '',
+    rule: ruleProblem,
+    audience: audienceProblem,
   };
   const invalid = Object.values(problems).some(Boolean);
   const noAudience = !form.forStudents && !form.forParents && !form.forSubjectTeachers && form.viewerIds.size === 0;
@@ -276,7 +366,7 @@ export default function CalendarEventFormPage() {
       title: form.title,
       description: form.description,
       startAt,
-      endAt: form.end ? `${form.date}T${form.end}` : null,
+      endAt: form.end && catCode !== 'DEADLINE' ? `${form.date}T${form.end}` : null,
       forStudents: form.forStudents,
       forParents: form.forParents,
       forSubjectTeachers: form.forSubjectTeachers,
@@ -348,11 +438,12 @@ export default function CalendarEventFormPage() {
           </div>
           <div className="cal-field">
             <label htmlFor="ev-subject">Môn học <span className="cal-req">*</span>
-              {cls?.isHomeroom && <span className="cal-hint is-ink">GVCN được tạo sự kiện chung</span>}</label>
+              {isMeeting ? <span className="cal-hint">Họp và sinh hoạt lớp là sự kiện chung của lớp</span>
+                : cls?.isHomeroom && <span className="cal-hint is-ink">GVCN được tạo sự kiện chung</span>}</label>
             <div className="cal-select">
-              <select id="ev-subject" value={form.subjectId} onChange={(e) => set({ subjectId: e.target.value })}>
+              <select id="ev-subject" value={form.subjectId} disabled={isMeeting && cls?.isHomeroom} onChange={(e) => set({ subjectId: e.target.value, ...(isTest ? { start: '', end: '' } : {}) })}>
                 {!form.subjectId && <option value="">— Không có môn —</option>}
-                {cls?.isHomeroom && <option value={GENERAL}>Chung của lớp (không theo môn)</option>}
+                {cls?.isHomeroom && !needsSubject && <option value={GENERAL}>Chung của lớp (không theo môn)</option>}
                 {subjects.map((s) => (
                   <option key={s.subjectId} value={s.subjectId}>{s.name}{s.covers ? '' : ` (phân công ${dmy(s.from)} – ${dmy(s.to)})`}</option>
                 ))}
@@ -361,20 +452,33 @@ export default function CalendarEventFormPage() {
             </div>
             {problems.subject && <p className="field-error">{problems.subject}</p>}
             {fieldError('MSG_EVENT_SUBJECT_NOT_TAUGHT') && <p className="field-error">{fieldError('MSG_EVENT_SUBJECT_NOT_TAUGHT')}</p>}
+            {fieldError('MSG_EVENT_DEADLINE_SUBJECT') && <p className="field-error">{fieldError('MSG_EVENT_DEADLINE_SUBJECT')}</p>}
           </div>
         </div>
 
         <div className="cal-field">
           <span className="cal-label">Loại sự kiện <span className="cal-req">*</span></span>
           <div className="cal-types" role="radiogroup" aria-label="Loại sự kiện">
-            {options.categories.map((c) => (
-              <label key={c.categoryId} className={String(c.categoryId) === form.categoryId ? 'is-on' : undefined}>
-                <input type="radio" name="category" value={c.categoryId} checked={String(c.categoryId) === form.categoryId}
-                  onChange={() => set({ categoryId: String(c.categoryId) })} />
-                <Icon name={styleOf(c.code).icon} size="sm" />{c.name}
-              </label>
-            ))}
+            {options.categories.map((c) => {
+              const locked = MEETINGS.includes(c.code) && !cls?.isHomeroom;
+              const on = String(c.categoryId) === form.categoryId;
+              return (
+                <label key={c.categoryId} className={[on ? 'is-on' : '', locked ? 'is-locked' : ''].filter(Boolean).join(' ') || undefined}
+                  title={locked ? 'Chỉ giáo viên chủ nhiệm của lớp' : undefined}>
+                  <input type="radio" name="category" value={c.categoryId} checked={on} disabled={locked}
+                    onChange={() => set({
+                      categoryId: String(c.categoryId),
+                      ...(c.code === 'TEST' || MEETINGS.includes(c.code) ? { start: '', end: '' } : {}),
+                      ...(c.code === 'DEADLINE' ? { end: '' } : {}),
+                      ...(REQUIRED_AUDIENCE[c.code] ? { [REQUIRED_AUDIENCE[c.code]]: true } : {}),
+                    })} />
+                  <Icon name={locked ? 'lock' : styleOf(c.code).icon} size="sm" />{c.name}
+                </label>
+              );
+            })}
           </div>
+          {!cls?.isHomeroom && <p className="cal-muted cal-small">Họp phụ huynh và sinh hoạt lớp chỉ giáo viên chủ nhiệm tạo.</p>}
+          {fieldError('MSG_EVENT_CATEGORY_HOMEROOM_ONLY') && <p className="field-error">{fieldError('MSG_EVENT_CATEGORY_HOMEROOM_ONLY')}</p>}
         </div>
 
         <div className="cal-field">
@@ -386,26 +490,122 @@ export default function CalendarEventFormPage() {
         </div>
 
         <div className="cal-timebox">
-          <div className="cal-form-row is-three">
+          <div className={`cal-form-row${isTest ? '' : ' is-three'}`}>
             <div className="cal-field">
               <label htmlFor="ev-date">Ngày diễn ra <span className="cal-req">*</span></label>
-              <input id="ev-date" type="date" className="cal-input" value={form.date} min={cls?.yearStart > now.slice(0, 10) ? cls.yearStart : now.slice(0, 10)} max={cls?.yearEnd} onChange={(e) => set({ date: e.target.value })} />
+              <input id="ev-date" type="date" className="cal-input" value={form.date} min={cls?.yearStart > now.slice(0, 10) ? cls.yearStart : now.slice(0, 10)} max={cls?.yearEnd}
+                onChange={(e) => set({ date: e.target.value, ...(isTest || isMeeting ? { start: '', end: '' } : {}) })} />
             </div>
-            <div className="cal-field">
-              <label htmlFor="ev-start">Giờ bắt đầu <span className="cal-req">*</span></label>
-              <input id="ev-start" type="time" className="cal-input" value={form.start} onChange={(e) => set({ start: e.target.value })} />
-            </div>
-            <div className="cal-field">
-              <label htmlFor="ev-end">Giờ kết thúc</label>
-              <input id="ev-end" type="time" className="cal-input" value={form.end} onChange={(e) => set({ end: e.target.value })} />
-            </div>
+            {!isTest && (
+              <>
+                <div className="cal-field">
+                  <label htmlFor="ev-start">{catCode === 'DEADLINE' ? 'Giờ hạn nộp' : 'Giờ bắt đầu'} <span className="cal-req">*</span></label>
+                  <input id="ev-start" type="time" className="cal-input" value={form.start} onChange={(e) => set({ start: e.target.value })} />
+                </div>
+                {catCode !== 'DEADLINE' ? (
+                  <div className="cal-field">
+                    <label htmlFor="ev-end">Giờ kết thúc {isMeeting && <span className="cal-req">*</span>}</label>
+                    <input id="ev-end" type="time" className="cal-input" value={form.end} onChange={(e) => set({ end: e.target.value })} />
+                  </div>
+                ) : <span />}
+              </>
+            )}
           </div>
+
+          {ready && day.schoolEvents?.length > 0 && (
+            <div className="cal-school-note" role="note">
+              <Icon name="campaign" size="sm" />
+              <div>
+                <strong>Ngày {dmy(form.date)} trường có lịch:</strong>
+                <ul>
+                  {day.schoolEvents.map((e) => (
+                    <li key={`${e.title}${e.startDate}`}>
+                      {e.title} ({e.startDate === e.endDate ? (e.start && e.start !== '00:00' ? `${e.start}${e.end ? ` – ${e.end}` : ''}` : 'cả ngày')
+                        : `${dmy(e.startDate)} – ${dmy(e.endDate)}`}{' · '}{e.wholeSchool ? 'toàn trường' : `khối ${e.gradeName}`})
+                    </li>
+                  ))}
+                </ul>
+                <span className="cal-small">Kiểm tra lại trước khi đặt lịch cho lớp.</span>
+              </div>
+            </div>
+          )}
+
+          {isTest && (
+            <div className="cal-slots">
+              <span className="cal-label">Tiết kiểm tra <span className="cal-req">*</span>
+                <span className="cal-hint">Chọn 1 tiết, hoặc thêm tiết liền kề để làm bài 2 tiết</span></span>
+              {!ready ? <p className="cal-muted cal-small">Đang tải thời khoá biểu…</p>
+                : testOptions.length === 0 ? <p className="cal-muted cal-small"><Icon name="event_busy" size="sm" />{longDate(form.date)} lớp {cls?.className} không có tiết {subjectName}.</p>
+                  : (
+                    <div className="cal-chips">
+                      {testOptions.map((l) => (
+                        <button key={l.period} type="button" className={`cal-chip${testPicked.some((x) => x.period === l.period) ? ' is-on' : ''}`}
+                          disabled={!future(l) || !!testTaken(l)} aria-pressed={testPicked.some((x) => x.period === l.period)} onClick={() => pickTest(l)}
+                          title={testTaken(l) ? 'Tiết này lớp đã có lịch kiểm tra' : !future(l) ? 'Tiết đã qua' : undefined}>
+                          Tiết {l.period} ({l.start} – {l.end}){testTaken(l) ? ' · đã có KT' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+              {testOk && <p className="cal-small"><Icon name="schedule" size="sm" />{form.start} – {form.end} · {periodText(testPicked[0].period, testPicked[testPicked.length - 1].period)}</p>}
+            </div>
+          )}
+
+          {isMeeting && cls?.isHomeroom && (
+            <div className="cal-slots">
+              <span className="cal-label">Khung giờ có thể {catCode === 'PARENT_MEETING' ? 'họp' : 'sinh hoạt'}
+                <span className="cal-hint">Bấm để điền giờ; có thể sửa giờ trong khung</span></span>
+              {!ready ? <p className="cal-muted cal-small">Đang tải thời khoá biểu…</p> : (
+                <>
+                  {hdtnLessons.length + day.free.length > 0 ? (
+                    <div className="cal-chips">
+                      {hdtnLessons.map((l) => (
+                        <button key={`h${l.period}`} type="button" className={`cal-chip${form.start === l.start && form.end === l.end ? ' is-on' : ''}`}
+                          onClick={() => set({ start: l.start, end: l.end })}>
+                          Tiết {l.period} ({l.start} – {l.end}) · Tiết HĐTN của lớp
+                        </button>
+                      ))}
+                      {day.free.map((w) => (
+                        <button key={w.start} type="button" className={`cal-chip${form.start === w.start && form.end === w.end ? ' is-on' : ''}`}
+                          onClick={() => set({ start: w.start, end: w.end })}>
+                          {w.start} – {w.end}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="cal-small"><Icon name="event_busy" size="sm" />
+                      <span>Ngày này không còn khung trống.
+                        {day.nextFree.length > 0 && <> Gần nhất:{' '}
+                          {day.nextFree.map((n, i) => (
+                            <span key={n.date}>{i > 0 && ', '}<button type="button" className="cal-link" onClick={() => set({ date: n.date, start: '', end: '' })}>
+                              {longDate(n.date)} (từ {n.start})</button></span>
+                          ))}
+                        </>}
+                      </span>
+                    </p>
+                  )}
+                  <details className="cal-busy">
+                    <summary>Xem các khoảng không chọn được ({busyList.length + 1})</summary>
+                    <ul>
+                      {busyList.map((b) => <li key={b.key}>{b.start}{b.end ? ` – ${b.end}` : ''}{'  '}{b.text}</li>)}
+                      <li>Trước {day.rules.dayFrom} và sau {day.rules.dayTo}: ngoài giờ đặt lịch họp</li>
+                    </ul>
+                  </details>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="cal-timebox-foot">
-            {lesson ? (
+            {!isTest && !isMeeting && (lesson ? (
               <span className="cal-match"><Icon name="check_circle" size="sm" />Khớp lịch học: Tiết {lesson.period} ({lesson.start} – {lesson.end}) · {lesson.subjectName}{lesson.room ? ` · ${lesson.room}` : ''}</span>
-            ) : form.start && isoDate(form.date) ? <span className="cal-muted cal-small">Không trùng tiết học nào của lớp vào giờ này.</span> : null}
+            ) : form.start && ready ? <span className="cal-muted cal-small">Không trùng tiết học nào của lớp vào giờ này.</span> : null)}
             {problems.time && (form.start || form.end) && <span className="field-error">{problems.time}</span>}
+            {!problems.time && problems.rule && (form.start || form.end || (isTest && ready && !testOptions.length)) && <span className="field-error">{problems.rule}</span>}
             {fieldError('MSG_EVENT_TIME') && <span className="field-error">{fieldError('MSG_EVENT_TIME')}</span>}
+            {fieldError('MSG_EVENT_BUSY') && <span className="field-error">{fieldError('MSG_EVENT_BUSY')}</span>}
+            {fieldError('MSG_EVENT_TEST_PERIOD') && <span className="field-error">{fieldError('MSG_EVENT_TEST_PERIOD')}</span>}
+            {fieldError('MSG_EVENT_DUPLICATE') && <span className="field-error">{fieldError('MSG_EVENT_DUPLICATE')}</span>}
           </div>
         </div>
 
@@ -421,8 +621,10 @@ export default function CalendarEventFormPage() {
         <div className="cal-field cal-audience-field">
           <span className="cal-label">Ai được xem <span className="cal-hint">GVCN và bạn luôn thấy sự kiện</span></span>
           <div className="cal-checks">
-            <label><input type="checkbox" checked={form.forStudents} onChange={(e) => set({ forStudents: e.target.checked })} />Học sinh lớp {cls?.className ?? ''}</label>
-            <label><input type="checkbox" checked={form.forParents} onChange={(e) => set({ forParents: e.target.checked })} />Phụ huynh học sinh</label>
+            <label><input type="checkbox" checked={form.forStudents} disabled={requiredAudience === 'forStudents' && form.forStudents}
+              onChange={(e) => set({ forStudents: e.target.checked })} />Học sinh lớp {cls?.className ?? ''}{requiredAudience === 'forStudents' && <span className="cal-hint">bắt buộc</span>}</label>
+            <label><input type="checkbox" checked={form.forParents} disabled={requiredAudience === 'forParents' && form.forParents}
+              onChange={(e) => set({ forParents: e.target.checked })} />Phụ huynh học sinh{requiredAudience === 'forParents' && <span className="cal-hint">bắt buộc</span>}</label>
             <label><input type="checkbox" checked={form.forSubjectTeachers} onChange={(e) => set({ forSubjectTeachers: e.target.checked })} />Giáo viên dạy lớp</label>
           </div>
           <div className="cal-pick-row">
@@ -436,9 +638,12 @@ export default function CalendarEventFormPage() {
             <PeoplePicker classId={form.classId} selected={form.viewerIds} onChange={(s) => set({ viewerIds: s })} onClose={() => setPicking(false)} />
           )}
           {fieldError('MSG_EVENT_VIEWERS') && <p className="field-error">{fieldError('MSG_EVENT_VIEWERS')}</p>}
+          {problems.audience && <p className="field-error">{problems.audience}</p>}
+          {fieldError('MSG_EVENT_AUDIENCE') && <p className="field-error">{fieldError('MSG_EVENT_AUDIENCE')}</p>}
         </div>
 
-        {saveError && !['MSG_EVENT_TITLE', 'MSG_EVENT_TIME', 'MSG_EVENT_VIEWERS', 'MSG_EVENT_SUBJECT_NOT_TAUGHT'].includes(saveError.code) && (
+        {saveError && !['MSG_EVENT_TITLE', 'MSG_EVENT_TIME', 'MSG_EVENT_VIEWERS', 'MSG_EVENT_SUBJECT_NOT_TAUGHT', 'MSG_EVENT_BUSY', 'MSG_EVENT_TEST_PERIOD',
+          'MSG_EVENT_DUPLICATE', 'MSG_EVENT_AUDIENCE', 'MSG_EVENT_DEADLINE_SUBJECT', 'MSG_EVENT_CATEGORY_HOMEROOM_ONLY'].includes(saveError.code) && (
           <div className="notice amber" role="alert"><Icon name="error_outline" />
             <div>
               <p>{errorText(saveError)}</p>
