@@ -59,6 +59,13 @@ export function listQuery(req) {
   return { from: q.from, to: q.to, classId: q.classId ? String(q.classId) : null, childId: q.childId ? String(q.childId) : null };
 }
 
+// GET /class-events/classes/:classId/day?date=YYYY-MM-DD
+export function dayQuery(req) {
+  const date = req.query?.date;
+  if (!isIsoDate(date)) throw badRequest(ERROR_CODES.INVALID_DATE, 'date must be a real date YYYY-MM-DD.', { field: 'date' });
+  return date;
+}
+
 const FIELDS = ['stamp', 'classId', 'subjectId', 'categoryId', 'title', 'description', 'startAt', 'endAt', 'forStudents', 'forParents', 'forSubjectTeachers', 'viewerIds'];
 
 // POST /class-events and PUT /class-events/:eventId (the class of an event never changes).

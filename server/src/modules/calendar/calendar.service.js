@@ -9,7 +9,11 @@
 // School Manager and System Admin do not see class events (permissions.md). Not visible = not found (same answer).
 import { pool, withTransaction } from '../../config/db.js';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/AppError.js';
-import { ERROR_CODES, NOTIFICATION, ROLES, TIME_ZONE } from './calendar.constants.js';
+import { isHomeroomSubject } from '../teacher/teacher.constants.js';
+import {
+  CATEGORY, ERROR_CODES, EVENT_RULES, HOMEROOM_CATEGORIES, NO_OVERLAP_CATEGORIES, NOTIFICATION, OVERLAP_GROUP, REQUIRED_AUDIENCE, ROLES, TIME_ZONE,
+} from './calendar.constants.js';
+import { busyRanges, freeWindows, meetingClash, testLessons, toMin } from './calendar.slots.js';
 
 const conflict = (code, message, details) => new AppError(409, code, message, details);
 const TZ = `'${TIME_ZONE}'`;
@@ -263,9 +267,173 @@ export function people(classId, user) {
   });
 }
 
+// ── Lessons of a day (FE-10 timetable) for the time rules per category ────────────────────────────────────────
+
+// Lessons between two dates of the class, and lessons the homeroom teacher teaches in OTHER classes.
+async function dayLessons(db, { classId, homeroomTeacherId, from, to }) {
+  const { rows } = await db.query(
+    `SELECT to_char(ts.date, 'YYYY-MM-DD') AS "date", t.period_number AS "period",
+            to_char(t.start_time, 'HH24:MI') AS "start", to_char(t.end_time, 'HH24:MI') AS "end",
+            ts.class_id AS "classId", c.class_name AS "className", ts.subject_id AS "subjectId",
+            s.subject_code AS "subjectCode", s.subject_name AS "subjectName", ts.teacher_id AS "teacherId",
+            u.full_name AS "teacherName"
+     FROM timetable_slots ts
+     JOIN time_slots t ON t.slot_id = ts.slot_id
+     JOIN classes c ON c.class_id = ts.class_id
+     JOIN subjects s ON s.subject_id = ts.subject_id
+     LEFT JOIN teachers te ON te.teacher_id = ts.teacher_id LEFT JOIN users u ON u.user_id = te.user_id
+     WHERE ts.date BETWEEN $3::date AND $4::date AND (ts.class_id = $1 OR ts.teacher_id = $2)
+     ORDER BY ts.date, t.period_number`,
+    [classId, homeroomTeacherId, from, to],
+  );
+  const byDay = new Map();
+  for (const r of rows) {
+    const day = byDay.get(r.date) ?? { classLessons: [], teacherLessons: [] };
+    const lesson = { ...r, classId: String(r.classId), subjectId: String(r.subjectId), teacherId: String(r.teacherId),
+      isHomeroomSubject: isHomeroomSubject({ code: r.subjectCode, name: r.subjectName }) };
+    if (lesson.classId === String(classId)) day.classLessons.push(lesson);
+    else day.teacherLessons.push(lesson);
+    byDay.set(r.date, day);
+  }
+  return (date) => byDay.get(date) ?? { classLessons: [], teacherLessons: [] };
+}
+
+const hdtnIds = (lessons) => new Set(lessons.filter((l) => l.isHomeroomSubject).map((l) => l.subjectId));
+
+async function checkCategoryTime(db, { cls, code, input }) {
+  if (![CATEGORY.TEST, ...HOMEROOM_CATEGORIES].includes(code)) return;
+  const date = input.startAt.slice(0, 10);
+  const start = input.startAt.slice(11, 16);
+  const end = input.endAt ? input.endAt.slice(11, 16) : null;
+  const day = (await dayLessons(db, { classId: cls.classId, homeroomTeacherId: cls.homeroomTeacherId, from: date, to: date }))(date);
+
+  if (code === CATEGORY.TEST) {
+    const r = testLessons(day.classLessons, input.subjectId, start, end);
+    if (!r.ok) throw badRequest(ERROR_CODES.TEST_PERIOD, 'A test must take 1 or 2 consecutive lessons of its subject.', { reason: r.reason, max: r.max });
+    return;
+  }
+  if (!end) throw badRequest(ERROR_CODES.BUSY, 'A meeting needs an end time.', { reason: 'END_REQUIRED' });
+  if (toMin(end) - toMin(start) < EVENT_RULES.MEETING_MIN_MINUTES) {
+    throw badRequest(ERROR_CODES.BUSY, 'A meeting lasts at least 15 minutes.', { reason: 'TOO_SHORT', min: EVENT_RULES.MEETING_MIN_MINUTES });
+  }
+  const clash = meetingClash({ code, start, end, classLessons: day.classLessons, teacherLessons: day.teacherLessons, homeroomSubjectIds: hdtnIds(day.classLessons) });
+  if (clash) {
+    const l = clash.lesson;
+    throw badRequest(ERROR_CODES.BUSY, 'The meeting clashes with a lesson.', {
+      reason: clash.reason, from: clash.from, to: clash.to,
+      ...(l ? { lesson: { period: l.period, start: l.start, end: l.end, className: l.className, subjectName: l.subjectName } } : {}),
+    });
+  }
+}
+
+// A second test / meeting of the class overlapping this one (any creator): refused as a duplicate. An event without
+// end time counts as a moment.
+// Titles are left out: the teacher may not be in the audience of that event.
+const OVERLAP_SQL = `SELECT e.event_id AS "eventId", ec.code AS "categoryCode", ec.name AS "categoryName",
+    s.subject_name AS "subjectName", to_char(e.start_at AT TIME ZONE ${TZ}, 'HH24:MI') AS "start",
+    to_char(e.end_at AT TIME ZONE ${TZ}, 'HH24:MI') AS "end"
+  FROM class_events e JOIN event_categories ec ON ec.category_id = e.category_id LEFT JOIN subjects s ON s.subject_id = e.subject_id
+  WHERE e.class_id = $1 AND e.deleted_at IS NULL AND ($2::bigint IS NULL OR e.event_id <> $2)`;
+
+async function checkDuplicate(db, { cls, code, input, eventId }) {
+  if (!NO_OVERLAP_CATEGORIES.includes(code)) return;
+  const { rows } = await db.query(
+    `${OVERLAP_SQL} AND ec.code = ANY($3::text[])
+       AND e.start_at < COALESCE(${FROM_LOCAL('$5')}, ${FROM_LOCAL('$4')} + INTERVAL '1 minute')
+       AND COALESCE(e.end_at, e.start_at + INTERVAL '1 minute') > ${FROM_LOCAL('$4')}
+     ORDER BY e.start_at LIMIT 1`,
+    [cls.classId, eventId, OVERLAP_GROUP[code], input.startAt, input.endAt],
+  );
+  if (rows.length) {
+    const d = rows[0];
+    throw conflict(ERROR_CODES.DUPLICATE, 'The class already has this kind of event at that time.', {
+      category: d.categoryCode, categoryName: d.categoryName, subjectName: d.subjectName, start: d.start, end: d.end,
+    });
+  }
+}
+
+// GET /class-events/classes/:classId/day?date=YYYY-MM-DD – what the form offers for that day (SCR-40 / SCR-42):
+// the class's lessons (test periods, the HĐTN period for a class meeting), the free windows for a meeting, the
+// ranges that cannot be chosen, and – when the day has no free window – the next days that have one.
+export function classDay(classId, date, user) {
+  return guard(async () => {
+    const teacherId = await teacherIdOf(user.userId);
+    if (!teacherId) throw forbidden(ERROR_CODES.CLASS_NOT_ALLOWED, 'You are not a teacher of this class.');
+    const cls = await classInfo(classId);
+    await assertTeacherOfClass(cls, teacherId);
+    const { rows: n } = await pool.query(`SELECT ${LOCAL_TEXT('NOW()')} AS "now"`);
+    const now = n[0].now;
+    const last = new Date(`${date}T00:00:00Z`);
+    last.setUTCDate(last.getUTCDate() + EVENT_RULES.NEXT_FREE_DAYS);
+    const to = last.toISOString().slice(0, 10);
+    const lessonsOf = await dayLessons(pool, { classId: cls.classId, homeroomTeacherId: cls.homeroomTeacherId, from: date, to });
+    const windowsOf = (d) => {
+      if (d < now.slice(0, 10) || d > cls.yearEnd) return [];
+      const { classLessons, teacherLessons } = lessonsOf(d);
+      return freeWindows([...classLessons, ...teacherLessons], { after: d === now.slice(0, 10) ? now.slice(11, 16) : null });
+    };
+    // Tests and meetings of the class that day (any creator) – the form warns before a duplicate is saved.
+    const { rows: events } = await pool.query(
+      `${OVERLAP_SQL} AND ec.code = ANY($3::text[]) AND ${LOCAL_DAY('e.start_at')} = $4::date ORDER BY e.start_at`,
+      [cls.classId, null, NO_OVERLAP_CATEGORIES, date],
+    );
+    // Meetings already planned that day take the homeroom teacher too: not offered as free windows.
+    const meetings = events.filter((e) => OVERLAP_GROUP.PARENT_MEETING.includes(e.categoryCode))
+      .map((e) => ({ start: e.start, end: e.end ?? e.start }));
+    const day = lessonsOf(date);
+    const free = date < now.slice(0, 10) || date > cls.yearEnd ? []
+      : freeWindows([...day.classLessons, ...day.teacherLessons, ...meetings], { after: date === now.slice(0, 10) ? now.slice(11, 16) : null });
+    const nextFree = [];
+    if (!free.length) {
+      for (let i = 1; i <= EVENT_RULES.NEXT_FREE_DAYS && nextFree.length < 2; i += 1) {
+        const d = new Date(`${date}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + i);
+        const iso = d.toISOString().slice(0, 10);
+        const w = windowsOf(iso);
+        if (w.length) nextFree.push({ date: iso, start: w[0].start });
+      }
+    }
+    const strip = ({ classId: _c, teacherId: _t, subjectCode: _s, ...l }) => l;
+    // School calendar dates of that day for the whole school or the class's grade (only a reminder on the form).
+    let schoolEvents = [];
+    try {
+      ({ rows: schoolEvents } = await pool.query(
+        `SELECT se.title, to_char(${LOCAL_DAY('se.start_at')}, 'YYYY-MM-DD') AS "startDate",
+                to_char(${LOCAL_DAY('COALESCE(se.end_at, se.start_at)')}, 'YYYY-MM-DD') AS "endDate",
+                to_char(se.start_at AT TIME ZONE ${TZ}, 'HH24:MI') AS "start", to_char(se.end_at AT TIME ZONE ${TZ}, 'HH24:MI') AS "end",
+                (se.grade_level_id IS NULL) AS "wholeSchool", gl.grade_level_name AS "gradeName"
+         FROM school_events se
+         JOIN classes c ON c.class_id = $1
+         LEFT JOIN grade_levels gl ON gl.grade_level_id = se.grade_level_id
+         WHERE se.deleted_at IS NULL AND se.school_year_id = c.school_year_id
+           AND (se.grade_level_id IS NULL OR se.grade_level_id = c.grade_level_id)
+           AND ${LOCAL_DAY('se.start_at')} <= $2::date AND ${LOCAL_DAY('COALESCE(se.end_at, se.start_at)')} >= $2::date
+         ORDER BY se.start_at`,
+        [cls.classId, date],
+      ));
+    } catch (err) {
+      if (err?.code !== '42P01') throw err; // school_events missing on this database: no reminder
+    }
+    return {
+      date,
+      now,
+      rules: { dayFrom: EVENT_RULES.DAY_FROM, dayTo: EVENT_RULES.DAY_TO, minFreeMinutes: EVENT_RULES.MIN_FREE_MINUTES, testMaxPeriods: EVENT_RULES.TEST_MAX_PERIODS },
+      isHomeroom: cls.homeroomTeacherId === teacherId,
+      classLessons: day.classLessons.map(strip),
+      // Lessons of the homeroom teacher in other classes: shown to the homeroom teacher only (meetings are theirs).
+      teacherLessons: cls.homeroomTeacherId === teacherId ? day.teacherLessons.map(strip) : [],
+      free,
+      busy: busyRanges(day.classLessons, cls.homeroomTeacherId === teacherId ? day.teacherLessons : []),
+      nextFree,
+      events,
+      schoolEvents,
+    };
+  });
+}
+
 // ── UC-78 / UC-79 checks shared by create and update ───────────────────────────────────────────────────────
 
-async function checkEvent(db, { cls, teacherId, input, userId, savedViewerIds = [] }) {
+async function checkEvent(db, { cls, teacherId, input, userId, savedViewerIds = [], timingChanged = true, eventId = null }) {
   if (cls.today > cls.yearEnd) throw conflict(ERROR_CODES.SCHOOL_YEAR_ENDED, 'The school year has ended.');
 
   // Times: in the future and inside the class's school year (compared in SQL, Vietnam time).
@@ -279,8 +447,29 @@ async function checkEvent(db, { cls, teacherId, input, userId, savedViewerIds = 
     throw badRequest(ERROR_CODES.TIME, 'The event must be inside the school year.', { reason: 'OUTSIDE_YEAR', min: cls.yearStart, max: cls.yearEnd });
   }
 
-  const { rows: cat } = await db.query('SELECT 1 FROM event_categories WHERE category_id = $1', [input.categoryId]);
+  const { rows: cat } = await db.query('SELECT code FROM event_categories WHERE category_id = $1', [input.categoryId]);
   if (!cat.length) throw badRequest(ERROR_CODES.CATEGORY, 'Unknown category.');
+  const code = cat[0].code;
+
+  // 30/11/2026 (Dung, proposed – waiting for Quoc): parent meetings and class meetings belong to the class, so only
+  // its homeroom teacher creates them, as general events (no subject).
+  if (HOMEROOM_CATEGORIES.includes(code)) {
+    if (cls.homeroomTeacherId !== teacherId) {
+      throw forbidden(ERROR_CODES.CATEGORY_HOMEROOM_ONLY, 'Only the homeroom teacher creates parent or class meetings.', { category: code });
+    }
+    input.subjectId = null;
+  }
+  if (code === CATEGORY.TEST && !input.subjectId) {
+    throw badRequest(ERROR_CODES.TEST_PERIOD, 'A test belongs to a subject.', { reason: 'NO_SUBJECT' });
+  }
+  if (code === CATEGORY.DEADLINE && !input.subjectId && timingChanged) {
+    throw badRequest(ERROR_CODES.DEADLINE_SUBJECT, 'An assignment deadline belongs to a subject.');
+  }
+  // The people the event is for must be in its audience (a test the students cannot see is a mistake).
+  const required = REQUIRED_AUDIENCE[code];
+  if (required && !input[required]) {
+    throw badRequest(ERROR_CODES.AUDIENCE, 'This kind of event must be shown to its audience.', { required, category: code });
+  }
 
   // Business rules §10: a subject teacher creates events for their own subject; the homeroom teacher can also create
   // general events (no subject).
@@ -294,6 +483,13 @@ async function checkEvent(db, { cls, teacherId, input, userId, savedViewerIds = 
       [cls.classId, input.subjectId, teacherId, input.startAt.slice(0, 10)],
     );
     if (!rows.length) throw forbidden(ERROR_CODES.SUBJECT_NOT_TAUGHT, 'You do not teach this subject in this class on that day.');
+  }
+
+  // Time rules per category (calendar.slots.js). On update they only apply when the category, subject or time
+  // changed, so events saved before 30/11/2026 can still get a new title or audience.
+  if (timingChanged) {
+    await checkCategoryTime(db, { cls, code, input });
+    await checkDuplicate(db, { cls, code, input, eventId });
   }
 
   // People picked one by one must belong to the class (students studying, their parents, the class's teachers, active
@@ -431,7 +627,11 @@ export function updateEvent(eventId, input, user) {
       if (!teacherId) throw forbidden(ERROR_CODES.CLASS_NOT_ALLOWED, 'You are not a teacher of this class.');
       const cls = await classInfo(ev.classId, db);
       const { rows: saved } = await db.query('SELECT user_id AS "id" FROM class_event_viewers WHERE event_id = $1', [eventId]);
-      const viewerIds = await checkEvent(db, { cls, teacherId, input, userId: user.userId, savedViewerIds: saved.map((r) => r.id) });
+      const timingChanged = String(ev.categoryId) !== String(input.categoryId) || String(ev.subjectId ?? '') !== String(input.subjectId ?? '')
+        || ev.startAt !== input.startAt || (ev.endAt ?? null) !== (input.endAt ?? null);
+      const viewerIds = await checkEvent(db, {
+        cls, teacherId, input, userId: user.userId, savedViewerIds: saved.map((r) => r.id), timingChanged, eventId,
+      });
       // Business rules §10: the 1-day reminder is sent again when the time changes.
       await db.query(
         `UPDATE class_events SET subject_id = $2, category_id = $3, title = $4, description = $5,
