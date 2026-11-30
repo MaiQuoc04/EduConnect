@@ -51,6 +51,7 @@ export default function GradeStructurePage() {
   const [copyOpen, setCopyOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false); // a saved structure opens for viewing
 
   useEffect(() => {
     if (!options.data) return;
@@ -77,6 +78,7 @@ export default function GradeStructurePage() {
     if (!semesterId || !gradeLevelId || !subjectId) return;
     let alive = true;
     setDetail(null);
+    setEditing(false);
     getStructure(semesterId, gradeLevelId, subjectId)
       .then((d) => {
         if (!alive) return;
@@ -135,6 +137,7 @@ export default function GradeStructurePage() {
       setType(d.assessmentType ?? 'SCORE');
       setRows(toForm(d.components));
       setRowErrors([]);
+      setEditing(false);
       toast('Đã lưu cấu trúc điểm.');
       loadList();
     } catch (err) {
@@ -165,8 +168,16 @@ export default function GradeStructurePage() {
     }
   }
 
-  // Saved and untouched: the button says so instead of only being dimmed.
-  const saved = Boolean(detail?.components.length) && !dirty;
+  // A saved structure is only shown; "Sửa cấu trúc" opens it. A new one is typed in at once.
+  const configured = Boolean(detail?.components.length);
+  const viewing = readOnly || (configured && !editing);
+
+  function cancelEdit() {
+    setType(detail.assessmentType ?? 'SCORE');
+    setRows(toForm(detail.components));
+    setRowErrors([]);
+    setEditing(false);
+  }
 
   const firstRowError = rowErrors.find((e) => e.index === -1);
 
@@ -239,7 +250,7 @@ export default function GradeStructurePage() {
                     <span className="gtag amber">
                       <Icon name="lock" size="sm" /> Đã có điểm – không sửa được
                     </span>
-                  ) : detail.components.length && dirty ? (
+                  ) : configured && dirty ? (
                     <span className="gtag amber">Chưa lưu thay đổi</span>
                   ) : detail.components.length ? (
                     <span className="gtag green">Đã lưu</span>
@@ -253,7 +264,7 @@ export default function GradeStructurePage() {
 
               <div className="field" style={{ marginBottom: 12 }}>
                 <span className="field-label">Cách đánh giá</span>
-                {readOnly ? (
+                {viewing ? (
                   <span>{TYPE_LABEL[type]}</span>
                 ) : (
                   <div className="tabs" role="radiogroup" aria-label="Cách đánh giá">
@@ -273,14 +284,14 @@ export default function GradeStructurePage() {
                       <th>Thành phần</th>
                       {!comment && <th className="num">Hệ số</th>}
                       <th className="num">{comment ? 'Số lần đánh giá' : 'Số lần điểm'}</th>
-                      {!readOnly && <th aria-label="Xoá" />}
+                      {!viewing && <th aria-label="Xoá" />}
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r, i) => (
                       <tr key={i}>
                         <td>
-                          {readOnly ? (
+                          {viewing ? (
                             r.name
                           ) : (
                             <>
@@ -298,7 +309,7 @@ export default function GradeStructurePage() {
                         </td>
                         {!comment && (
                           <td className="num">
-                            {readOnly ? (
+                            {viewing ? (
                               r.weight
                             ) : (
                               <>
@@ -317,7 +328,7 @@ export default function GradeStructurePage() {
                           </td>
                         )}
                         <td className="num">
-                          {readOnly ? (
+                          {viewing ? (
                             r.scoreCount
                           ) : (
                             <>
@@ -334,7 +345,7 @@ export default function GradeStructurePage() {
                             </>
                           )}
                         </td>
-                        {!readOnly && (
+                        {!viewing && (
                           <td>
                             <button
                               type="button"
@@ -357,35 +368,42 @@ export default function GradeStructurePage() {
               )}
 
               <div className="card-footer">
-                {!readOnly && (
-                  <button
-                    type="button"
-                    className="btn btn-tertiary left"
-                    onClick={() => setRows((rs) => [...rs, { name: '', weight: '1', scoreCount: '1' }])}
-                    disabled={rows.length >= 10}
-                  >
-                    <Icon name="add" size="sm" /> Thêm thành phần
-                  </button>
+                {!viewing && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-tertiary left"
+                      onClick={() => setRows((rs) => [...rs, { name: '', weight: '1', scoreCount: '1' }])}
+                      disabled={rows.length >= 10}
+                    >
+                      <Icon name="add" size="sm" /> Thêm thành phần
+                    </button>
+                    {configured && (
+                      <button type="button" className="btn btn-secondary" onClick={cancelEdit} disabled={saving}>
+                        Huỷ
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-primary" onClick={save} disabled={saving || (configured && !dirty)}>
+                      {saving ? 'Đang lưu…' : 'Lưu cấu trúc'}
+                    </button>
+                  </>
                 )}
-                {!readOnly && detail.components.length > 0 && (
-                  <button type="button" className="btn btn-secondary" onClick={() => setDeleteOpen(true)}>
-                    <Icon name="delete" size="sm" /> Xoá cấu trúc
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setCopyOpen(true)}
-                  disabled={!detail.components.length}
-                  title={detail.components.length ? '' : 'Lưu cấu trúc trước khi sao chép'}
-                >
-                  <Icon name="content_copy" size="sm" /> Sao chép sang…
-                </button>
-                {!readOnly && (
-                  <button type="button" className="btn btn-primary" onClick={save} disabled={saving || saved}>
-                    {saved && <Icon name="check" size="sm" />}
-                    {saving ? 'Đang lưu…' : saved ? 'Đã lưu' : 'Lưu cấu trúc'}
-                  </button>
+                {viewing && configured && (
+                  <>
+                    {!readOnly && (
+                      <button type="button" className="btn btn-secondary left" onClick={() => setDeleteOpen(true)}>
+                        <Icon name="delete" size="sm" /> Xoá cấu trúc
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-secondary" onClick={() => setCopyOpen(true)}>
+                      <Icon name="content_copy" size="sm" /> Sao chép sang…
+                    </button>
+                    {!readOnly && (
+                      <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
+                        <Icon name="edit" size="sm" /> Sửa cấu trúc
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </>
