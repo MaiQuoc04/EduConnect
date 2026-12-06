@@ -9,8 +9,26 @@ export const ENROLLMENT_LABELS = { STUDYING: 'Đang học', TRANSFERRED: 'Đã c
 // year's row STUDYING (promotion = new enrollment), so without this a promoted student showed "Đang học" in two years.
 const YEAR_STATE_LABELS = { UPCOMING: 'Đã xếp lớp', ENDED: 'Đã hoàn thành' };
 
-/** { label, green } of an enrollment status in its year. */
-export function enrollmentLabel(status, yearState) {
+// 07/12/2026 (business-rules §4 "Graduated"): the grade-12 row of a student who graduated. `graduated` comes from the
+// API (graduationOf on the server); the client never works it out itself. Neutral, like "Đã hoàn thành".
+export const GRADUATED_LABEL = 'Đã ra trường';
+
+// 07/12/2026 (business-rules §4, decided by Anh): the UC-140 choice is named "Nghỉ học" (was "Không lên lớp") on SCR-11.
+export const LEAVE_LABEL = 'Nghỉ học';
+
+/**
+ * What recording a student as leaving does, shown before it is confirmed on SCR-11 (choice "Nghỉ học") and SCR-08
+ * ("Ghi nhận nghỉ học"). It takes effect at once (the server's left_at = NOW()), even while School Manager prepares
+ * next year. yearEnded: the class's school year has ended (yearState ENDED from the API): the attendance part is left out.
+ */
+export function leavingNotice(className, yearEnded) {
+  const attendance = yearEnded ? '' : ', học sinh không còn trong danh sách điểm danh từ hôm nay';
+  return `Ghi nhận ngay khi xác nhận: học sinh rời các nhóm của lớp ${className}, phụ huynh rời nhóm chung và nhóm phụ huynh${attendance}. Tài khoản không bị khoá.`;
+}
+
+/** { label, green } of an enrollment status in its year; graduated (from the API) wins over the rest. */
+export function enrollmentLabel(status, yearState, graduated = false) {
+  if (graduated) return { label: GRADUATED_LABEL, green: false };
   if (status !== 'STUDYING') return { label: ENROLLMENT_LABELS[status] ?? status, green: false };
   const label = YEAR_STATE_LABELS[yearState];
   return label ? { label, green: false } : { label: ENROLLMENT_LABELS.STUDYING, green: true };
@@ -24,7 +42,7 @@ export function enrollmentLabel(status, yearState) {
  *   current:         "<enrolled_at> – nay" for the current enrollment only.
  */
 export function enrollmentView(e, isCurrent) {
-  const { label, green } = enrollmentLabel(e.status, e.yearState);
+  const { label, green } = enrollmentLabel(e.status, e.yearState, e.graduated);
   if (e.status !== 'STUDYING') {
     return { label, green, time: e.leftAt ? `${formatDate(e.enrolledAt)} – ${formatDate(e.leftAt)}` : formatDate(e.enrolledAt) };
   }

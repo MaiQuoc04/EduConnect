@@ -51,6 +51,41 @@ export async function resolveSchoolYearId({ schoolYearId, classId } = {}, db = p
   return rows[0]?.school_year_id ?? null;
 }
 
+// --- Graduated students ----------------------------------------------------------------------------------------
+
+/**
+ * Business-rules §4 "Graduated" (Anh, 07/12/2026): a derived state, no column. A student has GRADUATED when their
+ * latest enrollment (by the start_date of its school year) is STUDYING in a class of grade 12, that school year has
+ * ended (end_date < CURRENT_DATE) and they have no enrollment in a later school year. Repeating grade 12 (an
+ * enrollment next year), leaving (DROPPED) or still being in the year means "not graduated"; a transfer inside the
+ * grade-12 year counts the class the student studies in (a year's STUDYING row comes first, as in enrollmentsOfYear).
+ * Graduating is not an action: the end of the school year is enough. The account stays ACTIVE (locking is the
+ * School Manager's choice, UC-101) and parent links stay.
+ *
+ * The ONE place this rule is written: a subquery (no alias) giving one row for a graduated student and none
+ * otherwise. `student` is an SQL expression of the student_id (a column such as s.student_id, or a placeholder).
+ * Columns: enrollment_id, class_id, class_name, school_year_id, year_name, start_date (of the graduation year).
+ * Used as `LEFT JOIN LATERAL ${graduationOf('s.student_id')} g ON TRUE` or `EXISTS (SELECT 1 FROM ... g ...)`.
+ * Soft-deleted classes are ignored, as everywhere in FE-02.
+ */
+export function graduationOf(student) {
+  return `(SELECT last.enrollment_id, last.class_id, last.class_name, last.school_year_id, last.year_name, last.start_date
+     FROM (SELECT ce.enrollment_id, ce.status, c.class_id, c.class_name, gl.grade_level_name,
+                  gsy.school_year_id, gsy.year_name, gsy.start_date, gsy.end_date
+           FROM class_enrollments ce
+           JOIN classes c ON c.class_id = ce.class_id
+           JOIN grade_levels gl ON gl.grade_level_id = c.grade_level_id
+           JOIN school_years gsy ON gsy.school_year_id = c.school_year_id
+           WHERE ce.student_id = ${student} AND c.deleted_at IS NULL
+           ORDER BY gsy.start_date DESC, (ce.status = 'STUDYING') DESC, ce.enrolled_at DESC, ce.enrollment_id DESC
+           LIMIT 1) last
+     WHERE last.status = 'STUDYING' AND last.grade_level_name = '12' AND last.end_date < CURRENT_DATE)`;
+}
+
+// Graduated "as of" school year $1: the graduation year started before that year (a student who left school before
+// the year on screen). Needs the alias g of graduationOf.
+const GRADUATED_BEFORE_YEAR = `g.start_date < (SELECT vy.start_date FROM school_years vy WHERE vy.school_year_id = $1)`;
+
 // --- Enrollments and filters -----------------------------------------------------------------------------------
 
 /**
@@ -138,9 +173,14 @@ const PARENT_COUNT = `(SELECT COUNT(*) FROM student_parents sp WHERE sp.student_
 // without one yet (accounts SA just created) – so a new account is never hidden. 'ASSIGNED' = only students with a
 // class this year, 'UNASSIGNED' = only those without (the old `unassigned=true`). A class or an enrollment status
 // filter needs an enrollment, so it lists assigned students only.
+// Graduated students (business-rules §4, Anh 07/12/2026, graduationOf): graduated before the year listed ($1) means
+// left school, not "to be put in a class": UNASSIGNED leaves them out, ALL lists them AFTER the students with a class
+// (graduated: true, className / schoolYearName = their last grade-12 class and its year), 'GRADUATED' lists only them.
+// Every row has graduated and schoolYearName (null unless graduated).
 export async function listStudents({ q, classId, schoolYearId, status, accountStatus, unassigned, placement, page, pageSize }) {
   const mode = unassigned || placement === 'UNASSIGNED' ? 'UNASSIGNED'
-    : placement === 'ASSIGNED' || classId || status ? 'ASSIGNED' : 'ALL';
+    : placement === 'GRADUATED' ? 'GRADUATED'
+      : placement === 'ASSIGNED' || classId || status ? 'ASSIGNED' : 'ALL';
   const yearId = await resolveSchoolYearId({ schoolYearId, classId });
   if (!yearId) return { items: [], page, pageSize, total: 0 };
 
@@ -153,38 +193,56 @@ export async function listStudents({ q, classId, schoolYearId, status, accountSt
   }
 
   const params = [yearId];
+  const notGraduated = 'FALSE AS graduated, NULL::text AS "schoolYearName"';
   let from;
   let columns;
   let orderBy;
   if (mode === 'UNASSIGNED') {
     // Students with an account but no enrollment in the year. business-rules §3: SA creates accounts first and
     // SM imports classes afterwards (UC-27 needs the accounts to exist), so there is always a period when
-    // students have an account but no class; SM uses this list to see who has not been imported yet.
+    // students have an account but no class; SM uses this list to see who has not been imported yet. Students who
+    // graduated before this year have nothing to be placed in, so they are left out (07/12/2026).
     from = `students s
      JOIN users u ON u.user_id = s.user_id
      WHERE NOT EXISTS (SELECT 1 FROM class_enrollments ce JOIN classes yc ON yc.class_id = ce.class_id
-                       WHERE ce.student_id = s.student_id AND yc.school_year_id = $1 AND yc.deleted_at IS NULL)`;
+                       WHERE ce.student_id = s.student_id AND yc.school_year_id = $1 AND yc.deleted_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM ${graduationOf('s.student_id')} g WHERE ${GRADUATED_BEFORE_YEAR})`;
     columns = `${STUDENT_COLUMNS},
             NULL::bigint AS "classId", NULL::text AS "className", NULL::text AS "gradeLevelName",
             NULL::text AS "trackName", NULL::text AS "enrollmentStatus", u.status AS "accountStatus", ${PARENT_COUNT},
-            ${LIST_YEAR_STATE}`;
+            ${LIST_YEAR_STATE}, ${notGraduated}`;
     orderBy = `${vietnameseNameOrder('u.full_name')}, s.student_id`;
+  } else if (mode === 'GRADUATED') {
+    // Only the students who graduated before the year listed, the latest graduation year first (07/12/2026).
+    from = `students s
+     JOIN users u ON u.user_id = s.user_id
+     JOIN LATERAL ${graduationOf('s.student_id')} g ON ${GRADUATED_BEFORE_YEAR}
+     WHERE TRUE`;
+    columns = `${STUDENT_COLUMNS},
+            NULL::bigint AS "classId", g.class_name AS "className", NULL::text AS "gradeLevelName",
+            NULL::text AS "trackName", NULL::text AS "enrollmentStatus", u.status AS "accountStatus", ${PARENT_COUNT},
+            ${LIST_YEAR_STATE}, TRUE AS graduated, g.year_name AS "schoolYearName"`;
+    orderBy = `g.start_date DESC, g.class_name, ${vietnameseNameOrder('u.full_name')}, s.student_id`;
   } else if (mode === 'ALL') {
     // Every student: the current enrollment of the year when there is one (one row per student, see
     // enrollmentsOfYear), else no class. Students without a class come first: they are the School Manager's
-    // to-do (put them into a class), then the classes in order.
+    // to-do (put them into a class), then the classes in order, then the students who graduated before this year
+    // (no class either, but nothing to do – 07/12/2026).
     from = `students s
      JOIN users u ON u.user_id = s.user_id
      LEFT JOIN ${enrollmentsOfYear(params)} ON e.student_id = s.student_id
      LEFT JOIN classes c ON c.class_id = e.class_id
      LEFT JOIN grade_levels gl ON gl.grade_level_id = c.grade_level_id
      LEFT JOIN class_tracks t ON t.track_id = c.track_id
+     LEFT JOIN LATERAL ${graduationOf('s.student_id')} g ON c.class_id IS NULL AND ${GRADUATED_BEFORE_YEAR}
      WHERE TRUE`;
     columns = `${STUDENT_COLUMNS},
-            c.class_id AS "classId", c.class_name AS "className", gl.grade_level_name AS "gradeLevelName",
+            c.class_id AS "classId", COALESCE(c.class_name, g.class_name) AS "className",
+            gl.grade_level_name AS "gradeLevelName",
             t.track_name AS "trackName", e.status AS "enrollmentStatus", u.status AS "accountStatus", ${PARENT_COUNT},
-            ${LIST_YEAR_STATE}`;
-    orderBy = `(c.class_id IS NOT NULL), c.class_name, ${vietnameseNameOrder('u.full_name')}, s.student_id`;
+            ${LIST_YEAR_STATE}, (g.enrollment_id IS NOT NULL) AS graduated, g.year_name AS "schoolYearName"`;
+    orderBy = `CASE WHEN c.class_id IS NOT NULL THEN 1 WHEN g.enrollment_id IS NOT NULL THEN 2 ELSE 0 END,
+              c.class_name, g.start_date DESC, g.class_name, ${vietnameseNameOrder('u.full_name')}, s.student_id`;
   } else {
     // class_tracks.deleted_at is not filtered: a class keeps showing the type it was created with.
     from = `${enrollmentsOfYear(params, { status })}
@@ -197,7 +255,7 @@ export async function listStudents({ q, classId, schoolYearId, status, accountSt
     columns = `${STUDENT_COLUMNS},
             c.class_id AS "classId", c.class_name AS "className", gl.grade_level_name AS "gradeLevelName",
             t.track_name AS "trackName", e.status AS "enrollmentStatus", u.status AS "accountStatus", ${PARENT_COUNT},
-            ${LIST_YEAR_STATE}`;
+            ${LIST_YEAR_STATE}, ${notGraduated}`;
     orderBy = `c.class_name, ${vietnameseNameOrder('u.full_name')}, s.student_id, e.enrollment_id`;
   }
   const where = buildStudentFilter({ q, classId, accountStatus }, params);
@@ -262,7 +320,8 @@ export async function findCurrentEnrollments(studentIds, db = pool) {
             ce.status, ce.enrolled_at AS "enrolledAt", ce.left_at AS "leftAt",
             sy.school_year_id AS "schoolYearId", sy.year_name AS "schoolYearName",
             sy.start_date AS "schoolYearStart", sy.end_date AS "schoolYearEnd", ${YEAR_STATE} AS "yearState",
-            hu.full_name AS "homeroomTeacherName"
+            hu.full_name AS "homeroomTeacherName",
+            EXISTS (SELECT 1 FROM ${graduationOf('e.student_id')} g WHERE g.enrollment_id = e.enrollment_id) AS graduated
      FROM ${enrollments}
      JOIN class_enrollments ce ON ce.enrollment_id = e.enrollment_id
      JOIN classes c ON c.class_id = e.class_id
@@ -277,6 +336,24 @@ export async function findCurrentEnrollments(studentIds, db = pool) {
   return new Map(rows.map(({ studentId, ...enrollment }) => [studentId, enrollment]));
 }
 
+/**
+ * The last class of each GRADUATED student (graduationOf, business-rules §4, 07/12/2026), for screens that show "Đã
+ * ra trường · 12D1 · 2026–2027" when the student has no class in the current year (FE-14 UC-105).
+ * Returns a Map studentId -> { enrollmentId, classId, className, schoolYearId, schoolYearName }.
+ */
+export async function findGraduations(studentIds, db = pool) {
+  if (!studentIds.length) return new Map();
+  const { rows } = await db.query(
+    `SELECT s.student_id AS "studentId", g.enrollment_id AS "enrollmentId", g.class_id AS "classId",
+            g.class_name AS "className", g.school_year_id AS "schoolYearId", g.year_name AS "schoolYearName"
+     FROM students s
+     JOIN LATERAL ${graduationOf('s.student_id')} g ON TRUE
+     WHERE s.student_id = ANY($1::bigint[])`,
+    [studentIds],
+  );
+  return new Map(rows.map(({ studentId, ...graduation }) => [studentId, graduation]));
+}
+
 export async function getStudentDetail(studentId) {
   const student = await findStudent(studentId);
 
@@ -287,17 +364,21 @@ export async function getStudentDetail(studentId) {
   // new one and a promotion adds a row in the next year (business-rules §4), so a year can have several rows.
   // The nickname is left out: it only means something inside its class (§4) and is shown in currentEnrollment.
   // As in UC-07, class_tracks.deleted_at is not filtered; soft-deleted classes are left out (business-rules §14).
+  // graduated (07/12/2026): true on the grade-12 row of a student who graduated (graduationOf); the client shows
+  // "Đã ra trường" there and does not work it out itself.
   const { rows: enrollmentHistory } = await pool.query(
     `SELECT ce.enrollment_id AS "enrollmentId", sy.school_year_id AS "schoolYearId", sy.year_name AS "schoolYearName",
             c.class_id AS "classId", c.class_name AS "className",
             gl.grade_level_name AS "gradeLevelName", t.track_name AS "trackName", ce.status,
             ce.enrolled_at AS "enrolledAt", ce.left_at AS "leftAt",
-            sy.start_date AS "schoolYearStart", sy.end_date AS "schoolYearEnd", ${YEAR_STATE} AS "yearState"
+            sy.start_date AS "schoolYearStart", sy.end_date AS "schoolYearEnd", ${YEAR_STATE} AS "yearState",
+            (ce.enrollment_id IS NOT DISTINCT FROM g.enrollment_id) AS graduated
      FROM class_enrollments ce
      JOIN classes c ON c.class_id = ce.class_id
      JOIN grade_levels gl ON gl.grade_level_id = c.grade_level_id
      JOIN class_tracks t ON t.track_id = c.track_id
      JOIN school_years sy ON sy.school_year_id = c.school_year_id
+     LEFT JOIN LATERAL ${graduationOf('$1')} g ON TRUE
      WHERE ce.student_id = $1 AND c.deleted_at IS NULL
      ORDER BY sy.start_date DESC, ce.enrolled_at DESC, ce.enrollment_id DESC`,
     [studentId],
@@ -949,6 +1030,9 @@ export const MAX_PROMOTE_STUDENTS = 200;
 // leaving, the same path as dropStudent). A student already enrolled in the destination year needs none. Otherwise
 // MSG_PROMOTE_INCOMPLETE lists the students missing and nothing is written. Before 30/11/2026 a student who was not
 // ticked was simply not sent and stayed STUDYING in the old year with no trace (then looked "Đã hoàn thành").
+// Grade 12 source class (Anh 07/12/2026, business-rules §4 "Graduated"): no decision is required – only the students
+// who stay in grade 12 (groups, into a grade-12 class) or leave (notPromoted) are sent, the others graduate when the
+// year ends (summary.graduating counts them). Nothing sent at all → MSG_PROMOTE_NOTHING. Grades 10 and 11 unchanged.
 //
 // Class groups: students join GENERAL + STUDENT of the new class, their parents GENERAL + PARENT. The old class's
 // memberships of promoted students are NOT closed (no left_at): last year's groups become read only (business-rules
@@ -985,13 +1069,25 @@ export async function promoteStudents(
     // Source class: must exist in the source year. FOR NO KEY UPDATE: a transfer into it (UC-10 takes the target class
     // FOR SHARE) waits until this promotion is saved, so the roster checked below stays the class's roster.
     const { rows: [fromClass] } = await client.query(
-      `SELECT class_id, class_name FROM classes
-       WHERE class_id = $1 AND school_year_id = $2 AND deleted_at IS NULL
-       FOR NO KEY UPDATE`,
+      `SELECT c.class_id, c.class_name, gl.grade_level_name FROM classes c
+       JOIN grade_levels gl ON gl.grade_level_id = c.grade_level_id
+       WHERE c.class_id = $1 AND c.school_year_id = $2 AND c.deleted_at IS NULL
+       FOR NO KEY UPDATE OF c`,
       [fromClassId, fromSchoolYearId],
     );
     if (!fromClass) {
       throw badRequest('MSG_CLASS_NOT_FOUND', 'The source class does not exist in the source school year.', { fromClassId });
+    }
+    // Grade 12 (business-rules §4, Anh 07/12/2026): only the students who stay in grade 12 (groups) or leave
+    // (notPromoted) are sent; everyone else graduates when the year ends – nothing is written for them.
+    const lastGrade = fromClass.grade_level_name === '12';
+    if (!groups.length && !notPromoted.length) {
+      if (lastGrade) {
+        throw badRequest('MSG_PROMOTE_NOTHING',
+          'No student stays in grade 12 or leaves; the others graduate when the school year ends, nothing to save.');
+      }
+      // Grades 10 and 11: the same answer as before 07/12/2026 (it was checked in the controller).
+      throw badRequest('MSG_INVALID_PARAM', 'Invalid value for "groups".', { field: 'groups' });
     }
 
     // Target classes: must exist, not be soft-deleted and belong to the destination year. FOR SHARE: none of them
@@ -1070,10 +1166,10 @@ export async function promoteStudents(
     const enrolledInTargetYear = new Set(targetYearRows.map((row) => row.student_id));
 
     // UC-140: one decision for every STUDYING student of the source class, except those already in the destination
-    // year. Checked before anything is written.
+    // year. Checked before anything is written. Not for grade 12: the students left out graduate (07/12/2026).
     const decided = new Set([...requestedIds, ...notPromotedIds]);
     const undecided = roster.filter((studentId) => !decided.has(studentId) && !enrolledInTargetYear.has(studentId));
-    if (undecided.length) {
+    if (undecided.length && !lastGrade) {
       throw badRequest('MSG_PROMOTE_INCOMPLETE',
         'Every student studying in the source class must be promoted, kept in the same grade or recorded as not promoted.',
         { studentIds: undecided });
@@ -1223,6 +1319,9 @@ export async function promoteStudents(
           promoted: toPromote.length,
           notPromoted: toDrop.length,
           skipped: results.length - toPromote.length - toDrop.length,
+          // Grade 12 only: the STUDYING students of the source class with no decision (they graduate at the end of
+          // the year), counted like the check above (students already in the destination year are not counted).
+          ...(lastGrade && { graduating: undecided.length }),
         },
         results,
         warnings,
@@ -1311,10 +1410,21 @@ function logLeaving(action, { studentId, reason, enrollment }, { actorId = null,
 // UC-140 Record Student Leaving: the student's STUDYING enrollment of schoolYearId (default: the current year,
 // resolveSchoolYearId) becomes DROPPED and the student and parents leave the class groups (recordLeaving).
 // reason (optional, ≤ 255) goes to activity_logs only. Returns { student, enrollment, leftGroups, warnings }.
+// A graduated student's grade-12 row (graduationOf, 07/12/2026) is refused with MSG_STUDENT_GRADUATED: nothing is
+// written or logged. ASSUMPTION: only dropStudent refuses it – promoteStudents' notPromoted still records a grade-12
+// student as leaving in the summer, when the year has ended but the School Manager is deciding who stays.
 export async function dropStudent(studentId, { schoolYearId, reason } = {}, actor = {}) {
   const result = await withTransaction(async (client) => {
     const studentUserId = await lockStudent(client, studentId);
     const yearId = await resolveSchoolYearId({ schoolYearId }, client);
+    const { rows: [graduation] } = await client.query(
+      `SELECT g.class_name FROM ${graduationOf('$1::bigint')} g WHERE g.school_year_id = $2`,
+      [studentId, yearId],
+    );
+    if (graduation) {
+      throw badRequest('MSG_STUDENT_GRADUATED', 'The student graduated in this school year and cannot be recorded as leaving.',
+        { className: graduation.class_name });
+    }
     const { enrollment, leftGroups, warnings } = await recordLeaving(client, { studentId, studentUserId, schoolYearId: yearId });
     return { student: await findStudent(studentId, client), enrollment, leftGroups, warnings };
   });

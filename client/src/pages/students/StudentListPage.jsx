@@ -7,7 +7,7 @@ import { errorText } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import './StudentListPage.css';
 import SchoolAccountButtons from '../admin/SchoolAccountButtons.jsx';
-import { ENROLLMENT_LABELS, enrollmentLabel } from './enrollmentView.js'; // shared with SCR-08 (27/11/2026)
+import { ENROLLMENT_LABELS, GRADUATED_LABEL, enrollmentLabel } from './enrollmentView.js'; // shared with SCR-08 (27/11/2026)
 
 const PAGE_SIZES = [20, 50, 100]; // the API allows at most 100
 const SEARCH_DELAY_MS = 350;
@@ -21,8 +21,12 @@ const number = (n) => n.toLocaleString('vi-VN');
 // FE-13 owner, 26/11/2026: by default every student is listed, with or without a class this year, so an account SA
 // just created is not hidden. "Chưa xếp lớp" is one more choice of the enrollment status select (placement=UNASSIGNED
 // for the API); every real enrollment status means the student has a class.
-const PLACEMENT_LABELS = { ASSIGNED: 'Đã xếp lớp', UNASSIGNED: 'Chưa xếp lớp' };
+// "Đã ra trường" (placement=GRADUATED, 07/12/2026, business-rules §4): students who graduated before the year listed.
+const PLACEMENT_LABELS = { ASSIGNED: 'Đã xếp lớp', UNASSIGNED: 'Chưa xếp lớp', GRADUATED: GRADUATED_LABEL };
 const UNASSIGNED = 'UNASSIGNED';
+const GRADUATED = 'GRADUATED';
+const CLASSLESS = [UNASSIGNED, GRADUATED]; // no class and no enrollment status to filter on (the API refuses them)
+const yearLabel = (name) => String(name ?? '').replace('-', '–');
 
 // Filters live in the URL (?q=&classId=&status=&accountStatus=&placement=&schoolYearId=&page=&pageSize=), so a
 // refresh or a shared link shows the same list. Values the API would reject are dropped here. An old link with
@@ -31,7 +35,7 @@ function readFilters(sp) {
   const id = (key) => (/^\d+$/.test(sp.get(key) ?? '') ? sp.get(key) : '');
   const oneOf = (key, allowed) => (allowed.includes(sp.get(key)) ? sp.get(key) : '');
   const placement = sp.get('unassigned') === 'true' ? 'UNASSIGNED' : oneOf('placement', Object.keys(PLACEMENT_LABELS));
-  const unassigned = placement === 'UNASSIGNED';
+  const unassigned = CLASSLESS.includes(placement);
   const page = Number(sp.get('page'));
   const pageSize = Number(sp.get('pageSize'));
   return {
@@ -87,7 +91,18 @@ function ParentCount({ count }) {
 // 27/11/2026 (business-rules §4, display only): a STUDYING row of a year not started yet / already ended (yearState of
 // the year listed, from the API) is labelled "Đã xếp lớp" / "Đã hoàn thành"; "Đang học" in the current year shows
 // no chip, as before. The status filter keeps its meaning (status=STUDYING).
+// Graduated (07/12/2026, from the API): "Đã ra trường" + "12D1 · 2026–2027" instead of "Chưa xếp lớp", neutral.
 function ClassCell({ student }) {
+  if (!student.classId && student.graduated) {
+    return (
+      <div className="student-list-class">
+        <span className="chip">{GRADUATED_LABEL}</span>
+        <span className="caption muted">
+          {student.className} · {yearLabel(student.schoolYearName)}
+        </span>
+      </div>
+    );
+  }
   if (!student.classId) return <span className="muted">Chưa xếp lớp</span>;
   const { label, green } = enrollmentLabel(student.enrollmentStatus, student.yearState);
   return (
@@ -240,7 +255,7 @@ export default function StudentListPage() {
             className="input"
             value={filters.classId}
             onChange={(e) => updateFilters({ classId: e.target.value })}
-            disabled={filters.placement === 'UNASSIGNED'}
+            disabled={CLASSLESS.includes(filters.placement)}
             aria-label="Lớp"
           >
             <option value="">Tất cả các lớp</option>
@@ -262,11 +277,11 @@ export default function StudentListPage() {
               accounts, SM puts them into classes later) clears the class filter: the API rejects them together. */}
           <select
             className="input"
-            value={filters.placement === UNASSIGNED ? UNASSIGNED : filters.status}
+            value={CLASSLESS.includes(filters.placement) ? filters.placement : filters.status}
             onChange={(e) =>
               updateFilters(
-                e.target.value === UNASSIGNED
-                  ? { placement: UNASSIGNED, unassigned: '', status: '', classId: '' }
+                CLASSLESS.includes(e.target.value)
+                  ? { placement: e.target.value, unassigned: '', status: '', classId: '' }
                   : { status: e.target.value, placement: '', unassigned: '' },
               )
             }
@@ -279,6 +294,7 @@ export default function StudentListPage() {
               </option>
             ))}
             <option value={UNASSIGNED}>{PLACEMENT_LABELS.UNASSIGNED}</option>
+            <option value={GRADUATED}>{PLACEMENT_LABELS.GRADUATED}</option>
           </select>
           <select
             className="input"

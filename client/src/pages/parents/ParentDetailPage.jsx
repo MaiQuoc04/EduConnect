@@ -5,7 +5,7 @@ import Avatar from '../../components/Avatar.jsx';
 import Icon from '../../components/Icon.jsx';
 import { errorText, GENDER_LABELS, RELATIONSHIP_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
-import { enrollmentLabel } from '../students/enrollmentView.js'; // FE-02 rule, shared (27/11/2026)
+import { GRADUATED_LABEL, enrollmentLabel } from '../students/enrollmentView.js'; // FE-02 rule, shared (27/11/2026)
 import { clearHandedOverParentDetail, peekHandedOverParentDetail } from './parentHandoff.js';
 import './ParentDetailPage.css';
 import SchoolAccountCard from '../admin/SchoolAccountCard.jsx';
@@ -150,9 +150,14 @@ function ChildCard({ child }) {
               {child.className} · Khối {child.gradeLevelName}
               {/* 27/11/2026 (business-rules §4, display only): a STUDYING class of a year not started yet / ended reads
                   "Đã xếp lớp" / "Đã hoàn thành"; studying in the current year shows no chip, as before. */}
-              {child.enrollmentStatus && !enrollmentLabel(child.enrollmentStatus, child.yearState).green && (
-                <span className="chip">{enrollmentLabel(child.enrollmentStatus, child.yearState).label}</span>
+              {child.enrollmentStatus && !enrollmentLabel(child.enrollmentStatus, child.yearState, child.graduated).green && (
+                <span className="chip">{enrollmentLabel(child.enrollmentStatus, child.yearState, child.graduated).label}</span>
               )}
+            </dd>
+          ) : child.graduated ? (
+            // 07/12/2026 (business-rules §4): no class this year because the child graduated – last class and year.
+            <dd>
+              <span className="chip">{GRADUATED_LABEL}</span> {child.className} · {yearLabel(child.schoolYearName)}
             </dd>
           ) : (
             <dd className="muted">Chưa xếp lớp</dd>

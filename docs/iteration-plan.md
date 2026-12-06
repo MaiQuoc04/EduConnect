@@ -29,6 +29,34 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Graduated students (FE-02 / FE-14, Anh, 07/12/2026, decided by Anh, branch `feature/fe-02-enrollment-drop`, NOT
+  merged, no DB change, no new endpoint):** a student whose latest enrollment is `STUDYING` in grade 12 of an ended year
+  with nothing after it has **graduated** (derived, business-rules §4; one SQL fragment `graduationOf` in
+  `students.service.js`). UC-11 from a grade-12 class: nobody chosen beforehand, only "Ở lại lớp 12" / "Không lên lớp",
+  the rest graduate (`summary.graduating`), nothing chosen → `MSG_PROMOTE_NOTHING`; grades 10 / 11 unchanged
+  (`MSG_PROMOTE_INCOMPLETE`; an empty request still `MSG_INVALID_PARAM`, now answered by the service). UC-07
+  `placement=GRADUATED`, `UNASSIGNED` leaves graduates out, the default list shows them after the students with a class
+  (`graduated`, `className`, `schoolYearName`). UC-08 history / UC-105 children / `findCurrentEnrollments` return
+  `graduated`; UC-140 `dropStudent` refuses a graduate's row (`MSG_STUDENT_GRADUATED`). Client: SCR-07, SCR-08, SCR-10,
+  SCR-11, link-child dialog. Docs: business-rules §4, UC-07 / UC-11, SCR-7 / 8 / 11. On the local test DB: server
+  `npm test` 268/269 – the 1 failure is `classes/classSize.test.js` (FE-04), which loads `config/env.js` without the
+  local DB helper and stops at "Missing environment variable DB_HOST" when no `.env` is read; with the local DB
+  variables it passes 11/11. Client build passes. **Khanh (FE-04, not changed):** creating / importing a class with a
+  graduated student still says "use promotion" (`ROW_STUDENT_PREVIOUS_YEAR` treats every STUDYING student of the
+  previous year alike); a graduate coming back would need that rule to use `graduationOf`. `docs/use-cases.md` has no
+  UC-140 row yet (the code uses UC-140 since 30/11/2026) – the lead to add it.
+- **"Nghỉ học" on the promotion screen (FE-02, Anh, 07/12/2026, decided by Anh, same branch, NOT merged; client, docs
+  only – no server, API or DB change):** on SCR-11 the UC-140 choice "Không lên lớp" is now "Nghỉ học" in every grade
+  (row choice, count line, confirmation, result, rules box; internal values `LEAVE` / `notPromoted` / `DROPPED`
+  unchanged). A "Nghỉ học" row shows under its reason field that it takes effect as soon as it is confirmed (groups
+  left, off the attendance list from today – left out when the source year has ended, `yearState`; account not
+  locked); the SCR-08 "Ghi nhận nghỉ học" dialog uses the same sentence (`leavingNotice` in `enrollmentView.js`).
+  Grade 12: a fixed hint "trượt tốt nghiệp → Ở lại lớp 12". The confirmation lists the students leaving today (up to
+  10 names) in a paragraph of its own. Also fixed: the "already in the destination year" hint of SCR-11 counted a
+  graduated student's old grade-12 class (the UC-07 list returns it since the change above), so graduates could not be
+  chosen. Docs: business-rules §4, UC-11, SCR-8 / SCR-11 (no UC-140 row to change, see above). Local DB: server
+  `npm test` 279/279, client build passes, SCR-11 checked in a browser for 11D1 (2026-2027) and 12X1 (2025-2026).
+
 - **FE-11 and FE-10 merged into `develop` (30/11/2026, lead):** `feature/fe-11-grade-management` (Linh, 2 commits:
   delete a grade structure that has no grades – `DELETE /grades/structures/:semesterId/:gradeLevelId/:subjectId`, hard
   delete of `grade_components` under the save lock, `MSG_STRUCTURE_LOCKED` / `MSG_STRUCTURE_EMPTY`; a saved structure

@@ -196,6 +196,33 @@ Boundaries that are easy to get wrong:
     with a message to use promotion.
   - **Leaving the school:** no separate use case. The account is **locked** (UC-101; accounts are never deleted,
     §3). Coming back during the same year: unlock; coming back in a later year: added as above.
+  - **Graduated (đã ra trường; decided by Anh 07/12/2026):** a **derived state**, no column, no CHECK or schema change.
+    A student has graduated when their latest enrollment (by the `start_date` of its school year) is `STUDYING` in a
+    class of **grade 12**, that school year **has ended** (`end_date` < today) and they have **no enrollment in a later
+    school year**. Not graduated: a student who repeats grade 12 (an enrollment next year), a student recorded as
+    leaving (`DROPPED`); a student who transferred inside the grade-12 year counts the class they study in. There is
+    **no graduation action**: the end of the school year is enough. The account stays **ACTIVE** and parent links stay;
+    locking it is the School Manager's choice (leaving the school, UC-101). Written once in the server
+    (`students.service.js` `graduationOf`); the API returns `graduated: true` and the client never works it out.
+    - **Promotion from a grade-12 class (UC-11 / UC-140):** nobody is chosen beforehand and no decision is required for
+      every student: the School Manager only picks the students who **stay in grade 12** (into a grade-12 class of the
+      next year) or **do not continue** (recorded as leaving, reason optional); everyone left out graduates when the
+      year ends and nothing is written for them (`summary.graduating` counts them). Nothing chosen at all → refused
+      (`MSG_PROMOTE_NOTHING`). Every other promotion check is unchanged; grades 10 and 11 still need one decision per
+      student (`MSG_PROMOTE_INCOMPLETE`).
+    - **"Nghỉ học" on the promotion screen (Anh, 07/12/2026; wording only, server unchanged):** the UC-140 choice of
+      UC-11 is named "Nghỉ học" (was "Không lên lớp") in every grade. It takes effect **as soon as it is confirmed**
+      (`left_at = NOW()` in the source year), not from next year: the student leaves the class groups (teams
+      included), the parents leave the general and parent groups, the student is off the attendance list from that
+      day; the account is not locked. SCR-11 and SCR-08 say so before confirming. A grade-12 student who failed the
+      graduation exam and repeats is "Ở lại lớp 12", never "Nghỉ học" (only for students who quit or move school).
+    - **Student list (UC-07):** a student who graduated before the school year listed is not "without a class"
+      (placement `UNASSIGNED` leaves them out); the default list shows them after the students with a class with
+      “Đã ra trường · 12D1 · 2026–2027”; placement `GRADUATED` lists only them.
+    - **Class history (UC-08, UC-105):** the grade-12 row of a graduated student reads “Đã ra trường” instead of
+      “Đã hoàn thành”. It cannot be recorded as leaving (UC-140 `MSG_STUDENT_GRADUATED`, nothing written or logged).
+      ASSUMPTION (07/12/2026): a grade-12 student can still be recorded as not promoted through UC-11 after the year
+      ended (the summer before the next year), since that is when the School Manager decides who stays.
 - **Students** (FE-02, agreed 03/11/2026): date of birth gives an age of 10–30 today; SM updates name, date of
   birth, gender and **address** (`users.address`) in UC-09; username / email / phone stay System Admin only. A
   locked parent account can be linked; two parents with the same relationship are allowed (max 2 parents, §3).

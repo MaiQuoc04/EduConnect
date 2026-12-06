@@ -57,17 +57,19 @@ export async function list(req, res) {
     schoolYearId: optionalInt(query, 'schoolYearId'),
     status: optionalEnum(query, 'status', ENROLLMENT_STATUSES),
     accountStatus: optionalEnum(query, 'accountStatus', ACCOUNT_STATUSES),
-    // placement = ASSIGNED | UNASSIGNED (default: every student, see listStudents). unassigned=true is the older
-    // spelling of placement=UNASSIGNED and still accepted.
-    placement: optionalEnum(query, 'placement', ['ASSIGNED', 'UNASSIGNED']),
+    // placement = ASSIGNED | UNASSIGNED | GRADUATED (default: every student, see listStudents). unassigned=true is
+    // the older spelling of placement=UNASSIGNED and still accepted. GRADUATED (07/12/2026): only the students who
+    // graduated before the year listed (business-rules §4).
+    placement: optionalEnum(query, 'placement', ['ASSIGNED', 'UNASSIGNED', 'GRADUATED']),
     unassigned: optionalBoolean(query, 'unassigned'),
     page: optionalInt(query, 'page', { fallback: 1 }),
     pageSize: optionalInt(query, 'pageSize', { max: MAX_PAGE_SIZE, fallback: DEFAULT_PAGE_SIZE }),
   };
-  // Students without a class have neither a class nor an enrollment status to filter on.
+  // Students without a class (and graduated students) have neither a class nor an enrollment status to filter on.
   if (filters.unassigned) filters.placement = 'UNASSIGNED';
-  if (filters.placement === 'UNASSIGNED' && filters.classId) throw invalid('classId');
-  if (filters.placement === 'UNASSIGNED' && filters.status) throw invalid('status');
+  const classless = filters.placement === 'UNASSIGNED' || filters.placement === 'GRADUATED';
+  if (classless && filters.classId) throw invalid('classId');
+  if (classless && filters.status) throw invalid('status');
   res.json(await studentsService.listStudents(filters));
 }
 
@@ -259,6 +261,7 @@ function rejectUnknownKeys(object, allowed) {
 // The whole body is checked here before the DB is touched; per-student problems are SKIPPED results (service).
 // UC-140 (30/11/2026): fromClassId is required and every STUDYING student of that class is either in groups (promoted
 // / repeating) or in notPromoted ([{ studentId, reason? }], recorded as leaving) – the service checks the class roster.
+// Grade 12 source class (07/12/2026): only the students who stay or leave are sent; the others graduate.
 export async function promote(req, res) {
   const body = req.body ?? {};
   if (!isPlainObject(body)) {
@@ -275,8 +278,10 @@ export async function promote(req, res) {
       'The destination school year must differ from the source school year. Use transfer (UC-10) within a year.');
   }
   if (!Array.isArray(notPromoted)) throw invalid('notPromoted');
-  // groups may be empty when every student of the class is recorded as not promoted (rare, but valid).
-  if (!Array.isArray(groups) || (groups.length === 0 && notPromoted.length === 0)) throw invalid('groups');
+  // groups may be empty when every student of the class is recorded as not promoted (rare, but valid). groups and
+  // notPromoted both empty is answered by the service (07/12/2026), which knows the source class's grade: grade 12 →
+  // MSG_PROMOTE_NOTHING, grades 10 and 11 → MSG_INVALID_PARAM (field groups) as before.
+  if (!Array.isArray(groups)) throw invalid('groups');
   const confirmOverWarning = confirmFlag(body.confirmOverWarning);
 
   const seen = new Set();

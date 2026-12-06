@@ -22,6 +22,34 @@
 .promote-students-fieldset,
 .promote-students-step { grid-template-columns: minmax(0, 1fr); }
 .promote-students-main { display: grid; gap: 24px; min-width: 0; }
+/* 07/12/2026: one column on the promotion tab only (the transfer tab keeps its 2/3 + 1/3 grid). Two classes, because
+   TransferStudentPage.css is loaded after this file. */
+.transfer-student-grid.promote-students-layout { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- rules: closed <details> above step 1 ---------- */
+.promote-students .promote-students-rules { padding: 0; }
+.promote-students-rules > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 20px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+.promote-students-rules > summary::-webkit-details-marker { display: none; }
+.promote-students-rules > summary:focus-visible { outline: 2px solid var(--ink-400); outline-offset: -2px; }
+.promote-students-rules > summary:hover .transfer-student-rules-title { color: var(--ink-700); }
+.promote-students .promote-students-rules .transfer-student-rules-title { margin: 0; }
+.promote-students-rules-gist { flex: 1 1 320px; min-width: 0; }
+.promote-students-rules-chevron { margin-left: auto; color: var(--graphite-500); transition: transform 0.15s; }
+.promote-students-rules[open] .promote-students-rules-chevron { transform: rotate(180deg); }
+.promote-students .promote-students-rules ul { gap: 6px 32px; margin: 0; padding: 4px 20px 16px 38px; border-top: 1px solid var(--graphite-100); padding-top: 12px; }
+@media (min-width: 900px) {
+  .promote-students .promote-students-rules ul { display: block; columns: 2; column-gap: 40px; }
+  .promote-students .promote-students-rules li { break-inside: avoid; margin-bottom: 6px; }
+}
 
 /* ---------- banner (design: margin rule + stamp) ---------- */
 .promote-students .promote-students-banner {
@@ -94,12 +122,22 @@
 .promote-students-check input:disabled { cursor: not-allowed; }
 .promote-students .table tr.is-ticked td { background: var(--ink-50); }
 .promote-students .table tr.is-locked td { background: var(--graphite-50); color: var(--graphite-500); }
-.promote-students-name { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+/* 07/12/2026: a long name wraps (min 160px) instead of widening the table. */
+.promote-students-name { display: flex; align-items: center; gap: 8px; min-width: 160px; font-weight: 600; }
+.promote-students-name .avatar { flex: none; }
+/* Status column as narrow as its content; the pills never wrap, a caption beside one may. */
+.promote-students .table .pill { white-space: nowrap; }
+.promote-students .table .promote-students-status-cell { width: 1%; }
+.promote-students-status-cell .promote-students-status { min-width: 180px; }
+/* Decision column: the two choices, then the reason of "Nghỉ học" under them, as wide as the cell. */
+.promote-students .table .promote-students-decision-cell { width: 1%; }
+.promote-students .table td.promote-students-decision-cell { padding-top: 8px; padding-bottom: 8px; }
+.promote-students-decision-cell .promote-students-reason { display: block; width: 100%; margin-top: 6px; }
 .promote-students-name .avatar.square { border-radius: 4px; }
 .promote-students-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.promote-students .promote-students-group-select { height: 36px; width: auto; min-width: 160px; padding-right: 28px; cursor: pointer; }
+.promote-students .promote-students-group-select { height: 36px; width: auto; min-width: 180px; padding-right: 28px; cursor: pointer; }
 
-/* UC-140 (30/11/2026): one decision per student – two segmented radio choices; the reason field of "Không lên lớp". */
+/* UC-140 (30/11/2026): one decision per student – two segmented radio choices; the reason field of "Nghỉ học". */
 .promote-students-count.is-missing { color: var(--amber); }
 .promote-students-decision { display: inline-flex; padding: 2px; border-radius: var(--radius-control); background: var(--graphite-100); }
 .promote-students-decision label {
@@ -119,7 +157,18 @@
 .promote-students-decision label.active { background: var(--white); color: var(--ink-700); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 27, 25, 0.08); }
 .promote-students-decision label.active.leave { color: var(--graphite-900); }
 .promote-students-decision label:has(input:focus-visible) { outline: 2px solid var(--ink-600); outline-offset: 1px; }
-.promote-students .promote-students-reason { height: 36px; min-width: 200px; }
+.promote-students .promote-students-reason { height: 36px; min-width: 0; }
+/* 07/12/2026: the "Nghỉ học" notice under the reason field (it takes effect at once). */
+.promote-students .table tr.promote-students-leave-row td { height: auto; padding-top: 0; padding-bottom: 10px; border-top: 0; }
+.promote-students-leave-row p {
+  position: sticky;
+  left: 16px;
+  max-width: 720px;
+  margin: 0;
+  white-space: normal;
+}
+.promote-students-dialog-leaving p { margin: 0 0 4px; }
+.promote-students-dialog-leaving p:last-child { margin-bottom: 0; }
 .promote-students .table tr.is-leaving td { background: var(--graphite-50); }
 .promote-students .table tr.is-undecided td { background: var(--amber-bg); }
 .promote-students .table tr.is-undecided td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
@@ -236,4 +285,20 @@
   /* The result's two buttons have long labels: one per line instead of two half-width ones. */
   .promote-students .promote-students-result .transfer-student-buttons { flex-direction: column; }
   .promote-students .promote-students-result .transfer-student-buttons .btn { flex: none; width: 100%; }
+  /* 07/12/2026: on a phone the sticky name column took half of the table box, so the decision buttons were never
+     fully visible. Narrower sticky name (no avatar), the two choices stacked, a line marking the sticky edge. */
+  .promote-students .promote-students-form .table { min-width: 0; } /* columns at their content width, not stretched to 640px */
+  .promote-students-name { min-width: 96px; }
+  .promote-students-name .avatar { display: none; }
+  .promote-students .table .sticky { box-shadow: inset -1px 0 0 var(--graphite-200); }
+  .promote-students-decision { display: flex; flex-direction: column; align-items: stretch; }
+  .promote-students .promote-students-decision label { min-height: 44px; }
+  /* The "Nghỉ học" notice stays inside the visible part of the table box while it scrolls sideways. */
+  .promote-students-leave-row p { max-width: calc(100vw - 96px); }
+}
+
+/* 07/12/2026 (business-rules §4 "Graduated"): why "Lên lớp" is off for a grade-12 class with nobody chosen. */
+.promote-students-nothing {
+  margin: 0;
+  text-align: right;
 }

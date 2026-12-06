@@ -155,7 +155,7 @@ export default function LinkChildDialog({ open, parent, linkedStudentIds, onClos
                 <p className="strong">{selected.fullName}</p>
                 <p className="caption muted">
                   <span className="mono">{selected.studentCode}</span>
-                  {selected.className && ` · Lớp ${selected.className}`}
+                  {selected.className && (selected.graduated ? ` · Đã ra trường · ${selected.className}` : ` · Lớp ${selected.className}`)}
                   {` · ${selected.parentCount ?? 0}/${MAX_PARENTS} phụ huynh`}
                 </p>
               </div>
@@ -204,7 +204,8 @@ export default function LinkChildDialog({ open, parent, linkedStudentIds, onClos
                             <span className="strong">{s.fullName}</span>
                             <span className="caption muted">
                               <span className="mono">{s.studentCode}</span>
-                              {s.className && ` · Lớp ${s.className}`}
+                              {/* 07/12/2026: a graduated student shows "Đã ra trường · 12D1", not a current class. */}
+                              {s.className && (s.graduated ? ` · Đã ra trường · ${s.className}` : ` · Lớp ${s.className}`)}
                               {' · '}
                               {reason || `${s.parentCount ?? 0}/${MAX_PARENTS} phụ huynh`}
                             </span>

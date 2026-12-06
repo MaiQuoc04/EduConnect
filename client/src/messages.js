@@ -207,9 +207,13 @@ const ERROR_MESSAGES = {
   MSG_DUPLICATE_STUDENT_IN_REQUEST: 'Có học sinh được chọn nhiều lần. Mỗi học sinh chỉ thuộc một lớp đích.',
   MSG_TOO_MANY_STUDENTS: ({ max } = {}) => `Mỗi lần chỉ xử lý tối đa ${max ?? 200} học sinh.`,
   // UC-140 Record / Undo Student Leaving (30/11/2026)
-  MSG_PROMOTE_INCOMPLETE: 'Còn học sinh chưa được chọn lên lớp, lưu ban hay không lên lớp. Vui lòng chọn đủ cho cả lớp.',
+  MSG_PROMOTE_INCOMPLETE: 'Còn học sinh chưa được chọn lên lớp, lưu ban hay nghỉ học. Vui lòng chọn đủ cho cả lớp.',
   MSG_ENROLLMENT_NOT_DROPPED: 'Học sinh này không ở trạng thái đã nghỉ học.',
   MSG_ALREADY_STUDYING: 'Học sinh đang học ở lớp khác trong năm học này. Không thể khôi phục.',
+  // Graduated students (business-rules §4, 07/12/2026)
+  MSG_STUDENT_GRADUATED: 'Học sinh đã ra trường sau năm học này, không ghi nhận nghỉ học được.',
+  MSG_PROMOTE_NOTHING:
+    'Chưa có học sinh nào ở lại lớp 12 hoặc nghỉ học. Học sinh không được chọn sẽ được ghi nhận ra trường khi năm học kết thúc.',
   SKIP_NO_ACTIVE_ENROLLMENT: 'Học sinh không còn theo học lớp nào trong năm học nguồn.',
   SKIP_ALREADY_ENROLLED: 'Học sinh đã được xếp lớp trong năm học đích.',
   SKIP_STUDENT_NOT_FOUND: 'Không tìm thấy học sinh.',
