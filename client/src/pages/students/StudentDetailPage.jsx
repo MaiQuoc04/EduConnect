@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, GENDER_LABELS, RELATIONSHIP_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import { clearHandedOverDetail, peekHandedOverDetail } from './detailHandoff.js';
-import { ENROLLMENT_LABELS, enrollmentView } from './enrollmentView.js';
+import { ENROLLMENT_LABELS, GRADUATED_LABEL, enrollmentView, leavingNotice } from './enrollmentView.js';
 import './StudentDetailPage.css';
 import SchoolAccountCard from '../admin/SchoolAccountCard.jsx';
 
@@ -243,6 +243,12 @@ function LeaveDialog({ mode, enrollment, studentId, studentName, onCancel, onDon
             </span>
           </div>
         )}
+        {drop && (
+          <div className="notice">
+            <Icon name="schedule" size="sm" />
+            <p>{leavingNotice(enrollment.className, enrollment.yearState === 'ENDED')}</p>
+          </div>
+        )}
         {error && (
           <div className="form-error" role="alert">
             <Icon name="error" size="sm" />
@@ -267,15 +273,18 @@ function LeaveDialog({ mode, enrollment, studentId, studentName, onCancel, onDon
 // has a class in – an older STUDYING row is the history kept by a promotion (business-rules §4), not a class the student
 // still has to leave. ASSUMPTION (UI only; the server accepts any STUDYING row of a year). "Huỷ ghi nhận": every
 // DROPPED row; the server refuses it while the student studies in another class of that year (MSG_ALREADY_STUDYING).
+// 07/12/2026: no "Ghi nhận nghỉ học" on the grade-12 row of a graduated student (graduated, from the API); the server
+// refuses it too (MSG_STUDENT_GRADUATED).
 function leaveActionOf(e, history) {
   if (e.status === 'DROPPED') return 'restore';
-  if (e.status !== 'STUDYING') return null;
+  if (e.status !== 'STUDYING' || e.graduated) return null;
   return history.some((other) => other.schoolYearStart > e.schoolYearStart) ? null : 'drop';
 }
 
 // Class history, newest first. A transfer leaves a TRANSFERRED row next to the new one (business-rules §4), so one
 // school year can have several entries; they are not merged. onLeaveAction(mode, enrollment): UC-140 buttons.
 function ClassTimeline({ current, history, onLeaveAction }) {
+  const graduation = history.find((e) => e.graduated); // 07/12/2026, from the API
   return (
     <section className="card card-outline student-detail-timeline">
       <h2 className="card-title title-sm">
@@ -283,7 +292,15 @@ function ClassTimeline({ current, history, onLeaveAction }) {
         Quá trình học
         <span className="aside caption">THPT</span>
       </h2>
-      {!current && (
+      {!current && graduation && (
+        <div className="notice">
+          <Icon name="school" />
+          <p>
+            Học sinh đã ra trường sau năm học {yearLabel(graduation.schoolYearName)} (lớp {graduation.className}).
+          </p>
+        </div>
+      )}
+      {!current && !graduation && (
         <div className="notice">
           <Icon name="info" />
           <p>Học sinh chưa được xếp lớp trong năm học này.</p>
@@ -610,6 +627,8 @@ export default function StudentDetailPage() {
             <h2 className="title-md">{student.fullName}</h2>
             {current ? (
               <span className="chip ink">{current.className}</span>
+            ) : enrollmentHistory.some((e) => e.graduated) ? (
+              <span className="chip">{GRADUATED_LABEL}</span>
             ) : (
               <span className="chip">Chưa xếp lớp</span>
             )}

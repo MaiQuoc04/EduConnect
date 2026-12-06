@@ -6,7 +6,7 @@ import { vietnameseNameOrder } from '../../utils/nameSort.js';
 import { normalizePhone } from '../../utils/phone.js';
 import { containsPattern, escapeLike, VI_TRANSLATE } from '../../utils/search.js';
 // FE-02 (merged): the "current class of a student" rule of UC-07 / UC-08, reused, not written a second time.
-import { findCurrentEnrollments } from '../students/students.service.js';
+import { findCurrentEnrollments, findGraduations } from '../students/students.service.js';
 
 // FE-14 Parent Management (owner: Anh). SQL lives here; the controller validates the input first.
 // Parent records only: linking / unlinking children is UC-13 (FE-02), creating / locking / resetting parent accounts
@@ -154,20 +154,26 @@ export async function getParentDetail(parentId) {
     [parentId],
   );
 
-  const enrollments = await findCurrentEnrollments(links.map((child) => child.studentId));
+  const studentIds = links.map((child) => child.studentId);
+  const enrollments = await findCurrentEnrollments(studentIds);
+  // 07/12/2026 (business-rules §4 "Graduated"): a child with no class this year who graduated gets graduated: true and
+  // their last grade-12 class / its year in className / schoolYearName (classId stays null: not a current class).
+  const graduations = await findGraduations(studentIds.filter((id) => !enrollments.has(id)));
   const children = links.map((child) => {
     // A child with no class this year yet (business-rules §3): the class fields are null, not an error.
     const e = enrollments.get(child.studentId);
+    const g = e ? null : graduations.get(child.studentId);
     return {
       ...child,
       classId: e?.classId ?? null,
-      className: e?.className ?? null,
+      className: e?.className ?? g?.className ?? null,
       gradeLevelName: e?.gradeLevelName ?? null,
       trackName: e?.trackName ?? null,
-      schoolYearName: e?.schoolYearName ?? null,
+      schoolYearName: e?.schoolYearName ?? g?.schoolYearName ?? null,
       enrollmentStatus: e?.status ?? null,
       yearState: e?.yearState ?? null, // 27/11/2026: UPCOMING | CURRENT | ENDED of that class's year (display only)
       homeroomTeacherName: e?.homeroomTeacherName ?? null,
+      graduated: e ? e.graduated : Boolean(g), // the grade-12 class of a graduated student (07/12/2026)
     };
   });
 

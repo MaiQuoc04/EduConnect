@@ -1,5 +1,6 @@
 // Unit tests of UC-140 Record / Undo Student Leaving (dropStudent, restoreStudent) and of the mandatory decision in
 // UC-11 Promote Students (promoteStudents with fromClassId + notPromoted), AnhNT 30/11/2026, business-rules §4.
+// 07/12/2026: grade 12 promotion and graduated students (UC-07 placement, UC-08 history, UC-140 refusal).
 // Needs the local test database (src/testing/localDb.js, node scripts/dev-local-db.js with its fixtures).
 //
 // Data used (2026-2027 = the current year, 2027-2028 = the next one):
@@ -13,7 +14,7 @@ import ExcelJS from 'exceljs';
 import jwt from 'jsonwebtoken';
 import { actorOf, appError, lastLog, rollbackEachTest, skipReason, userId, value } from '../../testing/localDb.js';
 
-const { dropStudent, restoreStudent, promoteStudents } = await import('./students.service.js');
+const { dropStudent, restoreStudent, promoteStudents, listStudents, getStudentDetail } = await import('./students.service.js');
 const { pool } = await import('../../config/db.js');
 const { resolveAudience } = await import('../schoolPosts/schoolposts.service.js');
 const { getBook } = await import('../grades/gradebook.service.js');
@@ -323,6 +324,161 @@ describe('UC-140 record / undo student leaving', { skip: skipReason }, () => {
         promoteStudents({ fromSchoolYearId: y26, toSchoolYearId: y27, fromClassId: c11D1next, groups: [], notPromoted: [{ studentId: 1 }] }),
         appError(400, 'MSG_CLASS_NOT_FOUND'),
       );
+    });
+  });
+
+  // Business-rules §4 "Graduated" (Anh 07/12/2026). An ended year from the test data, not a faked clock: 2025-2026
+  // (05/09/2025 – 31/05/2026, before today) with 12X1 and five students HS9501..HS9505 studying there; 2026-2027 (the
+  // current year) gets 12X1 too, for the students who stay in grade 12.
+  describe('grade 12 and graduated students', () => {
+    let y25;
+    let c12old;
+    let c12new;
+    let pupils; // student ids HS9501..HS9505
+    beforeEach(async () => {
+      y25 = await value(
+        `INSERT INTO school_years (year_name, start_date, end_date) VALUES ('2025-2026', '2025-09-05', '2026-05-31')
+         RETURNING school_year_id`,
+      );
+      const newClass = (yearId) => value(
+        `INSERT INTO classes (class_name, grade_level_id, school_year_id, track_id)
+         SELECT '12X1', gl.grade_level_id, $1, c.track_id FROM grade_levels gl, classes c
+         WHERE gl.grade_level_name = '12' AND c.class_id = $2 RETURNING class_id`,
+        [yearId, c10A1],
+      );
+      c12old = await newClass(y25);
+      c12new = await newClass(y26);
+      await pool.query(
+        `INSERT INTO users (username, password_hash, full_name, status, must_change_password)
+         SELECT 'hs95' || n, (SELECT password_hash FROM users WHERE username = 'baopg'), 'Học Sinh Mười Hai ' || n,
+                'ACTIVE', FALSE
+         FROM generate_series(1, 5) AS n`,
+      );
+      await pool.query(
+        `INSERT INTO user_roles (user_id, role_id)
+         SELECT u.user_id, r.role_id FROM users u JOIN roles r ON r.role_code = 'STUDENT' WHERE u.username LIKE 'hs95%'`,
+      );
+      pupils = (await pool.query(
+        `INSERT INTO students (user_id, student_code, dob, gender)
+         SELECT u.user_id, 'HS950' || substr(u.username, 5), '2008-05-01', 'MALE' FROM users u
+         WHERE u.username LIKE 'hs95%' ORDER BY u.username RETURNING student_id`,
+      )).rows.map((r) => r.student_id).sort((a, b) => a - b);
+      await pool.query(
+        `INSERT INTO class_enrollments (student_id, class_id, status, enrolled_at)
+         SELECT unnest($1::bigint[]), $2, 'STUDYING', '2025-09-05 07:00'`,
+        [pupils, c12old],
+      );
+    });
+
+    const promote12 = (body) =>
+      promoteStudents({ fromSchoolYearId: y25, toSchoolYearId: y26, fromClassId: c12old, groups: [], ...body },
+        { actorId: manager.userId });
+    const rowsInCurrentYear = (ids) =>
+      value(
+        `SELECT COUNT(*) FROM class_enrollments e JOIN classes c USING (class_id)
+         WHERE c.school_year_id = $1 AND e.student_id = ANY($2::bigint[])`,
+        [y26, ids],
+      );
+    const listed = async (placement) =>
+      (await listStudents({ schoolYearId: y26, placement, page: 1, pageSize: 100 })).items;
+
+    it('refuses a grade 12 promotion with nobody chosen, and writes nothing', async () => {
+      await assert.rejects(promote12({ groups: [], notPromoted: [] }), appError(400, 'MSG_PROMOTE_NOTHING'));
+      assert.equal(await rowsInCurrentYear(pupils), 0);
+      for (const id of pupils) assert.equal((await enrollmentOf(id, c12old)).status, 'STUDYING');
+    });
+
+    it('keeps two students in grade 12 and leaves the others unchanged', async () => {
+      const stay = pupils.slice(0, 2);
+      const result = await promote12({ groups: [{ toClassId: c12new, studentIds: stay }] });
+      assert.deepEqual(result.summary, { total: 2, promoted: 2, notPromoted: 0, skipped: 0, graduating: 3 });
+      for (const id of stay) assert.equal((await enrollmentOf(id, c12new)).status, 'STUDYING');
+      assert.equal(await rowsInCurrentYear(pupils.slice(2)), 0);
+      for (const id of pupils) {
+        const row = await enrollmentOf(id, c12old);
+        assert.equal(row.status, 'STUDYING');
+        assert.equal(row.left_at, null);
+      }
+    });
+
+    it('records one student as not promoted and keeps another in grade 12', async () => {
+      const [stays, leaves] = pupils;
+      const result = await promote12({
+        groups: [{ toClassId: c12new, studentIds: [stays] }],
+        notPromoted: [{ studentId: leaves, reason: 'Thôi học' }],
+      });
+      assert.deepEqual(result.summary, { total: 2, promoted: 1, notPromoted: 1, skipped: 0, graduating: 3 });
+      assert.equal(result.results.find((r) => r.studentId === stays).status, 'PROMOTED');
+      assert.equal(result.results.find((r) => r.studentId === leaves).status, 'DROPPED');
+      assert.equal((await enrollmentOf(leaves, c12old)).status, 'DROPPED');
+      assert.equal(await enrollmentOf(leaves, c12new), undefined);
+      assert.equal((await enrollmentOf(stays, c12new)).status, 'STUDYING');
+    });
+
+    it('still needs a decision for every student of grades 10 and 11', async () => {
+      const roster = await rosterOf(c10A1);
+      const c11D1next = await classIdOf('11D1', '2027-2028');
+      await assert.rejects(
+        promoteStudents({ fromSchoolYearId: y26, toSchoolYearId: y27, fromClassId: c10A1,
+          groups: [{ toClassId: c11D1next, studentIds: roster.slice(1) }] }),
+        appError(400, 'MSG_PROMOTE_INCOMPLETE', { studentIds: [roster[0]] }),
+      );
+      // Nothing sent at all: the answer of grades 10 and 11 is unchanged (MSG_INVALID_PARAM, field groups).
+      await assert.rejects(
+        promoteStudents({ fromSchoolYearId: y26, toSchoolYearId: y27, fromClassId: c10A1, groups: [], notPromoted: [] }),
+        appError(400, 'MSG_INVALID_PARAM', { field: 'groups' }),
+      );
+    });
+
+    it('lists graduated students apart once their year has ended', async () => {
+      const [stays, leaves, ...graduates] = pupils;
+      await promote12({ groups: [{ toClassId: c12new, studentIds: [stays] }], notPromoted: [{ studentId: leaves }] });
+
+      const ids = (items) => items.map((s) => s.studentId);
+      const unassigned = ids(await listed('UNASSIGNED'));
+      for (const id of graduates) assert.ok(!unassigned.includes(id), `graduate ${id} is not "chưa xếp lớp"`);
+      assert.ok(unassigned.includes(leaves), 'a student who left (DROPPED) is not graduated');
+      assert.ok(!unassigned.includes(stays));
+
+      const graduated = await listed('GRADUATED');
+      assert.deepEqual(ids(graduated).sort((a, b) => a - b), graduates);
+      assert.ok(graduated.every((s) => s.graduated && s.className === '12X1' && s.schoolYearName === '2025-2026'));
+
+      const all = await listed(undefined);
+      const position = (id) => all.findIndex((s) => s.studentId === id);
+      const lastWithClass = Math.max(...all.map((s, i) => (s.classId ? i : -1)));
+      for (const id of graduates) {
+        assert.ok(position(id) > lastWithClass, 'graduated students come after the students with a class');
+        assert.equal(all[position(id)].graduated, true);
+        assert.equal(all[position(id)].className, '12X1');
+      }
+      assert.equal(all[position(leaves)].graduated, false);
+      assert.ok(position(leaves) < all.findIndex((s) => s.classId), 'a student without a class still comes first');
+      assert.equal(all[position(stays)].graduated, false);
+      assert.equal(all[position(stays)].className, '12X1');
+
+      // UC-08 class history: only the graduate's grade-12 row is marked; the repeater's old row is not.
+      const historyOf = async (id) => (await getStudentDetail(id)).enrollmentHistory;
+      assert.deepEqual((await historyOf(graduates[0])).map((e) => e.graduated), [true]);
+      assert.ok((await historyOf(stays)).every((e) => !e.graduated));
+      assert.ok((await historyOf(leaves)).every((e) => !e.graduated));
+    });
+
+    it('refuses to record a graduated student as leaving, and writes nothing', async () => {
+      const graduate = pupils[4];
+      const logsBefore = await value("SELECT COUNT(*) FROM activity_logs WHERE action = 'ENROLLMENT_DROP'");
+      await assert.rejects(
+        dropStudent(graduate, { schoolYearId: y25 }, { actorId: manager.userId }),
+        appError(400, 'MSG_STUDENT_GRADUATED'),
+      );
+      const row = await enrollmentOf(graduate, c12old);
+      assert.equal(row.status, 'STUDYING');
+      assert.equal(row.left_at, null);
+      assert.equal(await value("SELECT COUNT(*) FROM activity_logs WHERE action = 'ENROLLMENT_DROP'"), logsBefore);
+      // A student kept in grade 12 is not graduated: dropStudent is not refused for them.
+      await promote12({ groups: [{ toClassId: c12new, studentIds: [pupils[0]] }] });
+      await dropStudent(pupils[0], { schoolYearId: y26 });
+      assert.equal((await enrollmentOf(pupils[0], c12new)).status, 'DROPPED');
     });
   });
 

@@ -29,11 +29,11 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 
 | ID | Use case | Actor | Sub-feature | Description |
 |---|---|---|---|---|
-| UC-07 | View Student List | School Manager | Student Records | Search and filter students by class and status. |
+| UC-07 | View Student List | School Manager | Student Records | Search and filter students by class and status. Graduated students (business rules §4, 07/12/2026) are not “without a class”: they are listed after the students with a class with their last grade-12 class and year, and have their own filter “Đã ra trường”. |
 | UC-08 | View Student Detail | School Manager | Student Records | View a student's profile, class history and linked parents. |
 | UC-09 | Update Student | School Manager | Student Records | Update a student's profile, address included (not login identifiers). |
 | UC-10 | Transfer Student | School Manager | Enrollment Changes | Move a student to another class of the same school year and the same grade. |
-| UC-11 | Promote Students | School Manager | Enrollment Changes | Enroll students of the previous school year into classes of the new one (next grade or the same grade when repeating); the only way a previous-year student enters a new year's class; old class groups become read-only. |
+| UC-11 | Promote Students | School Manager | Enrollment Changes | Enroll students of the previous school year into classes of the new one (next grade or the same grade when repeating); the only way a previous-year student enters a new year's class; old class groups become read-only. From a grade-12 class (07/12/2026) only the students who stay in grade 12 or do not continue (“Nghỉ học”, recorded as leaving) are chosen; the others graduate when the school year ends, with nothing to do (business rules §4 “Graduated”). A grade-12 student who failed the graduation exam and repeats stays in grade 12; “Nghỉ học” is only for students who quit or move school. In every grade the UC-140 choice is named “Nghỉ học” (was “Không lên lớp”) and takes effect as soon as the promotion is confirmed (07/12/2026, Anh). |
 | UC-12 | View Student's Parents | School Manager | Parent Linking | View the parents linked to a student. |
 | UC-13 | Link / Unlink Parent–Student | School Manager | Parent Linking | Link or unlink a parent and a student (at most 2 parents per student), from the student or the parent side. |
 | UC-14 | Import Parent–Student Links | School Manager | Parent Linking | Link parents and students in bulk from a file (student code, parent phone, relationship), with a preview; valid rows are saved, invalid ones listed (same pattern as UC-96). |

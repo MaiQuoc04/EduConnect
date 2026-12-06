@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   getClassOptions,
@@ -12,7 +12,7 @@ import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, ROLE_LABELS } from '../../messages.js';
-import { ENROLLMENT_LABELS, enrollmentLabel } from './enrollmentView.js';
+import { ENROLLMENT_LABELS, enrollmentLabel, LEAVE_LABEL, leavingNotice } from './enrollmentView.js';
 import TargetClassPicker from './TargetClassPicker.jsx';
 import './PromoteStudentsPanel.css';
 
@@ -27,6 +27,16 @@ const CLASSES_ERROR = 'Không tải được danh sách lớp. Vui lòng thử l
 // choice: the group's destination class (next grade or same grade) tells which one it is.
 const PROMOTE = 'PROMOTE';
 const LEAVE = 'LEAVE';
+// 07/12/2026 (business-rules §4 "Graduated"): a grade-12 source class has no next grade. Nobody is chosen beforehand;
+// each student may stay in grade 12 (PROMOTE into a grade-12 class) or leave (LEAVE); the others graduate when the year
+// ends – nothing is sent for them. The server knows the grade too (MSG_PROMOTE_INCOMPLETE is not checked for it).
+const LAST_GRADE = '12';
+const NOTHING_CHOSEN_12 =
+  'Học sinh không được chọn sẽ được ghi nhận ra trường khi năm học kết thúc, không cần thao tác.';
+// 07/12/2026 (decided by Anh): "Nghỉ học" of a grade-12 student is not "failed the graduation exam".
+const GRADE_12_HINT =
+  'Học sinh trượt tốt nghiệp và học lại: chọn Ở lại lớp 12. Nghỉ học chỉ dành cho học sinh thôi học hoặc chuyển trường.';
+const MAX_LEAVING_NAMES = 10; // names listed in the confirmation, then "và n học sinh khác"
 const GROUP_LABELS = { GENERAL: 'Nhóm chung', STUDENT: 'Nhóm học sinh', PARENT: 'Nhóm phụ huynh' };
 
 // FE-02 error codes are in messages.js (lead, 03/11/2026); errorText() is used first. Only the texts that depend
@@ -175,14 +185,21 @@ function YearSelect({ id, label, years, value, onChange, disabled, error, help, 
   );
 }
 
-// Business rules of a promotion (business-rules §4, §6).
+// Business rules of a promotion (business-rules §4, §6). 07/12/2026: a closed <details> above step 1, the whole width,
+// instead of the right-hand column (the decision table needs the width).
 function Rules() {
   return (
-    <section className="card card-outline transfer-student-rules" aria-labelledby="promote-students-rules-title">
-      <h2 id="promote-students-rules-title" className="transfer-student-rules-title">
-        <Icon name="rule" size="sm" />
-        Nguyên tắc lên lớp
-      </h2>
+    <details className="card card-outline transfer-student-rules promote-students-rules">
+      <summary>
+        <span className="transfer-student-rules-title">
+          <Icon name="rule" size="sm" />
+          Nguyên tắc lên lớp
+        </span>
+        <span className="caption muted promote-students-rules-gist">
+          Lên lớp tạo bản ghi mới ở năm học mới · Nghỉ học có hiệu lực ngay · Khối 12: chỉ chọn em ở lại lớp hoặc nghỉ học
+        </span>
+        <Icon name="expand_more" size="sm" className="promote-students-rules-chevron" />
+      </summary>
       <ul className="caption">
         <li>Lên lớp tạo bản ghi mới ở năm học mới; bản ghi năm cũ được giữ nguyên làm lịch sử.</li>
         <li>Điểm và điểm danh của năm cũ không bị ảnh hưởng.</li>
@@ -190,18 +207,33 @@ function Rules() {
         <li>Năm học đích là năm học liền sau năm học nguồn, chưa kết thúc.</li>
         <li>Lớp đích chỉ gồm lớp của khối kế tiếp (lên lớp) và cùng khối (ở lại lớp). Học sinh khối 12 chỉ có thể ở lại lớp.</li>
         <li>
-          Mỗi học sinh đang học của lớp nguồn phải được quyết định: lên lớp, lưu ban hoặc không lên lớp. Học sinh không lên
-          lớp được ghi nhận nghỉ học ở năm học nguồn, kể cả khi năm học đó đã kết thúc.
+          Lớp khối 10, 11: mỗi học sinh đang học của lớp nguồn phải được quyết định: lên lớp, lưu ban hoặc nghỉ học.
+        </li>
+        <li>
+          Nghỉ học được ghi nhận ở năm học nguồn ngay khi xác nhận, không đợi sang năm học mới: học sinh rời các nhóm của
+          lớp, phụ huynh rời nhóm chung và nhóm phụ huynh, học sinh không còn trong danh sách điểm danh từ hôm đó. Tài
+          khoản không bị khoá.
+        </li>
+        <li>
+          Lớp khối 12: chỉ chọn học sinh ở lại lớp 12 hoặc nghỉ học. Học sinh trượt tốt nghiệp và học lại chọn ở lại lớp
+          12; nghỉ học chỉ dành cho học sinh thôi học hoặc chuyển trường. Các học sinh còn lại được ghi nhận ra trường khi
+          năm học kết thúc, không cần thao tác; tài khoản vẫn hoạt động.
         </li>
       </ul>
-    </section>
+    </details>
   );
 }
 
 // overWarning (27/11/2026, FE-04 class size): the 409 MSG_CLASS_OVER_WARNING of the first try, listing every class that
 // goes above the recommended size; the button then sends the promotion again with the confirmation.
-// count = students promoted or repeating, leaving = students recorded as not promoted (UC-140).
-function ConfirmDialog({ open, fromYear, toYear, fromClass, groups, count, leaving, busy, overWarning, onCancel, onConfirm }) {
+// count = students promoted or repeating, leaving = names of the students recorded as leaving ("Nghỉ học", UC-140).
+// lastGrade / graduating (07/12/2026): a grade-12 source class – count = students staying in grade 12, graduating =
+// students with no choice (they graduate when the year ends; nothing is written for them).
+// sourceEnded: the source year has ended (yearState of the roster) – no "attendance from today" in the leaving notice.
+function ConfirmDialog({
+  open, fromYear, toYear, fromClass, groups, count, leaving, lastGrade, graduating, sourceEnded, busy, overWarning,
+  onCancel, onConfirm,
+}) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -229,11 +261,14 @@ function ConfirmDialog({ open, fromYear, toYear, fromClass, groups, count, leavi
         <p>Lớp {fromClass?.className}:</p>
         <ul className="promote-students-dialog-counts">
           <li>
-            <span className="strong mono">{count}</span> học sinh lên lớp hoặc lưu ban
+            <span className="strong mono">{count}</span> học sinh {lastGrade ? 'ở lại lớp 12' : 'lên lớp hoặc lưu ban'}
           </li>
-          <li>
-            <span className="strong mono">{leaving}</span> học sinh không lên lớp, được ghi nhận nghỉ học
-          </li>
+          {lastGrade && (
+            <li>
+              <span className="strong mono">{graduating}</span> học sinh ra trường khi năm học kết thúc, không có thay đổi
+              nào được lưu cho các em
+            </li>
+          )}
         </ul>
         <p className="transfer-student-dialog-move">
           <span className="chip">{yearText(fromYear)}</span>
@@ -263,13 +298,24 @@ function ConfirmDialog({ open, fromYear, toYear, fromClass, groups, count, leavi
             </p>
           </div>
         )}
-        {leaving > 0 && (
-          <div className="notice">
+        {/* 07/12/2026: the leaving students have their own paragraph – they leave today, not next year. */}
+        {leaving.length > 0 && (
+          <div className="notice promote-students-dialog-leaving">
             <Icon name="person_off" size="sm" />
-            <p>
-              Học sinh không lên lớp được ghi nhận nghỉ học ở {yearText(fromYear).toLowerCase()}: rời các nhóm của lớp, phụ
-              huynh rời nhóm lớp; điểm và điểm danh được giữ nguyên. Có thể huỷ ghi nhận ở trang chi tiết học sinh.
-            </p>
+            <div>
+              <p className="notice-title">
+                {leaving.length} học sinh nghỉ học, rời lớp {fromClass?.className} ngay hôm nay
+              </p>
+              <p>
+                {leaving.slice(0, MAX_LEAVING_NAMES).join(', ')}
+                {leaving.length > MAX_LEAVING_NAMES && ` và ${leaving.length - MAX_LEAVING_NAMES} học sinh khác`}.
+              </p>
+              <p>
+                {leavingNotice(fromClass?.className, sourceEnded)} Nghỉ học được ghi nhận ở{' '}
+                {yearText(fromYear).toLowerCase()}; điểm và điểm danh được giữ nguyên. Có thể huỷ ghi nhận ở trang chi tiết
+                học sinh.
+              </p>
+            </div>
           </div>
         )}
         {overWarning && (
@@ -300,6 +346,7 @@ function Result({ result, fromYear, toYear, backTo, onAgain }) {
   const [filter, setFilter] = useState('ALL');
   const { summary, results, warnings } = result;
   const notPromoted = summary.notPromoted ?? 0;
+  const graduating = summary.graduating; // grade-12 source class only (07/12/2026)
   const saved = summary.promoted > 0 || notPromoted > 0;
   const shown = filter === 'ALL' ? results : results.filter((r) => r.status === filter);
   const emptyText = filter === 'DROPPED' ? 'Không có học sinh nào được ghi nhận nghỉ học.' : 'Không có học sinh nào bị bỏ qua.';
@@ -309,11 +356,14 @@ function Result({ result, fromYear, toYear, backTo, onAgain }) {
         <Icon name={saved ? 'check_circle' : 'info'} className={saved ? undefined : 'promote-students-none'} />
         <div>
           <h2 id="promote-students-result-title" className="title-sm">
-            {summary.promoted ? `Đã lên lớp cho ${summary.promoted} học sinh` : 'Không có học sinh nào được lên lớp'}
+            {graduating !== undefined
+              ? summary.promoted ? `Đã xếp ${summary.promoted} học sinh ở lại lớp 12` : 'Không có học sinh nào ở lại lớp 12'
+              : summary.promoted ? `Đã lên lớp cho ${summary.promoted} học sinh` : 'Không có học sinh nào được lên lớp'}
           </h2>
           <p className="caption muted">
             {yearText(fromYear)} → {yearText(toYear)}
             {notPromoted > 0 && ` · ${notPromoted} học sinh được ghi nhận nghỉ học`}
+            {graduating > 0 && ` · ${graduating} học sinh ra trường khi năm học kết thúc`}
           </p>
         </div>
         {saved && <span className="stamp">Đã lưu</span>}
@@ -329,9 +379,15 @@ function Result({ result, fromYear, toYear, backTo, onAgain }) {
           <dd className="mono">{summary.promoted}</dd>
         </div>
         <div>
-          <dt className="label-upper">Không lên lớp</dt>
+          <dt className="label-upper">{LEAVE_LABEL}</dt>
           <dd className="mono">{notPromoted}</dd>
         </div>
+        {graduating !== undefined && (
+          <div>
+            <dt className="label-upper">Ra trường</dt>
+            <dd className="mono">{graduating}</dd>
+          </div>
+        )}
         <div className={summary.skipped ? 'amber' : undefined}>
           <dt className="label-upper">Bỏ qua</dt>
           <dd className="mono">{summary.skipped}</dd>
@@ -363,7 +419,7 @@ function Result({ result, fromYear, toYear, backTo, onAgain }) {
             aria-pressed={filter === 'DROPPED'}
             onClick={() => setFilter('DROPPED')}
           >
-            Không lên lớp <span className="mono">{notPromoted}</span>
+            {LEAVE_LABEL} <span className="mono">{notPromoted}</span>
           </button>
           <button
             type="button"
@@ -456,7 +512,7 @@ const newGroup = () => ({ key: nextGroupKey++, target: null });
 // SCR-11 Student Transfer & Promotion – the promotion tab (UC-11 Promote Students), School Manager only.
 // A batch action, not tied to one student: opened at /students/promote (Student List button, or the tab of the
 // transfer page). Steps: 1. source year, source class and destination year; 2. a decision for every STUDYING
-// student of the class (UC-140: "Lên lớp / Lưu ban" or "Không lên lớp", 30/11/2026); 3. one or more groups, each with a destination class (split a class, or keep some students in the same
+// student of the class (UC-140: "Lên lớp / Lưu ban" or "Nghỉ học" – named "Không lên lớp" until 07/12/2026); 3. one or more groups, each with a destination class (split a class, or keep some students in the same
 // grade); 4. confirmation. The selects only offer what the server accepts (29/11/2026): the next school year, not
 // ended, and classes of the next grade (promotion) or the same grade (repeating). The server still checks everything.
 // Design: Stitch "SCR-11 Student Transfer & Promotion", promotion tab. Its school-wide grade table (with academic
@@ -488,6 +544,7 @@ export default function PromoteStudentsPanel({ tabs }) {
   const [decisionOf, setDecisionOf] = useState(() => new Map());
   const [reasonOf, setReasonOf] = useState(() => new Map());
   const [highlighted, setHighlighted] = useState(() => new Set()); // undecided students the last check pointed at
+  const [defaultsFor, setDefaultsFor] = useState(null); // a roster just loaded, waiting for its grade to pick defaults
   // Step 1 hint: STUDYING students of the source year, for "n chưa quyết định" next to each source class.
   const [sourceStudying, setSourceStudying] = useState(null);
   // Step 3 – groups and who goes in which.
@@ -576,10 +633,9 @@ export default function PromoteStudentsPanel({ tabs }) {
     listAllStudents({ schoolYearId: fromYear.id, classId: fromClass.classId }, { signal: controller.signal })
       .then((items) => {
         setRoster(items);
-        // ASSUMPTION: every student still studying in the class starts as "Lên lớp / Lưu ban" (promoting a whole class
-        // is the usual case); School Manager changes the students who are not promoted. Students who left have no choice.
-        const eligible = items.filter((s) => s.enrollmentStatus === 'STUDYING').map((s) => s.studentId);
-        setDecisionOf(new Map(eligible.map((studentId) => [studentId, PROMOTE])));
+        // Default decisions are set once the class's grade is known (effect below).
+        setDecisionOf(new Map());
+        setDefaultsFor(items);
         setReasonOf(new Map());
         setHighlighted(new Set());
         setGroupOf(new Map()); // everyone starts in the first group (groupKeyOf)
@@ -599,8 +655,9 @@ export default function PromoteStudentsPanel({ tabs }) {
     const controller = new AbortController();
     listAllStudents({ schoolYearId: toYear.id }, { signal: controller.signal })
       // UC-07 for a year also lists students with no class that year (className null): only those with a class
-      // count, like the server's check (an enrollment of any status in the destination year).
-      .then((items) => setEnrolledInTarget(new Map(items.filter((s) => s.className).map((s) => [s.studentId, s.className]))))
+      // count, like the server's check (an enrollment of any status in the destination year). A graduated row (07/12/2026)
+      // carries its old grade-12 class, not a class of the destination year, so it does not count either.
+      .then((items) => setEnrolledInTarget(new Map(items.filter((s) => s.className && !s.graduated).map((s) => [s.studentId, s.className]))))
       .catch(() => {}); // only a hint; the server decides
     return () => controller.abort();
   }, [toYear?.id, rosterAttempt]);
@@ -629,6 +686,19 @@ export default function PromoteStudentsPanel({ tabs }) {
     ? (sourceClasses?.find((c) => c.classId === fromClass.classId)?.gradeLevelName ?? fromClass.gradeLevelName ?? null)
     : null;
   const targetGrades = fromGrade !== null && gradeLevels ? targetGradesOf(fromGrade, gradeLevels) : null;
+  // ASSUMPTION: every student still studying in a grade 10 / 11 class starts as "Lên lớp / Lưu ban" (promoting a whole
+  // class is the usual case); School Manager changes the students who are not promoted. Students who left have no
+  // choice. A grade-12 class starts with nobody chosen (07/12/2026): staying in grade 12 is the exception.
+  useEffect(() => {
+    if (!defaultsFor || fromGrade === null) return;
+    if (String(fromGrade) !== LAST_GRADE) {
+      const eligible = defaultsFor.filter((s) => s.enrollmentStatus === 'STUDYING').map((s) => s.studentId);
+      setDecisionOf(new Map(eligible.map((studentId) => [studentId, PROMOTE])));
+    }
+    setDefaultsFor(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultsFor, fromGrade]);
+
   // Grades offered for which the destination year has no class yet.
   const missingGrades = targetGrades && targetClasses
     ? targetGrades.filter((t) => !targetClasses.some((c) => c.gradeLevelName === t.grade))
@@ -638,6 +708,9 @@ export default function PromoteStudentsPanel({ tabs }) {
   const chosen = decidable.filter((s) => decisionOf.get(s.studentId) === PROMOTE); // promoted or repeating
   const leaving = decidable.filter((s) => decisionOf.get(s.studentId) === LEAVE);
   const undecided = decidable.filter((s) => !decisionOf.has(s.studentId));
+  const lastGrade = fromGrade !== null && String(fromGrade) === LAST_GRADE;
+  const graduating = lastGrade ? undecided : []; // grade 12: no choice = graduates when the year ends
+  const nothingChosen12 = lastGrade && Boolean(roster) && chosen.length + leaving.length === 0;
   // A student without a group of their own (or whose group was removed) is in the first group.
   const groupKeyOf = (studentId) => {
     const key = groupOf.get(studentId);
@@ -654,6 +727,8 @@ export default function PromoteStudentsPanel({ tabs }) {
   }
   const describeSource = sourceStudying && enrolledInTarget
     ? (option) => {
+      // A grade-12 class needs no decision for every student (07/12/2026), so it shows no count.
+      if (option.gradeLevelName === LAST_GRADE) return {};
       const n = pendingByClass.get(option.id) ?? 0;
       return n ? { note: `${n} chưa quyết định` } : {};
     }
@@ -725,7 +800,7 @@ export default function PromoteStudentsPanel({ tabs }) {
     setHighlighted(new Set(ids));
     setErrors((e) => ({
       ...e,
-      students: `Còn ${ids.length} học sinh chưa được quyết định${names ? `: ${names}${more}` : ''}. Chọn lên lớp, lưu ban hoặc không lên lớp cho từng em.`,
+      students: `Còn ${ids.length} học sinh chưa được quyết định${names ? `: ${names}${more}` : ''}. Chọn lên lớp, lưu ban hoặc nghỉ học cho từng em.`,
     }));
     requestAnimationFrame(() => {
       const first = (roster ?? []).find((s) => ids.includes(s.studentId));
@@ -760,6 +835,7 @@ export default function PromoteStudentsPanel({ tabs }) {
     else if (sameYear) next.toYear = errorText({ code: 'MSG_SAME_SCHOOL_YEAR' });
     if (fromYear && !fromClass) next.fromClass = 'Vui lòng chọn lớp nguồn.';
     if (fromClass && roster && decidable.length === 0) next.students = 'Lớp này không còn học sinh nào cần quyết định.';
+    else if (nothingChosen12) next.students = NOTHING_CHOSEN_12;
     if (chosen.length + leaving.length > MAX_STUDENTS) {
       next.students = errorText({ code: 'MSG_TOO_MANY_STUDENTS', details: { max: MAX_STUDENTS } });
     }
@@ -779,7 +855,7 @@ export default function PromoteStudentsPanel({ tabs }) {
     if (toYear && Object.keys(groupErrors).length) next.groups = groupErrors;
     setErrors(next);
     setFormError('');
-    if (!next.students && undecided.length) {
+    if (!next.students && undecided.length && !lastGrade) {
       showUndecided(undecided.map((s) => s.studentId));
       return;
     }
@@ -818,8 +894,11 @@ export default function PromoteStudentsPanel({ tabs }) {
       setOverWarning(null);
       setConfirming(false);
       const left = res.summary.notPromoted ?? 0;
-      const promotedText = res.summary.promoted ? `Đã lên lớp cho ${res.summary.promoted} học sinh` : 'Không có học sinh nào được lên lớp';
-      toast(`${promotedText}${left ? `, ghi nhận nghỉ học ${left} học sinh` : ''}.`);
+      const grad = res.summary.graduating;
+      const promotedText = grad !== undefined
+        ? (res.summary.promoted ? `Đã xếp ${res.summary.promoted} học sinh ở lại lớp 12` : 'Không có học sinh nào ở lại lớp 12')
+        : res.summary.promoted ? `Đã lên lớp cho ${res.summary.promoted} học sinh` : 'Không có học sinh nào được lên lớp';
+      toast(`${promotedText}${left ? `, ghi nhận nghỉ học ${left} học sinh` : ''}${grad ? `, ${grad} học sinh ra trường khi năm học kết thúc` : ''}.`);
       window.scrollTo({ top: 0 });
     } catch (err) {
       if (err.code === 'MSG_CLASS_OVER_WARNING') {
@@ -894,7 +973,7 @@ export default function PromoteStudentsPanel({ tabs }) {
 
       {tabs}
 
-      <div className="transfer-student-grid" role="tabpanel" aria-labelledby="transfer-student-tab-promote">
+      <div className="transfer-student-grid promote-students-layout" role="tabpanel" aria-labelledby="transfer-student-tab-promote">
         <div className="promote-students-main">
           {/* Design banner: notebook margin rule and the ink stamp of the destination year. */}
           <div className="card card-outline promote-students-banner">
@@ -917,6 +996,8 @@ export default function PromoteStudentsPanel({ tabs }) {
               </span>
             )}
           </div>
+
+          <Rules />
 
           {result ? (
             <Result result={result} fromYear={fromYear} toYear={toYear} backTo={backTo} onAgain={again} />
@@ -998,9 +1079,18 @@ export default function PromoteStudentsPanel({ tabs }) {
                       <span className="promote-students-step-no">2</span>
                       Quyết định cho từng học sinh
                     </h2>
-                    {roster && (
+                    {roster && lastGrade && (
+                      <span className="promote-students-count" aria-live="polite">
+                        Ở lại lớp: <span className="mono strong">{chosen.length}</span> · {LEAVE_LABEL}:{' '}
+                        <span className="mono strong">{leaving.length}</span> · Ra trường:{' '}
+                        <span className="mono strong">{graduating.length}</span>
+                      </span>
+                    )}
+                    {roster && !lastGrade && (
                       <span className={`promote-students-count${undecided.length ? ' is-missing' : ''}`} aria-live="polite">
                         Đã quyết định <span className="mono strong">{chosen.length + leaving.length}</span> / {decidable.length} học sinh
+                        {' · '}
+                        {LEAVE_LABEL}: <span className="mono strong">{leaving.length}</span>
                       </span>
                     )}
                   </div>
@@ -1023,10 +1113,12 @@ export default function PromoteStudentsPanel({ tabs }) {
                   ) : (
                     <>
                       <div className="promote-students-tools">
-                        <button type="button" className="btn btn-secondary" onClick={() => decideAll(PROMOTE)} disabled={allPromoted}>
-                          <Icon name="done_all" size="sm" />
-                          Tất cả lên lớp / lưu ban
-                        </button>
+                        {!lastGrade && (
+                          <button type="button" className="btn btn-secondary" onClick={() => decideAll(PROMOTE)} disabled={allPromoted}>
+                            <Icon name="done_all" size="sm" />
+                            Tất cả lên lớp / lưu ban
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -1042,14 +1134,20 @@ export default function PromoteStudentsPanel({ tabs }) {
                           {errors.students}
                         </span>
                       )}
+                      {lastGrade && (
+                        <div className="notice">
+                          <Icon name="info" size="sm" />
+                          <p>{GRADE_12_HINT}</p>
+                        </div>
+                      )}
                       <div className="promote-students-scroll">
                         <table className="table">
                           <thead>
                             <tr>
                               <th className="num">Mã HS</th>
                               <th className="sticky">Họ và tên</th>
-                              <th>Tình trạng</th>
-                              <th>Quyết định</th>
+                              <th className="promote-students-status-cell">Tình trạng</th>
+                              <th className="promote-students-decision-cell">Quyết định</th>
                               <th>{groups.length > 1 ? 'Nhóm · lớp đích' : 'Lớp đích'}</th>
                             </tr>
                           </thead>
@@ -1066,7 +1164,8 @@ export default function PromoteStudentsPanel({ tabs }) {
                                   : choice === PROMOTE ? 'is-ticked'
                                     : choice === LEAVE ? 'is-leaving' : undefined;
                               return (
-                                <tr key={s.studentId} id={`promote-students-row-${s.studentId}`} className={rowClass}>
+                                <Fragment key={s.studentId}>
+                                <tr id={`promote-students-row-${s.studentId}`} className={rowClass}>
                                   <td className="num mono caption">{s.studentCode}</td>
                                   <td className="sticky">
                                     <div className="promote-students-name">
@@ -1074,7 +1173,7 @@ export default function PromoteStudentsPanel({ tabs }) {
                                       <span>{s.fullName}</span>
                                     </div>
                                   </td>
-                                  <td>
+                                  <td className="promote-students-status-cell">
                                     {!studying ? (
                                       <span className="promote-students-status">
                                         <span className="pill">{ENROLLMENT_LABELS[s.enrollmentStatus] ?? s.enrollmentStatus}</span>
@@ -1092,7 +1191,7 @@ export default function PromoteStudentsPanel({ tabs }) {
                                       </span>
                                     )}
                                   </td>
-                                  <td>
+                                  <td className="promote-students-decision-cell">
                                     {studying && !elsewhere ? (
                                       <div className="promote-students-decision" role="radiogroup" aria-label={`Quyết định cho ${s.fullName}`}>
                                         <label className={choice === PROMOTE ? 'active' : undefined}>
@@ -1102,7 +1201,7 @@ export default function PromoteStudentsPanel({ tabs }) {
                                             checked={choice === PROMOTE}
                                             onChange={() => decide(s.studentId, PROMOTE)}
                                           />
-                                          Lên lớp / Lưu ban
+                                          {lastGrade ? 'Ở lại lớp 12' : 'Lên lớp / Lưu ban'}
                                         </label>
                                         <label className={choice === LEAVE ? 'active leave' : undefined}>
                                           <input
@@ -1111,15 +1210,14 @@ export default function PromoteStudentsPanel({ tabs }) {
                                             checked={choice === LEAVE}
                                             onChange={() => decide(s.studentId, LEAVE)}
                                           />
-                                          Không lên lớp
+                                          {LEAVE_LABEL}
                                         </label>
                                       </div>
                                     ) : (
                                       <span className="caption muted">—</span>
                                     )}
-                                  </td>
-                                  <td>
-                                    {choice === LEAVE ? (
+                                    {/* 07/12/2026: the reason sits under the two choices, in the same cell (no extra width). */}
+                                    {choice === LEAVE && (
                                       <input
                                         type="text"
                                         className="input promote-students-reason"
@@ -1128,9 +1226,17 @@ export default function PromoteStudentsPanel({ tabs }) {
                                         maxLength={MAX_REASON_LENGTH}
                                         placeholder="Lý do (không bắt buộc)"
                                         aria-label={`Lý do nghỉ học của ${s.fullName}`}
+                                        aria-describedby={`promote-students-leave-${s.studentId}`}
                                       />
+                                    )}
+                                  </td>
+                                  <td>
+                                    {choice === LEAVE ? (
+                                      <span className="caption muted">—</span>
                                     ) : choice !== PROMOTE ? (
-                                      <span className="caption muted">{studying && !elsewhere ? 'Chưa quyết định' : '—'}</span>
+                                      <span className="caption muted">
+                                        {studying && !elsewhere ? (lastGrade ? 'Ra trường' : 'Chưa quyết định') : '—'}
+                                      </span>
                                     ) : groups.length > 1 ? (
                                       <select
                                         className="input promote-students-group-select"
@@ -1150,14 +1256,25 @@ export default function PromoteStudentsPanel({ tabs }) {
                                     )}
                                   </td>
                                 </tr>
+                                {/* 07/12/2026: under the reason field, the whole width of the table (it scrolls sideways). */}
+                                {choice === LEAVE && (
+                                  <tr className="is-leaving promote-students-leave-row">
+                                    <td colSpan={5}>
+                                      <p id={`promote-students-leave-${s.studentId}`} className="caption muted">
+                                        {leavingNotice(fromClass.className, s.yearState === 'ENDED')}
+                                      </p>
+                                    </td>
+                                  </tr>
+                                )}
+                                </Fragment>
                               );
                             })}
                           </tbody>
                         </table>
                       </div>
                       <p className="caption muted">
-                        Lên lớp hay lưu ban do lớp đích của nhóm quyết định (khối kế tiếp hay cùng khối). Học sinh không lên lớp
-                        được ghi nhận nghỉ học: rời các nhóm của lớp, điểm và điểm danh được giữ nguyên. Học sinh đã nghỉ học hoặc
+                        Lên lớp hay lưu ban do lớp đích của nhóm quyết định (khối kế tiếp hay cùng khối). Nghỉ học được ghi
+                        nhận ngay khi xác nhận: học sinh rời các nhóm của lớp, điểm và điểm danh được giữ nguyên. Học sinh đã nghỉ học hoặc
                         đã chuyển khỏi lớp không lên lớp được; học sinh đã chuyển sang lớp khác trong năm được lên lớp từ lớp
                         đang học.
                       </p>
@@ -1255,20 +1372,21 @@ export default function PromoteStudentsPanel({ tabs }) {
                     <Link to={backTo} className="btn btn-secondary">
                       Huỷ
                     </Link>
-                    <button type="submit" className="btn btn-primary" disabled={busy || noSourceYear}>
+                    <button type="submit" className="btn btn-primary" disabled={busy || noSourceYear || nothingChosen12}>
                       <Icon name="upgrade" size="sm" />
                       Lên lớp
                     </button>
                   </div>
                 </div>
+                {nothingChosen12 && (
+                  <p className="caption muted promote-students-nothing" role="status">
+                    {NOTHING_CHOSEN_12}
+                  </p>
+                )}
               </fieldset>
             </form>
           )}
         </div>
-
-        <aside className="transfer-student-aside">
-          <Rules />
-        </aside>
       </div>
 
       {ready && (
@@ -1279,7 +1397,10 @@ export default function PromoteStudentsPanel({ tabs }) {
           fromClass={fromClass}
           groups={groups.map((g) => ({ ...g, count: countOf(g.key) }))}
           count={chosen.length}
-          leaving={leaving.length}
+          leaving={leaving.map((s) => s.fullName)}
+          lastGrade={lastGrade}
+          graduating={graduating.length}
+          sourceEnded={(roster ?? []).some((s) => s.yearState === 'ENDED')}
           busy={busy}
           overWarning={overWarning}
           onCancel={() => {
