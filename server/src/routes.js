@@ -21,6 +21,7 @@ import schoolSettingsRoutes from './modules/school-settings/schoolSettings.route
 import calendarRoutes from './modules/calendar/calendar.routes.js';
 import schoolEventRoutes from './modules/calendar/schoolEvents.routes.js';
 import gradeRoutes from './modules/grades/grades.routes.js';
+import aiCommentRoutes from './modules/ai-comments/aiComments.routes.js';
 import schoolPostRoutes from './modules/schoolposts/schoolposts.routes.js';
 import commentReportRoutes from './modules/schoolposts/commentReports.routes.js';
 import moderationRoutes from './modules/moderation/moderation.routes.js';
@@ -44,6 +45,7 @@ import notificationRoutes from './modules/notifications/notifications.routes.js'
 //   FE-09 notify    -> /notifications (Quoc)
 //   FE-10 schedule  -> /timetables, /class-events (Dung)
 //   FE-11 grades    -> /grades        (Linh)
+//   AI comments     -> /grades        (Khanh, proposal 08/12/2026 – subject and semester comments)
 //   FE-12 attendance-> /attendances   (Quoc)
 //   FE-13 admin     -> /admin         (Linh)
 //   FE-14 parents   -> /parents       (Anh)
@@ -70,6 +72,7 @@ router.use('/school-settings', schoolSettingsRoutes); // School Manager settings
 router.use('/class-events', calendarRoutes);
 router.use('/school-events', schoolEventRoutes); // FE-10 school calendar (Dung)
 router.use('/grades', gradeRoutes);
+router.use('/grades', aiCommentRoutes);
 router.use('/school-posts', schoolPostRoutes);
 router.use('/comment-reports', commentReportRoutes); // FE-08: School Manager's queue of reported school post comments
 router.use('/moderation', moderationRoutes); // FE-08 moderation (Anh): message reports, School Manager's queue and reads

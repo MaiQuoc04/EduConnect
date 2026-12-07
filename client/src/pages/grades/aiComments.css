@@ -1,0 +1,50 @@
+/* AI-assisted teacher comments (proposal 08/12/2026): SCR-44 "Nhận xét môn học" dialog, SCR-47 "Nhận xét học kỳ"
+   (homeroom teacher) and the "Nhận xét học kỳ" card of the student / parent report card. Ink & Paper tokens only. */
+
+.btn.btn-sm { height: 32px; padding: 0 12px; font-size: 13px; gap: 4px; }
+
+/* SCR-44 dialog */
+.dialog:has(.subject-comments) { width: min(760px, 100%); }
+.subject-comments { display: grid; gap: 16px; }
+.sc-row { display: grid; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--graphite-100, #ebe8e2); }
+.sc-row:last-child { border-bottom: 0; }
+.sc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sc-suggest { margin-left: auto; }
+.sc-row textarea { resize: vertical; min-height: 56px; font: inherit; }
+.sc-count { justify-self: end; }
+.sc-suggestion { border: 1px dashed var(--ink-200, #cfc6e6); border-radius: 8px; padding: 10px 12px; background: var(--ink-50); }
+.sc-suggestion p { margin: 0 0 8px; color: var(--graphite-700); font-style: italic; }
+.sc-suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sc-suggestion-actions .caption { margin-right: auto; }
+.sc-skeleton { display: grid; gap: 6px; }
+.sc-skeleton span { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--ink-50), #fff, var(--ink-50)); background-size: 200% 100%; animation: sc-shimmer 1.2s linear infinite; }
+.sc-skeleton span:last-child { width: 60%; }
+@keyframes sc-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sc-skeleton span { animation: none; } }
+
+/* SCR-47 homeroom teacher: semester comments of the class */
+.semc-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.semc-filters button { border: 1px solid var(--graphite-200, #ddd8cf); background: var(--white); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.semc-filters button.on { background: var(--ink-50); border-color: var(--ink-300, #b8acd9); color: var(--ink-700); }
+.semc-list { display: grid; gap: 12px; }
+.semc-item { display: grid; gap: 10px; }
+.semc-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.semc-item-head .actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.semc-part { display: grid; gap: 4px; }
+.semc-part .caption { font-weight: 600; color: var(--graphite-600, #5f5a52); }
+.semc-part p { margin: 0; white-space: pre-wrap; }
+.semc-part textarea { font: inherit; resize: vertical; min-height: 64px; }
+.semc-progress { display: grid; gap: 6px; margin-bottom: 12px; }
+.semc-bar { height: 8px; border-radius: 4px; background: var(--ink-50); overflow: hidden; }
+.semc-bar span { display: block; height: 100%; background: var(--ink-600, #5b4b9a); transition: width 0.3s; }
+.semc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+
+/* Student / parent: the "Nhận xét học kỳ" card (mobile first) */
+.semc-card { display: grid; gap: 14px; margin-top: 20px; }
+.semc-card h3 { margin: 0; }
+.semc-card .semc-part p { font-size: 16px; line-height: 1.6; }
+.semc-card .semc-foot { border-top: 1px solid var(--graphite-100, #ebe8e2); padding-top: 10px; }
+@media (max-width: 640px) {
+  .semc-item-head .actions { margin-left: 0; width: 100%; }
+  .semc-item-head .actions .btn { flex: 1; }
+}

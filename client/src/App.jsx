@@ -84,6 +84,7 @@ import StudentAttendancePage from './pages/attendance/StudentAttendancePage.jsx'
 import NotificationsPage from './pages/notifications/NotificationsPage.jsx';
 import SentNotificationsPage from './pages/notifications/SentNotificationsPage.jsx';
 import GradeStructurePage from './pages/grades/GradeStructurePage.jsx';
+import SemesterCommentsPage from './pages/grades/SemesterCommentsPage.jsx';
 import ProtectedRoute from './routes/ProtectedRoute.jsx';
 
 // SCR-26 is a pop-up since 17/11/2026: the old edit link opens it on the subject detail.
@@ -543,6 +544,7 @@ export default function App() {
           ['grades/history', ['SCHOOL_MANAGER'], <GradeHistoryPage />], // SCR-68 UC-87
           ['grades/entry', ['TEACHER'], <GradeEntryPage />], // SCR-44 UC-83, UC-84, UC-85
           ['grades/results', ['SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'], <GradeResultsPage />], // SCR-47 UC-88
+          ['grades/semester-comments', ['TEACHER', 'SCHOOL_MANAGER'], <SemesterCommentsPage />], // SCR-47 › Nhận xét học kỳ (AI comments proposal)
           // SCR-48 Class Ranking removed 23/11/2026 (Circular 22 does not compare students): old links go to the results.
           ['grades/ranking', ['SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'], <Navigate to="/grades/results" replace />],
           ['grades/students/:studentId', ['SCHOOL_MANAGER', 'TEACHER'], <StudentResultsPage />], // SCR-47 UC-88

@@ -37,7 +37,27 @@ export const env = {
   // FE-09 UC-69: the hourly reminder job (class events, activity deadlines). On unless REMINDER_JOB=off; the reminders
   // never send twice, so several servers on one database are safe – turn it off e.g. while debugging.
   reminderJob: (process.env.REMINDER_JOB || '').trim().toLowerCase() !== 'off',
+  ai: readAi(),
 };
+
+// AI-assisted comments (proposal 08/12/2026, AI_semester_comment_plan.md). Without GEMINI_API_KEY nothing is sent to
+// Google: every suggestion comes from the built-in template (source TEMPLATE), so the feature still works offline.
+// GEMINI_TIER=free (default): Google may use what is sent to improve its products – only seed (fake) data, only
+// pseudonymized numbers, one call at a time. paid: the school's billed key.
+function readAi() {
+  const tier = (process.env.GEMINI_TIER || 'free').trim().toLowerCase() === 'paid' ? 'paid' : 'free';
+  const ai = {
+    tier,
+    model: (process.env.GEMINI_MODEL || '').trim() || 'gemini-3.5-flash-lite',
+    concurrency: Math.max(1, Number(process.env.AI_CONCURRENCY) || (tier === 'paid' ? 4 : 1)),
+    // Pause between two calls of the class queue, to stay under the free tier's requests per minute.
+    minIntervalMs: Math.max(0, Number(process.env.AI_MIN_INTERVAL_MS ?? (tier === 'paid' ? 0 : 4000))),
+    worker: (process.env.AI_WORKER || '').trim().toLowerCase() !== 'off',
+  };
+  // Not enumerable, so logging or JSON-ing env never prints the key.
+  Object.defineProperty(ai, 'geminiApiKey', { value: (process.env.GEMINI_API_KEY || '').trim(), enumerable: false });
+  return ai;
+}
 
 // File storage (Supabase Storage chosen 09/11/2026). STORAGE_DRIVER empty or "local": files stay on this server's disk
 // (UPLOAD_DIR) and no Supabase setting is needed – same idea as SMTP_HOST, so anyone can run the server and tests on a

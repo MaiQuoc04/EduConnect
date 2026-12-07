@@ -67,6 +67,9 @@ const LINK_SQL = `CASE n.target_type
     WHEN 'TEACHER_COMMENT_REPORT' THEN '/moderation?tab=comments&source=teacher'
     -- FE-08 29/11/2026: a new report on a comment of a class feed → the homeroom teacher's queue.
     WHEN 'GROUP_COMMENT_REPORT' THEN '/group-comment-reports'
+    -- AI comments proposal (08/12/2026): a semester comment sent by the homeroom teacher → the report card (SCR-47),
+    -- where the "Nhận xét học kỳ" card shows it. No table lookup, so databases without the patch still work.
+    WHEN 'SEMESTER_COMMENT' THEN '/grades/results'
     ELSE NULL
   END`;
 
