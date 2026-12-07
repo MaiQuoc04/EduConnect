@@ -12,6 +12,7 @@ import { PROMPT_VERSION } from './prompts.js';
 
 let running = 0;
 let started = false;
+let wanted = false; // the server asked for the worker (scripts and tests never do)
 let nextCallAt = 0;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -104,13 +105,18 @@ async function tick() {
 
 /** Looks for queued students now (after a job is created, or when a slot frees up). */
 export function wakeWorker() {
-  if (!started) return; // scripts and tests without the worker
+  if (!started) {
+    // A failed start (patch not run yet when the server came up) is retried at the next request.
+    if (wanted) startAiCommentWorker();
+    return;
+  }
   tick().catch((err) => console.error('[ai-comments] queue error:', err.message));
 }
 
 /** Called once at server start (AI_WORKER=off skips it). */
 export async function startAiCommentWorker() {
   if (!env.ai.worker || started) return;
+  wanted = true;
   started = true;
   try {
     // A server stopped mid-job leaves RUNNING rows: they go back to the queue.
