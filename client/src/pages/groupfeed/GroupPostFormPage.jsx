@@ -85,7 +85,7 @@ export default function GroupPostFormPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, activeRole } = useAuth();
   const fieldId = useId();
   // The draft found when the form opened (create only), read once.
   const [restored] = useState(() => (editRoute ? null : readDraft(user?.id, g.groupId)));
@@ -193,7 +193,10 @@ export default function GroupPostFormPage() {
     // moderation (FE-08 Anh, 27/11/2026): a BLOCKED post can always be sent again (checked again with the current rules)
     editing && post?.approvalStatus !== 'BLOCKED' && original !== null && text.normalize('NFC').trim() === original && !uploads.uploaded.length && !removedIds.size && !attachmentOrder;
   // A hidden post always goes back to the moderator when edited, even with approval off (§5, 12/11/2026).
-  const willWait = !moderator && (g.requireApproval || Boolean(post?.isHidden));
+  // 07/12/2026 (§5): in the class feed a teacher's posts skip approval; only students and parents wait (same rule as
+  // postsWithoutApproval on the server).
+  const exempt = moderator || (g.groupType === 'GENERAL' && activeRole === 'TEACHER');
+  const willWait = !moderator && ((g.requireApproval && !exempt) || Boolean(post?.isHidden));
   const resend = editing && (post?.isHidden || post?.approvalStatus === 'REJECTED');
   const who = moderatorName(g.groupType);
   const blocked = post?.approvalStatus === 'BLOCKED'; // moderation (FE-08 Anh, 27/11/2026): saving it = posting it

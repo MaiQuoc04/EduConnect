@@ -377,6 +377,9 @@ Boundaries that are easy to get wrong:
 ## 5. Group feed (FE-05)
 - All members of a GENERAL group (or the teacher group) can post. **Post approval is on by default** and can be
   switched off per group (`groups.require_approval`). Posts by the homeroom teacher are auto-approved.
+  **In the class feed only students' and parents' posts need approval** (Khanh 07/12/2026): a subject teacher (active
+  role TEACHER, member of the class general group) posts and edits at once, as with approval off. The teacher group is
+  unchanged (only the School Manager is auto-approved).
 - Moderators: homeroom teacher for class groups, SM for the teacher group. They pin, **hide posts**, approve /
   reject posts and **delete any comment** in the group.
 - Comments are **deleted (soft)** by people. Who can delete a comment: its author, the author of the post, or the
@@ -416,7 +419,9 @@ Boundaries that are easy to get wrong:
   Files live in cloud storage; the DB stores the URL (`attachments`).
 - **Post states in detail** (Khanh's proposals, agreed by the lead 11/11/2026):
   - **Moderator posts are auto-approved:** the homeroom teacher in the class feed, the School Manager in the teacher
-    group. Any post is also approved at once when the group has `require_approval = false`.
+    group. Any post is also approved at once when the group has `require_approval = false`. **Subject teachers in the
+    class feed are approved at once too** (07/12/2026); editing their hidden post still sends it to `PENDING` (only
+    the moderator brings a hidden post back).
   - **Rejected** (`REJECTED`): seen only by its author (label "Đã bị từ chối") and the group moderator; no reason is
     stored. The author may edit it – saving sends it back to `PENDING` – or delete it.
   - **Editing an approved post** while the group has `require_approval = true` (author not the moderator) sends it
