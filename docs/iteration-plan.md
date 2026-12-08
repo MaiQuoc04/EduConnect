@@ -51,15 +51,18 @@ reactions, attachments) is merged into one place after both are on `develop`.
     `semester-comments/classes`, `classes/:classId/semester-comments` (GET, POST `generate` / `publish`, PUT
     `:enrollmentId`), `ai-comment-jobs/:jobId`, `students/:studentId/semester-comments`. Unit tests:
     `aiComments.test.js`.
-  - **Schema patch NOT run on the shared DB:** `database/patch_v0.3_ai_comments.sql` adds 4 tables
-    (`subject_comments`, `ai_comment_jobs`, `student_semester_comments`, `comment_histories`, RLS on) – tested by Khanh
-    on the throw-away local DB only. Until it runs on Supabase the AI comment endpoints and the worker fail on the
-    shared DB. `database/educonnect_schema_v0.3.sql` (53 tables) does not contain these tables yet.
+  - **Schema patch run on the shared DB (Khanh, 08/12/2026):** `database/patch_v0.3_ai_comments.sql` adds 4 tables
+    (`subject_comments`, `ai_comment_jobs`, `student_semester_comments`, `comment_histories`, RLS on); first tested by
+    Khanh on the throw-away local DB, then run on Supabase. Checked by the lead the same day (read only): the 4 tables
+    exist on the shared DB. `database/educonnect_schema_v0.3.sql` (53 tables) does not contain these tables yet.
+  - **Gemini call checked (lead, 08/12/2026):** one call of `llm.js writeJson` with fake data (no student data) on the
+    free tier, model `gemini-3.5-flash-lite`, answered valid JSON in about 12 s. The full UI flow (subject comment
+    suggestion, class semester comments) not yet clicked through.
   - **Setup for every developer:** `npm install` in `server/` (new dependency `@google/genai`); new `.env` variables in
     `server/.env.example`: `GEMINI_API_KEY` (empty = templates only, nothing sent to Google), `GEMINI_TIER=free`
     (Google may use what is sent – seed / fake data only), `GEMINI_MODEL`, `AI_CONCURRENCY`, `AI_MIN_INTERVAL_MS`,
     `AI_WORKER`.
-  - **Follow-ups owed:** run the patch on Supabase and add the 4 tables to the schema file; Khanh to update the patch
+  - **Follow-ups owed:** add the 4 tables to the schema file; Khanh to update the patch
     header and the commit wording that still say "proposal, NOT approved by the team lead"; the patch and
     `.env.example` point to `AI_semester_comment_plan.md`, which is not in the repository; no UC / SCR rows yet in
     `docs/use-cases.md` / `docs/screens.md` for the subject and semester comments (lead to number them).
