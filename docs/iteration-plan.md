@@ -29,8 +29,43 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-- **Graduated students (FE-02 / FE-14, Anh, 07/12/2026, decided by Anh, branch `feature/fe-02-enrollment-drop`, NOT
-  merged, no DB change, no new endpoint):** a student whose latest enrollment is `STUDYING` in grade 12 of an ended year
+- **FE-05 merged into `develop` (08/12/2026, lead, merge commit `7bf738b`):** `feature/fe-05-group-feed` (Khanh,
+  3 commits `474f4e3`, `fc2d38a`, `6bae1c9`; no conflicts). **The lead approved every decision of Khanh in these
+  commits** (business-rules §5 change and the AI comments proposal). No `npm test`, client build or browser check
+  recorded after the merge yet.
+  - **Subject teachers post without approval (FE-05, `474f4e3`):** in a class feed (GENERAL group) a member with active
+    role TEACHER posts and edits at once, as with approval off (`posts.service.js` `postsWithoutApproval`, used by
+    `createPost` / `updatePost`; list returns `group.approvalExempt`); only students' and parents' posts wait for the
+    homeroom teacher. Editing a hidden post still sends it to `PENDING`. Teacher group unchanged. business-rules §5
+    updated; SCR-36 / SCR-38 hint and button follow the rule.
+  - **AI-assisted teacher comments (new module `server/src/modules/ai-comments/`, `fc2d38a` + `6bae1c9`):** level 1 –
+    "Nhận xét môn học" dialog on SCR-44 (`SubjectCommentsDialog.jsx`), one comment per student × subject × semester,
+    "Gợi ý" asks Gemini (or the built-in template when no key) and the teacher edits and saves; level 2 – "Nhận xét học
+    kỳ" (`/grades/semester-comments`, SCR-47, menu for TEACHER and SCHOOL_MANAGER): the homeroom teacher generates
+    drafts for the whole class (PostgreSQL queue with `SKIP LOCKED`, in-process worker, progress over Socket.io), edits,
+    approves and publishes; students / parents get a GRADE notification and a card on their report card
+    (`SemesterCommentCard.jsx`). Only once every grade book of the semester is finalized; a "stale" flag when data
+    change later. Facts are computed in code; the payload sent to the AI is pseudonymized (no name, code or class) and
+    the output is checked (banned labels, comparisons, exclamation marks, invented numbers; one rewrite, then the
+    template). Endpoints under `/api/v1/grades`: `books/:classId/:subjectId/comments` (GET, PUT, POST `.../suggest`),
+    `semester-comments/classes`, `classes/:classId/semester-comments` (GET, POST `generate` / `publish`, PUT
+    `:enrollmentId`), `ai-comment-jobs/:jobId`, `students/:studentId/semester-comments`. Unit tests:
+    `aiComments.test.js`.
+  - **Schema patch NOT run on the shared DB:** `database/patch_v0.3_ai_comments.sql` adds 4 tables
+    (`subject_comments`, `ai_comment_jobs`, `student_semester_comments`, `comment_histories`, RLS on) – tested by Khanh
+    on the throw-away local DB only. Until it runs on Supabase the AI comment endpoints and the worker fail on the
+    shared DB. `database/educonnect_schema_v0.3.sql` (53 tables) does not contain these tables yet.
+  - **Setup for every developer:** `npm install` in `server/` (new dependency `@google/genai`); new `.env` variables in
+    `server/.env.example`: `GEMINI_API_KEY` (empty = templates only, nothing sent to Google), `GEMINI_TIER=free`
+    (Google may use what is sent – seed / fake data only), `GEMINI_MODEL`, `AI_CONCURRENCY`, `AI_MIN_INTERVAL_MS`,
+    `AI_WORKER`.
+  - **Follow-ups owed:** run the patch on Supabase and add the 4 tables to the schema file; Khanh to update the patch
+    header and the commit wording that still say "proposal, NOT approved by the team lead"; the patch and
+    `.env.example` point to `AI_semester_comment_plan.md`, which is not in the repository; no UC / SCR rows yet in
+    `docs/use-cases.md` / `docs/screens.md` for the subject and semester comments (lead to number them).
+
+- **Graduated students (FE-02 / FE-14, Anh, 07/12/2026, decided by Anh, branch `feature/fe-02-enrollment-drop`,
+  merged into `develop` 07/12/2026 by PR #39 `dd0a66a`, no DB change, no new endpoint):** a student whose latest enrollment is `STUDYING` in grade 12 of an ended year
   with nothing after it has **graduated** (derived, business-rules §4; one SQL fragment `graduationOf` in
   `students.service.js`). UC-11 from a grade-12 class: nobody chosen beforehand, only "Ở lại lớp 12" / "Không lên lớp",
   the rest graduate (`summary.graduating`), nothing chosen → `MSG_PROMOTE_NOTHING`; grades 10 / 11 unchanged
@@ -45,7 +80,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
   graduated student still says "use promotion" (`ROW_STUDENT_PREVIOUS_YEAR` treats every STUDYING student of the
   previous year alike); a graduate coming back would need that rule to use `graduationOf`. `docs/use-cases.md` has no
   UC-140 row yet (the code uses UC-140 since 30/11/2026) – the lead to add it.
-- **"Nghỉ học" on the promotion screen (FE-02, Anh, 07/12/2026, decided by Anh, same branch, NOT merged; client, docs
+- **"Nghỉ học" on the promotion screen (FE-02, Anh, 07/12/2026, decided by Anh, same branch, merged by PR #39; client, docs
   only – no server, API or DB change):** on SCR-11 the UC-140 choice "Không lên lớp" is now "Nghỉ học" in every grade
   (row choice, count line, confirmation, result, rules box; internal values `LEAVE` / `notPromoted` / `DROPPED`
   unchanged). A "Nghỉ học" row shows under its reason field that it takes effect as soon as it is confirmed (groups
