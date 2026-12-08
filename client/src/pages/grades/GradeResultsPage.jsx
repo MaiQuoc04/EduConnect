@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { errorText } from '../../messages.js';
 import '../admin/admin.css';
 import { fmtScore, RESULT_LONG } from './gradeFormat.js';
+import SemesterCommentCard from './SemesterCommentCard.jsx';
 import StudentReportCard, { LevelTag } from './StudentReportCard.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
@@ -114,6 +115,8 @@ function OwnView() {
         </div>
       )}
       {studentId && yearId && <StudentReportCard studentId={studentId} schoolYearId={yearId} />}
+      {/* AI-assisted comments proposal (08/12/2026): the homeroom teacher's semester comments that were sent */}
+      {studentId && yearId && <SemesterCommentCard studentId={studentId} schoolYearId={yearId} />}
     </>
   );
 }

@@ -49,13 +49,21 @@ function isModeratorOf(user, group) {
   return group.groupType === 'TEACHER_SCHOOL' && user.activeRole === 'SCHOOL_MANAGER';
 }
 
+// Whose new or edited posts skip the approval queue even when the group has approval on (Khanh 07/12/2026, §5): the
+// moderator, and in the class feed (GENERAL) every teacher – subject teachers post at once; only students and parents
+// wait for the homeroom teacher. The teacher group keeps its rule (only the School Manager skips approval).
+function postsWithoutApproval(user, group) {
+  if (isModeratorOf(user, group)) return true;
+  return group.groupType === 'GENERAL' && user.activeRole === 'TEACHER';
+}
+
 // The group of a feed the user may read, with isModerator. Not a feed group / no right → 404 (existence not revealed).
 async function openFeed(db, user, groupId) {
   const group = await findGroupForUser(db, user, groupId);
   if (!group.canSeeContent || !FEED_GROUP_TYPES.includes(group.groupType)) {
     throw notFound('MSG_FEED_NOT_FOUND', 'This group has no feed you can open.');
   }
-  return { ...group, isModerator: isModeratorOf(user, group) };
+  return { ...group, isModerator: isModeratorOf(user, group), approvalExempt: postsWithoutApproval(user, group) };
 }
 
 function assertWritable(group) {
@@ -291,6 +299,7 @@ export async function listPosts(user, groupId, { view, page, pageSize }) {
       requireApproval: group.requireApproval,
       readOnly: group.readOnly,
       isModerator: group.isModerator,
+      approvalExempt: group.approvalExempt, // the viewer's own posts skip approval (moderator; teacher in a class feed)
       moderatorMissing: s.moderatorMissing,
       canPost: !group.readOnly,
       maxPinned: MAX_PINNED,
@@ -349,7 +358,8 @@ export async function getAttachmentLimits(maxFiles = MAX_ATTACHMENTS) {
 
 /**
  * Any member of a feed group can post (§5). Approved at once when the author is the moderator (homeroom teacher in
- * the class, School Manager in the teacher group) or the group has approval off; otherwise PENDING.
+ * the class, School Manager in the teacher group), a teacher in the class feed (07/12/2026), or the group has approval
+ * off; otherwise PENDING.
  * attachments: /uploads/confirm answers (controller: at most MAX_ATTACHMENTS, keys in posts/). The objects are checked
  * before the transaction; the rows are written with the post, in the order sent, or not at all.
  */
@@ -362,7 +372,7 @@ export async function createPost(user, groupId, { content, attachments = [] }) {
     const g = await openFeed(client, user, groupId);
     assertWritable(g);
     const blocked = check.hidden && !g.isModerator; // moderation (FE-08 Anh, 27/11/2026)
-    const status = blocked ? BLOCKED : g.isModerator || !g.requireApproval ? 'APPROVED' : 'PENDING';
+    const status = blocked ? BLOCKED : g.approvalExempt || !g.requireApproval ? 'APPROVED' : 'PENDING';
     const { rows } = await client.query(
       `INSERT INTO posts (group_id, author_id, content, approval_status, created_at)
        VALUES ($1, $2, $3, $4, NOW()) RETURNING post_id AS "postId"`,
@@ -385,7 +395,8 @@ export async function createPost(user, groupId, { content, attachments = [] }) {
 
 /**
  * The author edits the text (§5, 11/11/2026).
- * New state: APPROVED when the author is the moderator or approval is off, else PENDING – so an approved post edited
+ * New state: APPROVED when the author is the moderator, a teacher in the class feed (07/12/2026) or approval is off,
+ * else PENDING – so an approved post edited
  * while approval is on leaves the feed until it is approved again, and a rejected post is sent for approval again.
  * A HIDDEN post (§5, agreed by the lead 12/11/2026) can be edited too: saving unhides it and sends it to PENDING even
  * when approval is off, so only the moderator can bring it back to the feed (the moderator's own post: APPROVED).
@@ -431,7 +442,7 @@ export async function updatePost(user, postId, { content, attachments = [], remo
     const released = isBlocked(post) && !blocked;
     const status = blocked
       ? BLOCKED
-      : group.isModerator || (!group.requireApproval && !post.isHidden) ? 'APPROVED' : 'PENDING';
+      : group.isModerator || ((group.approvalExempt || !group.requireApproval) && !post.isHidden) ? 'APPROVED' : 'PENDING';
     await client.query(
       `UPDATE posts
        SET content = $2, approval_status = $3::varchar,

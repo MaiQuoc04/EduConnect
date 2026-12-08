@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { app } from './app.js';
 import { env } from './config/env.js';
+import { startAiCommentWorker } from './modules/ai-comments/worker.js';
 import { startReminderJob } from './modules/notifications/notifications.jobs.js';
 import { initSockets } from './sockets/index.js';
 import { startNotificationListener } from './sockets/notificationListener.js';
@@ -12,4 +13,5 @@ server.listen(env.port, () => {
   console.log(`EduConnect API running on http://localhost:${env.port}/api/v1`);
   startNotificationListener(); // FE-09 real time: LISTEN for new notification rows
   startReminderJob(); // FE-09 UC-69: hourly reminders (REMINDER_JOB=off stops it)
+  startAiCommentWorker(); // AI comments queue (AI_WORKER=off stops it)
 });

@@ -23,6 +23,7 @@ import {
 } from './gradeFormat.js';
 import { cellKey } from './GradeBookTable.jsx';
 import SemesterSelect from './SemesterSelect.jsx';
+import SubjectCommentsDialog from './SubjectCommentsDialog.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
 
@@ -39,7 +40,7 @@ export default function GradeEntryPage() {
   const [book, setBook] = useState({ loading: false, data: null, error: '' });
   const [edits, setEdits] = useState({});
   const [saving, setSaving] = useState(false);
-  const [dialog, setDialog] = useState(null); // 'finalize' | 'import' | 'discard'
+  const [dialog, setDialog] = useState(null); // 'finalize' | 'import' | 'discard' | 'comments'
   const [finalizeError, setFinalizeError] = useState(null);
 
   const update = useCallback(
@@ -201,6 +202,10 @@ export default function GradeEntryPage() {
         {data && (
           <div className="actions">
             <ExportButton classId={data.class.classId} subjectId={data.subject.subjectId} semesterId={semesterId} disabled={!data.components.length} />
+            {/* AI-assisted comments proposal (08/12/2026): comments per student, with suggestions */}
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog('comments')} disabled={!data.components.length}>
+              <Icon name="rate_review" size="sm" /> Nhận xét môn học
+            </button>
             <button type="button" className="btn btn-secondary" onClick={() => setDialog('import')} disabled={!data.canEdit}>
               <Icon name="upload_file" size="sm" /> Nhập từ Excel
             </button>
@@ -325,6 +330,16 @@ export default function GradeEntryPage() {
             </div>
           )}
         </Dialog>
+      )}
+
+      {dialog === 'comments' && data && (
+        <SubjectCommentsDialog
+          classId={data.class.classId}
+          subjectId={data.subject.subjectId}
+          semesterId={semesterId}
+          title={`${data.subject.subjectName} · Lớp ${data.class.className} · Học kỳ ${data.semester.semesterNo}`}
+          onClose={() => setDialog(null)}
+        />
       )}
 
       {dialog === 'import' && data && (
