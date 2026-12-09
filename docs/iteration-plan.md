@@ -39,7 +39,10 @@ reactions, attachments) is merged into one place after both are on `develop`.
   `database/patch_v0.3_attendance_emails.sql` (new table `attendance_emails`, one row per recipient per send; folded
   into `educonnect_schema_v0.3.sql`, 60 tables there). Checked on a throw-away local PostgreSQL 17: runs twice
   without error, RLS on, 13 CHECK cases as expected; the full schema file + small seed load on an empty DB.
-  **The lead ran the patch on the shared DB (10/12/2026).**
+  **On the shared DB:** the first run (10/12/2026) did not take effect – after the merge the server logged
+  `[attendance-email] start-up cleanup failed: 42P01` and `attendance_emails` did not exist; the agent ran the patch
+  again at the lead's request (10/12/2026, after the merge `6581ee9`): table there, RLS on, 3 indexes (with the PK),
+  5 CHECKs.
   - Server (10/12/2026): new `attendance.emails.js` (queue rows in the save transaction, in-process sender after
     COMMIT, error kinds, start-up cleanup → `INTERRUPTED`, socket `attendance:email` { lessonId } to the sender);
     `PUT /attendances/lessons/:lessonId` takes `emailEnrollmentIds` and answers `saved.emails` { students, recipients,
