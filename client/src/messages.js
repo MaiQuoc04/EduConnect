@@ -515,6 +515,9 @@ const ERROR_MESSAGES = {
   MSG_ATTENDANCE_STATUS: 'Trạng thái điểm danh không hợp lệ.',
   MSG_ATTENDANCE_NOTE_TOO_LONG: ({ max } = {}) => `Ghi chú tối đa ${max ?? 500} ký tự.`,
   MSG_ATTENDANCE_RANGE: 'Khoảng ngày phải nằm trong học kỳ, ngày bắt đầu trước ngày kết thúc.',
+  // UC-141 Email Attendance to Family (10/12/2026)
+  MSG_ATTENDANCE_EMAIL_LIST: 'Danh sách học sinh cần gửi email không hợp lệ. Vui lòng tải lại trang.',
+  MSG_ATTENDANCE_EMAIL_NOT_RECORDED: 'Chỉ gửi email được cho học sinh đã có trạng thái điểm danh ở tiết này.',
 };
 
 // 'YYYY-MM-DD' -> 'DD/MM/YYYY' (kept local so messages.js has no imports)
@@ -540,6 +543,16 @@ export const ROLE_LABELS = {
 
 export const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 export const RELATIONSHIP_LABELS = { FATHER: 'Bố', MOTHER: 'Mẹ', GUARDIAN: 'Người giám hộ' };
+
+// UC-141 (business rules §12): why one attendance email could not be sent – error_code of attendance_emails.
+export const ATTENDANCE_EMAIL_ERRORS = {
+  INVALID_ADDRESS: 'Địa chỉ email không hợp lệ hoặc bị từ chối',
+  DAILY_LIMIT: 'Hệ thống đã gửi quá số email cho phép trong ngày, thử lại vào ngày mai',
+  SERVER_UNAVAILABLE: 'Không kết nối được máy chủ email, thử lại sau',
+  MAIL_NOT_CONFIGURED: 'Hệ thống chưa cấu hình gửi email, liên hệ quản trị hệ thống',
+  INTERRUPTED: 'Việc gửi bị gián đoạn, hãy gửi lại',
+  OTHER: 'Gửi không thành công',
+};
 
 // UC-27 import: one message per row problem (server sends { row, code, value }).
 const IMPORT_ROW_MESSAGES = {

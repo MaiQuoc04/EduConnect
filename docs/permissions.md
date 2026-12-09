@@ -83,6 +83,7 @@ Source: Report 3 section 4.4 (draft v1.3). Full = all records; Restricted (n) = 
 | Attendance | Take / edit same day | No | No | Restricted (13) | Restricted (13) | No | No |
 | Attendance | Edit after the day | No | Full | Restricted (14) | No | No | No |
 | Attendance | View | No | Full | Restricted (12) | Restricted (12) | Restricted (7) | Restricted (7) |
+| Attendance email to the family (UC-141) | Send, view results | No | Full | Restricted (32) | Restricted (32) | No | No |
 | Attendance statistics | View / export | No | Full | Restricted (12) | Restricted (12) | No | No |
 | Notification | View | Full | Full | Full | Full | Full | Full |
 | Notification read status | View | No | No | Restricted (18) | Restricted (18) | No | No |
@@ -148,3 +149,5 @@ Notes:
     never a class, student or parent group). The School Manager's menu has no "Báo cáo bình luận" / "Báo cáo bình luận
     nhóm" item; their old links lead to the tab. The homeroom teacher keeps "Báo cáo bình luận nhóm"
     (/group-comment-reports) and never opens "Quy chuẩn cộng đồng". Client only: the APIs and their checks are unchanged.
+32. Send (10/12/2026, business rules §12): only on a sheet the user may save at that moment (subject teacher: note 13;
+    homeroom teacher: note 14, also until the school year ends). View the results: whoever can view that sheet (note 12).

@@ -11,9 +11,21 @@ export const listMyLessons = (date) => api.get('/attendances/my-lessons', { para
 export const listClassLessons = (classId, date) =>
   api.get(`/attendances/classes/${classId}/lessons`, { params: { date: date || undefined } }).then((r) => r.data);
 export const getAttendanceSheet = (lessonId) => api.get(`/attendances/lessons/${lessonId}`).then((r) => r.data);
-// records = [{ enrollmentId, status, note }]; reason required for the homeroom teacher and School Manager.
-export const saveAttendanceSheet = (lessonId, records, reason) =>
-  api.put(`/attendances/lessons/${lessonId}`, { records, reason: reason || undefined }).then((r) => r.data);
+// records = [{ enrollmentId, status, note }]; reason required for the homeroom teacher and School Manager when a status
+// or note changes. emailEnrollmentIds (UC-141): students ticked "Gửi email", emailed after the save.
+export const saveAttendanceSheet = (lessonId, records, reason, emailEnrollmentIds = []) =>
+  api
+    .put(`/attendances/lessons/${lessonId}`, {
+      records,
+      reason: reason || undefined,
+      emailEnrollmentIds: emailEnrollmentIds.length ? emailEnrollmentIds : undefined,
+    })
+    .then((r) => r.data);
+// UC-141: every email send of the period (optionally one student), newest first, with each recipient's result.
+export const getLessonEmails = (lessonId, enrollmentId) =>
+  api
+    .get(`/attendances/lessons/${lessonId}/emails`, { params: { enrollmentId: enrollmentId || undefined } })
+    .then((r) => r.data);
 export const getLessonHistory = (lessonId) => api.get(`/attendances/lessons/${lessonId}/history`).then((r) => r.data);
 
 // UC-93

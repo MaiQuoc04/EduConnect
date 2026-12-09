@@ -18,7 +18,7 @@ import {
 // UC-94 View School Attendance Statistics (+ export). Business rules §12 points 7–9.
 // "Held" periods = periods that have started (date + start time <= now); only those can have attendance.
 
-const COUNT_COLUMNS = (a) => `COUNT(${a}.attendance_id) AS "records",
+export const COUNT_COLUMNS = (a) => `COUNT(${a}.attendance_id) AS "records",
   COUNT(*) FILTER (WHERE ${a}.status = 'PRESENT') AS "present",
   COUNT(*) FILTER (WHERE ${a}.status = 'LATE') AS "late",
   COUNT(*) FILTER (WHERE ${a}.status = 'ABSENT_EXCUSED') AS "excused",
@@ -26,7 +26,7 @@ const COUNT_COLUMNS = (a) => `COUNT(${a}.attendance_id) AS "records",
 
 // Present rate = (present + late) / records, one decimal; null without records.
 // ASSUMPTION: a late student counts as present in the rate (they attended the period); late is also shown apart.
-const rate = (r) => (Number(r.records) ? Math.round(((Number(r.present) + Number(r.late)) * 1000) / Number(r.records)) / 10 : null);
+export const rate = (r) => (Number(r.records) ? Math.round(((Number(r.present) + Number(r.late)) * 1000) / Number(r.records)) / 10 : null);
 
 const safeName = (text) =>
   String(text)

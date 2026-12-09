@@ -23,6 +23,7 @@ import {
   parseId,
   resolveMode,
 } from './attendance.scope.js';
+import { afterCommit, emailStateOf, lessonEmails, queueEmails, readEmailTicks } from './attendance.emails.js';
 
 // FE-12 Attendance (owner: Quoc): UC-90 Take Attendance, UC-91 Edit Attendance and the day view of SCR-56 / SCR-52.
 // Business rules §12 (agreed details 18/11/2026) and §9 (notifications).
@@ -184,7 +185,7 @@ async function sheetRows(db, lesson) {
   return rows;
 }
 
-function sheetOut(lesson, rows) {
+function sheetOut(lesson, rows, emailState) {
   const { recordCount, homeroomTeacherId, schoolYearId, beforeDeadline, yearEnded, ...info } = lesson;
   // Periods this sheet was filled from automatically (§12 point 3, 26/11/2026), e.g. [1] → "Tự điền theo tiết 1".
   const autoFromPeriods = [...new Set(rows.filter((r) => r.autoFromPeriod).map((r) => Number(r.autoFromPeriod)))].sort(
@@ -205,7 +206,25 @@ function sheetOut(lesson, rows) {
       note: r.note ?? '',
       updatedAt: r.updatedAt ?? r.takenAt ?? null,
       autoFromPeriod: r.autoFromPeriod ?? null, // null = recorded by a person
+      // UC-141: "Gửi email" is possible when somebody of the family has an email; `last` = the latest send here.
+      email: emailOut(r, emailState),
     })),
+  };
+}
+
+function emailOut(row, state) {
+  const last = state.last.get(Number(row.enrollmentId));
+  return {
+    available: state.available.get(Number(row.studentId)) ?? false,
+    last: last
+      ? {
+          requestedAt: last.requestedAt,
+          sent: Number(last.sent),
+          failed: Number(last.failed),
+          pending: Number(last.pending),
+          noEmail: Number(last.noEmail),
+        }
+      : null,
   };
 }
 
@@ -214,7 +233,8 @@ export async function getSheet(lessonId, user) {
   const ctx = await contextOf(user);
   const lesson = await loadLesson(pool, ctx, lessonId);
   const rows = await sheetRows(pool, lesson);
-  const sheet = sheetOut(lesson, rows);
+  const emailState = await emailStateOf(pool, lesson.lessonId, [...new Set(rows.map((r) => Number(r.studentId)))]);
+  const sheet = sheetOut(lesson, rows, emailState);
   if (!sheet.lesson.taken && (lesson.mode === MODES.TEACHER || lesson.mode === MODES.MANAGER)) {
     sheet.prefill = await prefillOf(pool, lesson);
   }
@@ -288,6 +308,13 @@ export async function lessonHistory(lessonId, user) {
     [lesson.lessonId],
   );
   return { items: rows };
+}
+
+// GET /attendances/lessons/:lessonId/emails?enrollmentId= – the UC-141 sends of the period (whoever sees the sheet).
+export async function getLessonEmails(lessonId, query, user) {
+  const ctx = await contextOf(user);
+  const lesson = await loadLesson(pool, ctx, lessonId);
+  return lessonEmails(pool, lesson.lessonId, query);
 }
 
 // --- Saving (UC-90 / UC-91) ----------------------------------------------------------------------------------------
@@ -384,23 +411,34 @@ const MODE_ERRORS = {
 };
 
 /**
- * PUT /attendances/lessons/:lessonId { records: [{ enrollmentId, status, note }], reason }
+ * PUT /attendances/lessons/:lessonId { records: [{ enrollmentId, status, note }], reason, emailEnrollmentIds? }
  * - TEACHER: the whole class every time (§12 point 3); reason optional.
  * - MANAGER: the whole class when nothing is recorded yet (entering a missed period, point 4), else only the students
  *   sent; reason required.
  * - HOMEROOM: only recorded students, only excused <-> unexcused (note kept); reason required.
  * Every status written goes to attendance_histories; notifications follow §12. Notes alone are not history.
+ * UC-141 (10/12/2026): emailEnrollmentIds = students ticked "Gửi email"; their rows are queued in this transaction and
+ * sent after COMMIT (attendance.emails.js). A save that only emails (no status or note changed) is allowed, so the
+ * reason is required only when something changes (business rules §12 point 5 asks it for a change).
  */
 export async function saveSheet(lessonId, body, user) {
   const ctx = await contextOf(user);
   const records = readRecords(body);
+  const emailTicks = readEmailTicks(body);
   const result = await withTransaction(async (client) => {
     // The period row is locked: two saves of the same period run one after the other.
     const lesson = await loadLesson(client, ctx, lessonId, { forUpdate: true });
     if (lesson.mode === MODES.VIEW) throw forbidden(lesson.blocked, MODE_ERRORS[lesson.blocked] ?? MODE_ERRORS.MSG_ATTENDANCE_VIEW_ONLY);
-    const reason = readReason(body, lesson.mode !== MODES.TEACHER);
     const rows = await sheetRows(client, lesson);
     const byId = new Map(rows.map((r) => [Number(r.enrollmentId), r]));
+    const changes = records.some((r) => {
+      const row = byId.get(r.enrollmentId);
+      if (!row) return false; // refused just below
+      if ((row.status ?? null) !== r.status) return true;
+      return lesson.mode !== MODES.HOMEROOM && (row.note ?? null) !== r.note;
+    });
+    // ASSUMPTION (UC-141): a homeroom / School Manager save that changes nothing (only "Gửi email") needs no reason.
+    const reason = readReason(body, lesson.mode !== MODES.TEACHER && changes);
     const taken = rows.some((r) => r.attendanceId);
 
     for (const r of records) {
@@ -462,12 +500,22 @@ export async function saveSheet(lessonId, body, user) {
       }
     }
     const autoFilled = await fillLaterPeriods(client, lesson, ctx.userId);
-    return { lesson, changed, notified, firstTake: !taken, autoFilled };
+    // UC-141: only the period saved here is emailed; the periods filled automatically above send nothing.
+    const emails = await queueEmails(client, { rows, enrollmentIds: emailTicks, actorId: ctx.userId });
+    return { lesson, changed, notified, firstTake: !taken, autoFilled, emails };
   });
+  await afterCommit({ lessonId: result.lesson.lessonId, actorId: ctx.userId, summary: result.emails });
   const sheet = await getSheet(lessonId, user);
+  const { pendingIds, ...emails } = result.emails;
   return {
     ...sheet,
-    saved: { changed: result.changed, notified: result.notified, firstTake: result.firstTake, autoFilled: result.autoFilled },
+    saved: {
+      changed: result.changed,
+      notified: result.notified,
+      firstTake: result.firstTake,
+      autoFilled: result.autoFilled,
+      emails, // { students, recipients, queued, noEmail }: queued ones are sent in the background
+    },
   };
 }
 

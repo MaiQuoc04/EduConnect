@@ -7,6 +7,8 @@ import { pool } from '../config/db.js';
 // MODERATION_ITEM_VIEW, MODERATION_UNHIDE, MESSAGE_REPORT_RESOLVE, MODERATION_RULE_CHANGE.
 // Enrollment (UC-140, 30/11/2026, business-rules §4): ENROLLMENT_DROP (detail: studentId, classId, schoolYearId, reason)
 // and ENROLLMENT_DROP_UNDO (same detail, no reason); target_type 'ENROLLMENT', target_id = enrollment_id.
+// Attendance email (FE-12 UC-141, 10/12/2026, business-rules §12): ATTENDANCE_EMAIL_SEND, target_type 'TIMETABLE_SLOT'
+// (the period), detail { students, recipients, noEmail } – no addresses, no content.
 export async function logActivity({ userId = null, action, targetType = null, targetId = null, detail = null, ip = null }) {
   await pool.query(
     `INSERT INTO activity_logs (user_id, action, target_type, target_id, detail, ip_address)
