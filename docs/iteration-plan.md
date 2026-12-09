@@ -29,7 +29,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-- **FE-12 attendance email – server done in the working tree, not committed (10/12/2026, Quoc):** new UC-141 "Email Attendance to Family" –
+- **FE-12 attendance email – server committed on `feature/fe-12-attendance` (`8900c4c`); client done in the working
+  tree, not committed (10/12/2026, Quoc):** new UC-141 "Email Attendance to Family" –
   a "Gửi email" checkbox per student on the attendance sheets (SCR-52 / SCR-56 / SCR-57); on saving, the student and
   linked parents with an email get the period's status, the teacher's note and the semester figures; per-address
   results with the error kind on the sheet. Rules in business-rules §12 (last bullet), permissions note 32, activity
@@ -53,7 +54,17 @@ reactions, attachments) is merged into one place after both are on `develop`.
   - Note: `scripts/dev-local-db.js` cannot start on a path with Vietnamese letters (PostgreSQL's initdb on Windows,
     e.g. "Đồ án"); clone the repo into an ASCII path to use it.
   - UC number: UC-140 is FE-02's Record / Undo Student Leaving (code since 30/11), so the email is **UC-141**.
-  - Owed: client (SCR-56 / SCR-57 lesson detail / SCR-52 checkbox, results dialog, messages), then R3/R4 rows.
+  - Client (10/12/2026): `AttendanceSheet.jsx` (used by SCR-56 and SCR-52; SCR-57's "Điểm danh" opens it) – a
+    "Gửi email" tick under each student's name (disabled "Chưa có email" when nobody of the family has one), the
+    latest send as a line that opens the results, "Email đã gửi" in the footer for the whole period, saving with only
+    ticks (no reason; the reason field says when it is needed), toast with the number of people emailed / without
+    email; the line updates on the socket event, or every 5 s while emails are waiting. New
+    `AttendanceEmailDialog.jsx` (reuses FE-13's `Dialog`): each send, each recipient with "Đã gửi" / "Gửi lỗi" + the
+    Vietnamese reason / "Chưa có email". `messages.js`: the two new codes and `ATTENDANCE_EMAIL_ERRORS`.
+    Checked: `npm run build`; headless Chrome against a throw-away local DB as School Manager (desktop 1400 px and
+    phone 390 px): tick, save, email-only save, dialog, unreachable SMTP shown as "Gửi lỗi – Không kết nối được máy chủ
+    email". Not checked in the browser as a teacher / homeroom teacher (same component, modes from the server).
+  - Owed: merge into `develop`, then the R3/R4 report rows (UC-141).
 
 - **FE-05 merged into `develop` (08/12/2026, lead, merge commit `7bf738b`):** `feature/fe-05-group-feed` (Khanh,
   3 commits `474f4e3`, `fc2d38a`, `6bae1c9`; no conflicts). **The lead approved every decision of Khanh in these

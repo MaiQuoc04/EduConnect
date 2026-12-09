@@ -96,6 +96,33 @@
 .att-history { border-top: 1px solid var(--graphite-200); padding-top: 12px; display: grid; gap: 8px; }
 .att-history-item { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--graphite-100); }
 
+/* UC-141 attendance email: the "Email" tick, the latest send under the name, the results dialog */
+.att-email-hint { display: flex; align-items: center; gap: 6px; margin: 0; }
+.att-email-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 2px; }
+.att-email-tick { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; white-space: nowrap; cursor: pointer; color: var(--graphite-700); }
+.att-email-tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink-600); cursor: inherit; }
+.att-email-tick.is-disabled { cursor: not-allowed; color: var(--graphite-400); }
+.att-email-line {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0;
+  border: 0; background: none; font: inherit; color: var(--ink-700); text-align: left; cursor: pointer;
+}
+.att-email-line:hover { text-decoration: underline; }
+.att-email-line:focus-visible { outline: 2px solid var(--ink-400); outline-offset: 2px; }
+.att-email-line.att-red { color: var(--red-pen); }
+.att-email-line.att-amber { color: var(--amber); }
+.att-email-dialog { display: grid; gap: 16px; }
+.att-email-send { display: grid; gap: 6px; }
+.att-email-send .caption { margin: 0; }
+.att-email-student { margin-right: 6px; color: var(--graphite-900); }
+.att-email-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--graphite-100); }
+.att-email-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--graphite-100);
+}
+.att-email-who { display: grid; min-width: 0; }
+.att-email-who .caption { overflow-wrap: anywhere; }
+.att-email-reason { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; }
+
 /* Totals and tables */
 .att-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .att-total { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--radius-control); background: var(--green-bg); color: var(--green); }
@@ -153,6 +180,7 @@
   .att-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .att-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
   .att-seg-btn { min-height: 44px; padding: 0 4px; white-space: normal; }
+  .att-email-tick { min-height: 44px; }
   .att-sheet-head { flex-direction: column; }
   .att-record { grid-template-columns: minmax(0, 1fr) auto; }
   .att-record-when { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getAttendanceSheet, getLessonHistory, saveAttendanceSheet } from '../../api/attendance.js';
 import Icon from '../../components/Icon.jsx';
+import { useSocket } from '../../context/SocketContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
+import AttendanceEmailDialog from './AttendanceEmailDialog.jsx';
 import { ABSENCES, dmy, fmtDateTime, STATUS, STATUS_ORDER, StatusTag, weekday } from './attendanceShared.jsx';
 
 // The sheet of one period – UC-90 Take Attendance / UC-91 Edit Attendance (business rules §12, details 18/11/2026).
@@ -12,6 +14,19 @@ import { ABSENCES, dmy, fmtDateTime, STATUS, STATUS_ORDER, StatusTag, weekday } 
 //   MANAGER  everything, with a reason (a period never taken: the whole class)
 //   VIEW     read only; `blocked` says why
 // onSaved(sheet) after a save (the page refreshes its list); onDirty(bool) while there are unsaved changes.
+// UC-141 (10/12/2026, business rules §12): whoever may save the period ticks "Email" on students; on saving, the
+// student and linked parents get the period's status and the semester figures. Ticks are cleared after each save.
+// Each row shows the latest send; the results (per recipient, with the error) open in AttendanceEmailDialog.
+
+// The latest send of one student, as a short line: waiting, failed, sent or nobody with an email.
+function emailLine(last) {
+  if (!last) return null;
+  const at = fmtDateTime(last.requestedAt);
+  if (last.pending) return { text: 'Đang gửi email…', tone: '' };
+  if (last.failed) return { text: `Gửi email lỗi ${last.failed} người lúc ${at}`, tone: 'att-red' };
+  if (last.sent) return { text: `Đã gửi email lúc ${at}${last.noEmail ? ` · ${last.noEmail} người chưa có email` : ''}`, tone: '' };
+  return { text: `Chưa gửi được email lúc ${at}: chưa ai có email`, tone: 'att-amber' };
+}
 
 const MODE_TEXT = {
   TEACHER: (deadline) => `Bạn điểm danh và sửa được tiết này đến ${deadline} hôm nay. Lưu một lần cho cả lớp.`,
@@ -51,6 +66,10 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [history, setHistory] = useState(null); // null = closed
+  const [ticks, setTicks] = useState(() => new Set()); // UC-141: enrollment ids ticked "Email"
+  const [emailDialog, setEmailDialog] = useState(null); // null | { enrollmentId?, studentName? }
+  const [emailVersion, setEmailVersion] = useState(0); // bumped when a send finished: the dialog reads again
+  const socket = useSocket();
 
   const load = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -62,12 +81,51 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
         setReason('');
         setFormError('');
         setHistory(null);
+        setTicks(new Set());
       })
       .catch((err) => setState({ loading: false, sheet: null, error: errorText(err) }));
   }, [lessonId]);
   useEffect(() => {
     load();
   }, [load]);
+
+  // Only the email state of the rows is refreshed, so what the user is typing on the sheet is kept.
+  const refreshEmails = useCallback(() => {
+    getAttendanceSheet(lessonId)
+      .then((fresh) => {
+        const byId = new Map(fresh.students.map((s) => [s.enrollmentId, s.email]));
+        setState((st) =>
+          st.sheet && st.sheet.lesson.lessonId === fresh.lesson.lessonId
+            ? { ...st, sheet: { ...st.sheet, students: st.sheet.students.map((s) => (byId.has(s.enrollmentId) ? { ...s, email: byId.get(s.enrollmentId) } : s)) } }
+            : st,
+        );
+        setEmailVersion((v) => v + 1);
+      })
+      .catch(() => {}); // the next save or reload shows it
+  }, [lessonId]);
+
+  // The server tells the sender when the background sending of a save has finished.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onEmail = (payload) => {
+      if (String(payload?.lessonId) === String(lessonId)) refreshEmails();
+    };
+    socket.on('attendance:email', onEmail);
+    return () => socket.off('attendance:email', onEmail);
+  }, [socket, lessonId, refreshEmails]);
+
+  // Without the socket (disconnected), emails still waiting are checked again a few times.
+  const waiting = state.sheet?.students.some((s) => s.email?.last?.pending > 0) ?? false;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      refreshEmails();
+      if (tries >= 12) clearInterval(timer);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, refreshEmails]);
 
   const sheet = state.sheet;
   const mode = sheet?.mode ?? 'VIEW';
@@ -82,14 +140,15 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
     });
   }, [sheet, draft]);
   // A sheet never taken already differs from what is stored (everyone "Có mặt"), so it can be saved at once.
-  const dirty = editable && changed.length > 0;
+  // A save with only "Email" ticks is allowed too (UC-141).
+  const dirty = editable && (changed.length > 0 || ticks.size > 0);
   // Unsaved work of the user (not the "everyone present" start of a new sheet): the page asks before leaving it.
   const touched = Object.keys(draft).some(
     (id) => draft[id]?.status !== initial[id]?.status || (draft[id]?.note ?? '') !== (initial[id]?.note ?? ''),
   );
   useEffect(() => {
-    onDirty?.(editable && touched);
-  }, [editable, touched, onDirty]);
+    onDirty?.(editable && (touched || ticks.size > 0));
+  }, [editable, touched, ticks, onDirty]);
 
   const counts = useMemo(() => {
     const c = { PRESENT: 0, LATE: 0, ABSENT_EXCUSED: 0, ABSENT_UNEXCUSED: 0, none: 0 };
@@ -110,6 +169,17 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
       ),
     );
 
+  // "Email" can be ticked when somebody of the family has an email and the student will have a record of this period
+  // once saved (a status stored, or one on the sheet being saved).
+  const canTick = (s) => s.email?.available && Boolean(s.status || draft[s.enrollmentId]?.status);
+  const toggleTick = (id) =>
+    setTicks((t) => {
+      const next = new Set(t);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const canPick = (s, status) => {
     if (mode === 'TEACHER' || mode === 'MANAGER') return true;
     if (mode === 'HOMEROOM') return ABSENCES.includes(s.status) && ABSENCES.includes(status);
@@ -118,7 +188,8 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
 
   async function save() {
     setFormError('');
-    if (sheet.reasonRequired && !reason.trim()) {
+    // The reason is asked only when a status or note changes; a save that only sends emails needs none (UC-141).
+    if (sheet.reasonRequired && changed.length > 0 && !reason.trim()) {
       setFormError('Vui lòng ghi lý do thay đổi.');
       return;
     }
@@ -131,27 +202,35 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
         return;
       }
     } else {
-      rows = changed.filter((s) => draft[s.enrollmentId]?.status);
+      // Changed students, plus the ticked ones (sent unchanged, so the server can email them).
+      rows = sheet.students.filter(
+        (s) => draft[s.enrollmentId]?.status && (changed.includes(s) || ticks.has(s.enrollmentId)),
+      );
     }
     if (!rows.length) {
       setFormError('Chưa có thay đổi nào để lưu.');
       return;
     }
+    const emailIds = sheet.students.filter((s) => ticks.has(s.enrollmentId) && canTick(s)).map((s) => s.enrollmentId);
     setSaving(true);
     try {
       const records = rows.map((s) => ({ enrollmentId: s.enrollmentId, status: draft[s.enrollmentId].status, note: draft[s.enrollmentId].note }));
-      const result = await saveAttendanceSheet(lessonId, records, reason.trim());
+      const result = await saveAttendanceSheet(lessonId, records, reason.trim(), emailIds);
       setState({ loading: false, sheet: result, error: '' });
       setDraft(draftOf(result));
       setInitial(draftOf(result));
       setReason('');
       setHistory(null);
-      const { changed: n, notified, autoFilled } = result.saved;
+      setTicks(new Set());
+      const { changed: n, notified, autoFilled, emails } = result.saved;
       const later = autoFilled ? ' Các tiết sau trong buổi đã được tự điền theo tiết này.' : '';
+      const mail = emails?.students
+        ? ` Đang gửi email tới ${emails.queued} người${emails.noEmail ? `, ${emails.noEmail} người chưa có email nên không gửi được` : ''}.`
+        : '';
       toast(
         n
-          ? `Đã lưu điểm danh. ${n} trạng thái được ghi nhận${notified ? `, đã gửi ${notified} thông báo tới học sinh và phụ huynh` : ''}.${later}`
-          : `Đã lưu điểm danh.${later}`,
+          ? `Đã lưu điểm danh. ${n} trạng thái được ghi nhận${notified ? `, đã gửi ${notified} thông báo tới học sinh và phụ huynh` : ''}.${later}${mail}`
+          : `Đã lưu điểm danh.${later}${mail}`,
       );
       onSaved?.(result);
     } catch (err) {
@@ -251,6 +330,13 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
         )}
       </div>
 
+      {editable && sheet.students.length > 0 && (
+        <p className="caption muted att-email-hint">
+          <Icon name="mail" size="sm" /> Đánh dấu ô Gửi email để gửi kết quả tiết này kèm số liệu chuyên cần học kỳ cho học
+          sinh và phụ huynh khi bấm Lưu.
+        </p>
+      )}
+
       {sheet.students.length === 0 ? (
         <p className="muted">Lớp chưa có học sinh vào ngày này.</p>
       ) : (
@@ -258,6 +344,8 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
           {sheet.students.map((s, i) => {
             const d = draft[s.enrollmentId] ?? { status: null, note: '' };
             const rowChanged = changed.includes(s);
+            const line = emailLine(s.email?.last);
+            const tickable = canTick(s);
             return (
               <li key={s.enrollmentId} className={`att-row${rowChanged ? ' is-changed' : ''}`}>
                 <span className="att-no mono">{i + 1}</span>
@@ -268,6 +356,34 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
                     {!s.onRoll && ' · Không còn trong lớp vào ngày này'}
                     {s.autoFromPeriod && ` · Tự điền theo tiết ${s.autoFromPeriod}`}
                   </span>
+                  {(editable || line) && (
+                    <div className="att-email-meta">
+                      {editable && (
+                        <label
+                          className={`att-email-tick caption${tickable ? '' : ' is-disabled'}`}
+                          title={s.email?.available ? undefined : 'Học sinh và phụ huynh chưa có email'}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={ticks.has(s.enrollmentId) && tickable}
+                            disabled={!tickable || saving}
+                            onChange={() => toggleTick(s.enrollmentId)}
+                            aria-label={`Gửi email điểm danh cho ${s.fullName} và phụ huynh`}
+                          />
+                          {s.email?.available ? 'Gửi email' : 'Chưa có email'}
+                        </label>
+                      )}
+                      {line && (
+                        <button
+                          type="button"
+                          className={`att-email-line caption ${line.tone}`}
+                          onClick={() => setEmailDialog({ enrollmentId: s.enrollmentId, studentName: s.fullName })}
+                        >
+                          <Icon name="mail" size="sm" /> {line.text}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {editable && (mode !== 'HOMEROOM' || ABSENCES.includes(s.status)) ? (
                   <div className="att-seg" role="radiogroup" aria-label={`Trạng thái của ${s.fullName}`}>
@@ -312,7 +428,8 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
       {editable && sheet.reasonRequired && (
         <label className="field" htmlFor="att-reason">
           <span className="field-label">
-            Lý do thay đổi<span className="required">*</span>
+            Lý do thay đổi
+            {changed.length > 0 ? <span className="required">*</span> : <span className="caption muted"> (chỉ cần khi đổi trạng thái hoặc ghi chú)</span>}
           </span>
           <textarea
             id="att-reason"
@@ -332,9 +449,21 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
         <button type="button" className="btn btn-tertiary" onClick={toggleHistory} disabled={!lesson.taken}>
           <Icon name="history" size="sm" /> {history ? 'Ẩn lịch sử' : 'Lịch sử thay đổi'}
         </button>
+        {sheet.students.some((s) => s.email?.last) && (
+          <button type="button" className="btn btn-tertiary" onClick={() => setEmailDialog({})}>
+            <Icon name="mail" size="sm" /> Email đã gửi
+          </button>
+        )}
         {editable && (
           <>
-            <span className="caption muted push">{changed.length ? `${changed.length} học sinh có thay đổi` : ''}</span>
+            <span className="caption muted push">
+              {[
+                changed.length ? `${changed.length} học sinh có thay đổi` : '',
+                ticks.size ? `gửi email cho ${ticks.size} học sinh` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
             <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !dirty}>
               <Icon name="save" size="sm" /> {saving ? 'Đang lưu…' : lesson.taken ? 'Lưu thay đổi' : 'Lưu điểm danh'}
             </button>
@@ -365,6 +494,16 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
             </ul>
           )}
         </div>
+      )}
+
+      {emailDialog && (
+        <AttendanceEmailDialog
+          lessonId={lesson.lessonId}
+          enrollmentId={emailDialog.enrollmentId}
+          studentName={emailDialog.studentName}
+          refreshKey={emailVersion}
+          onClose={() => setEmailDialog(null)}
+        />
       )}
     </section>
   );
