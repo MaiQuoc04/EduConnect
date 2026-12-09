@@ -1,4 +1,4 @@
-# Use cases (UC-01..UC-139, UC-89 removed) – numbering after the 20/10/2026 database review
+# Use cases (UC-01..UC-141, UC-89 removed) – numbering after the 20/10/2026 database review
 
 UC-117..UC-128 (added 18/11/2026 by the lead): features already built in the code that had no use case yet; each is
 listed under its feature below. UC-129..UC-131 (added 20/11/2026 by the lead): the group feed comment likes and
@@ -7,6 +7,9 @@ hide a 1-1 chat or a team from one's own conversation list (FE-06; business rule
 lead): the School Manager settings page merged on 24/11/2026 (FE-10, Dung; screen SCR-86). UC-134..UC-139 (added
 25/11/2026, FE-08 Anh): community standards – automatic content check, message reports, violation statistics, unhide
 and rules (business rules §17; screens SCR-87..SCR-93); listed under FE-08 with the sub-feature "Community Standards".
+UC-141 (added 10/12/2026 by the lead, FE-12 Quoc; UC-140 is FE-02's Record / Undo Student Leaving, used in the code
+since 30/11/2026, its row still owed): email chosen students and their parents the attendance of a
+period with their semester figures (business rules §12; on the existing sheets SCR-52, SCR-56, SCR-57).
 
 Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account. "Homeroom Teacher" is not a role: it is a Teacher who is `classes.homeroom_teacher_id` of that class.
 
@@ -196,6 +199,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-92 | View Student Attendance | Student, Parent | Attendance View & Statistics | View one's own or a child's attendance per period. |
 | UC-93 | View Class Attendance | Teacher | Attendance View & Statistics | View and export the attendance of a class one teaches. |
 | UC-94 | View School Attendance Statistics | School Manager | Attendance View & Statistics | View and export school-wide attendance statistics. |
+| UC-141 | Email Attendance to Family | Teacher, Homeroom Teacher, School Manager | Attendance Taking | Tick "Gửi email" on students of a period's sheet; on saving, the student and their linked parents with an email get the status of that period, the teacher's note and the student's semester figures (periods recorded, late, excused, unexcused, present rate); each address's result (sent, error with its reason, no email) is shown on the sheet; no automatic retry (added 10/12/2026, business rules §12). |
 
 ## FE-13 System Administration
 

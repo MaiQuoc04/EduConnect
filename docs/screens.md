@@ -64,11 +64,11 @@ business rules §17). Tables and filters only, no dashboard.
 | 49 | Conversation List | FE-06 | Displays conversations available to the current User; "⋯" on a 1-1 chat or a team hides it (UC-132, 20/11/2026). |
 | 50 | Chat Room | FE-06 | Displays a selected conversation and allows Users to exchange messages. |
 | 51 | Attendance Statistics | FE-12 | Displays attendance statistics according to the current user's role and scope. (planned) |
-| 52 | Attendance Correction | FE-12 | Allows School Manager to review and correct attendance records when necessary. (planned) |
+| 52 | Attendance Correction | FE-12 | Allows School Manager to review and correct attendance records when necessary. Since 10/12/2026 also the "Gửi email" checkbox per student and the email results (UC-141). (planned) |
 | 53 | Select Child | FE-12 | Allows a Parent linked to multiple students to select the child whose information will be viewed or managed. (planned) |
 | 54 | Child Attendance | FE-12 | Displays attendance information of the child selected by the Parent. (planned) |
 | 55 | Personal Attendance | FE-12 | Displays the Student's personal attendance record. (planned) |
-| 56 | Class Attendance | FE-12 | Allows Teacher to view and manage attendance records for an authorized class. (planned) |
+| 56 | Class Attendance | FE-12 | Allows Teacher to view and manage attendance records for an authorized class. Since 10/12/2026 each student row has a "Gửi email" checkbox (sent on saving) and "Đã gửi email lúc HH:mm" opening the results per recipient (UC-141). (planned) |
 | 57 | Teaching Schedule | FE-10 | Displays the teaching schedule assigned to the Teacher. |
 | 58 | Teaching Schedule Detail | FE-10 | Displays detailed information about a selected teaching schedule entry. |
 | 59 | Account List | FE-13 | Displays user accounts managed at the system administration level. Since 23/11/2026 one page per account type under the menu group "Quản lý tài khoản" (Học sinh, Giáo viên, Phụ huynh, Quản lý nhà trường, Quản trị hệ thống): the list with the role fixed, plus "Thêm" (SCR-61) and "Nhập từ file" (SCR-76) except for System Admin accounts. The list of every account ("Tài khoản người dùng") was removed. |

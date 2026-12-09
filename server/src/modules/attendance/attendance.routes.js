@@ -24,6 +24,7 @@ router.get('/classes/:classId/lessons', STAFF, ctrl.classLessons); // ?date
 router.get('/lessons/:lessonId', STAFF, ctrl.getSheet);
 router.put('/lessons/:lessonId', STAFF, ctrl.saveSheet);
 router.get('/lessons/:lessonId/history', STAFF, ctrl.lessonHistory);
+router.get('/lessons/:lessonId/emails', STAFF, ctrl.lessonEmails); // UC-141 results; ?enrollmentId
 
 // UC-93 View Class Attendance (+ export)
 router.get('/classes/:classId/report', STAFF, ctrl.classReport); // ?semesterId&from&to

@@ -29,6 +29,32 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **FE-12 attendance email – server done in the working tree, not committed (10/12/2026, Quoc):** new UC-141 "Email Attendance to Family" –
+  a "Gửi email" checkbox per student on the attendance sheets (SCR-52 / SCR-56 / SCR-57); on saving, the student and
+  linked parents with an email get the period's status, the teacher's note and the semester figures; per-address
+  results with the error kind on the sheet. Rules in business-rules §12 (last bullet), permissions note 32, activity
+  log `ATTENDANCE_EMAIL_SEND`. Schema patch **written 10/12/2026, PROPOSED – not run on the shared DB**:
+  `database/patch_v0.3_attendance_emails.sql` (new table `attendance_emails`, one row per recipient per send; folded
+  into `educonnect_schema_v0.3.sql`, 60 tables there). Checked on a throw-away local PostgreSQL 17: runs twice
+  without error, RLS on, 13 CHECK cases as expected; the full schema file + small seed load on an empty DB.
+  **The lead ran the patch on the shared DB (10/12/2026).**
+  - Server (10/12/2026): new `attendance.emails.js` (queue rows in the save transaction, in-process sender after
+    COMMIT, error kinds, start-up cleanup → `INTERRUPTED`, socket `attendance:email` { lessonId } to the sender);
+    `PUT /attendances/lessons/:lessonId` takes `emailEnrollmentIds` and answers `saved.emails` { students, recipients,
+    queued, noEmail }; the sheet gives each student `email` { available, last }; new `GET
+    /attendances/lessons/:lessonId/emails?enrollmentId=` (sends with each recipient's result, no technical message).
+    `utils/mailer.js` now returns nodemailer's info (callers unchanged). New error codes for `client/src/messages.js`:
+    `MSG_ATTENDANCE_EMAIL_LIST`, `MSG_ATTENDANCE_EMAIL_NOT_RECORDED`; email error kinds `INVALID_ADDRESS`,
+    `DAILY_LIMIT`, `SERVER_UNAVAILABLE`, `MAIL_NOT_CONFIGURED`, `INTERRUPTED`, `OTHER`.
+  - Checked on a throw-away local DB: unit tests `attendanceEmails.test.js` (21); `npm test` 313/313 with the
+    dev-local-db fixtures; e2e as School Manager – first take + 2 ticks (2 SENT, 2 NO_EMAIL, locked parent left out,
+    activity log row), email-only save without reason, change without reason still refused, unreachable SMTP →
+    `SERVER_UNAVAILABLE` with the save kept, a PENDING row at start → `INTERRUPTED`.
+  - Note: `scripts/dev-local-db.js` cannot start on a path with Vietnamese letters (PostgreSQL's initdb on Windows,
+    e.g. "Đồ án"); clone the repo into an ASCII path to use it.
+  - UC number: UC-140 is FE-02's Record / Undo Student Leaving (code since 30/11), so the email is **UC-141**.
+  - Owed: client (SCR-56 / SCR-57 lesson detail / SCR-52 checkbox, results dialog, messages), then R3/R4 rows.
+
 - **FE-05 merged into `develop` (08/12/2026, lead, merge commit `7bf738b`):** `feature/fe-05-group-feed` (Khanh,
   3 commits `474f4e3`, `fc2d38a`, `6bae1c9`; no conflicts). **The lead approved every decision of Khanh in these
   commits** (business-rules §5 change and the AI comments proposal). No `npm test`, client build or browser check

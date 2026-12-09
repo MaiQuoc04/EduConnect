@@ -677,7 +677,8 @@ Boundaries that are easy to get wrong:
     (creation, reminder, change, cancel) with read / total and the people who have not read, unread first, with their
     role, child and phone (ASSUMPTION: phone shown so the teacher can call, as on the FE-07 registration list).
 - Parents **and the student** are notified when the student's attendance is anything other than "present", and
-  on every later change of it (details in §12, 18/11/2026).
+  on every later change of it (details in §12, 18/11/2026). Separately, the person saving a sheet may email chosen
+  students and their parents (UC-141, §12, 10/12/2026); that email is not a notification.
 
 ## 10. Timetable and class calendar (FE-10)
 - SM enters or imports a **weekly pattern** per class plus a date range; the system generates **one
@@ -1059,6 +1060,55 @@ Boundaries that are easy to get wrong:
     teacher can never take that period; only SM can. Accepted.
   - Leaving the class attendance page with unsaved changes (menu, link, Back, closing the tab, another period / day /
     class) asks first.
+- **Attendance email to the student and parents (UC-141; agreed by the lead 10/12/2026, Quoc; server built 10/12/2026, client not yet).** The
+  in-app notifications above stay as they are; the email is a second channel the person saving the sheet chooses
+  student by student.
+  1. **Where and who.** Every attendance sheet (SCR-56, the lesson detail of SCR-57, the School Manager's SCR-52) has a
+     "Gửi email" checkbox on each student row. Whoever may save that period ticks it: the subject teacher (their
+     periods, until the edit deadline), the homeroom teacher (periods of their class, while they may still switch
+     excused ↔ unexcused: semester not closed, school year not ended), the School Manager (any time). Any status can be
+     ticked, PRESENT included.
+  2. **When.** Emails go out when the sheet is **saved**, never when the box is ticked. Saving with ticks and no status
+     change is allowed and sends only the emails; such a save needs **no reason** (the homeroom teacher's / School
+     Manager's reason is asked only when a status or note changes – ASSUMPTION, Quoc 10/12/2026). The save is committed first and the emails are sent afterwards in the
+     background, so a failed email never undoes or slows the save. After saving, every box is cleared (ticks are not
+     kept); saving again sends only to the students ticked again. A ticked student gets **one email for that period
+     only**: the later periods filled automatically (point 3 above) send no email.
+  3. **Recipients.** The student and every linked parent (`student_parents`) whose account is active. Those with an
+     email get it; those without are recorded as "Chưa có email" (see point 6), so the sender knows whom to reach
+     another way. When nobody of the student's family has an email, the box is disabled with "Chưa có email". After
+     saving, the page says how many people were sent to and how many have no email.
+  4. **Content** (Vietnamese, calm tone, no exclamation marks; one email per recipient). Subject:
+     `Điểm danh tiết <N> ngày <dd/mm/yyyy> – <student name>`. Body: student name and class; date, period number, subject and the
+     period's teacher; the status of that period; the **teacher's note on that student for that period**
+     (`attendances.note`) when there is one (the reason of a homeroom / School Manager change is not included); then the
+     student's figures for the **semester of that period**, counted when the email is built (automatic rows included,
+     as on UC-92): periods recorded, late, excused absences, unexcused absences, present rate ((present + late) /
+     records, as UC-94). Figures only, no list of periods. A link to the attendance page (UC-92) ends the email.
+  5. **Errors.** Each address gets its own result. No automatic retry: the sender ticks the student again to send
+     once more (to every current recipient). Error kinds shown to the sender (Vietnamese text in the client):
+     - `INVALID_ADDRESS` – the mail server refused the address ("Địa chỉ email không hợp lệ hoặc bị từ chối");
+     - `DAILY_LIMIT` – the school's mail account reached its daily sending limit ("Hệ thống đã gửi quá số email cho
+       phép trong ngày, thử lại vào ngày mai");
+     - `SERVER_UNAVAILABLE` – the mail server could not be reached or timed out ("Không kết nối được máy chủ email,
+       thử lại sau");
+     - `MAIL_NOT_CONFIGURED` – email sending is not set up on the server ("Hệ thống chưa cấu hình gửi email, liên hệ
+       quản trị hệ thống");
+     - `INTERRUPTED` – the server restarted before this email was sent ("Việc gửi bị gián đoạn, hãy gửi lại");
+     - `OTHER` – anything else ("Gửi không thành công", with the server's technical message kept in the record for
+       the System Admin).
+     "Đã gửi" means the mail server **accepted** the email; a bounce that comes back later is not detected.
+  6. **Record.** One row per recipient per send, in a new table `attendance_emails` (proposed patch
+     `patch_v0.3_attendance_emails.sql`, to be written with the code and run by the lead): the attendance row, the
+     recipient account, the address used (copied at sending time; NULL when the account has no email), who sent it,
+     when it was requested and when it was sent, the result (`PENDING`, `SENT`, `FAILED`, `NO_EMAIL`), the error kind
+     and the technical message. Never deleted. On the sheet each student shows "Đã gửi email lúc HH:mm" for the latest
+     send of that period; opening it lists every send of the period, newest first, with each recipient (name, student
+     / parent and relationship), the address and the result ("Đã gửi", "Gửi lỗi: …" with the reason, "Chưa có email"). The
+     result updates on the open sheet when the background sending ends. Seen by whoever can view that sheet (subject
+     teacher, homeroom teacher, School Manager); not by students or parents. Each save that sends emails is also
+     logged (`activity_logs` `ATTENDANCE_EMAIL_SEND`: the period and the number of students and recipients, no
+     content, §13).
 
 ## 13. System administration (FE-13)
 - `system_settings` (key–value, loaded by SQL; SA edits values only): sign-in lock thresholds, upload limits, OTP
@@ -1074,7 +1124,7 @@ Boundaries that are easy to get wrong:
   import / lock / unlock, password reset, role change, setting change, grade unlock. Moderation (25/11/2026, §17): `CHAT_CONTEXT_VIEW` (the School Manager reads the
   messages around a reported one, with the reason given; 27/11/2026: `CHAT_FULL_VIEW` removed with the whole-chat
   view), `MODERATION_ITEM_VIEW` (one piece of hidden content), `MODERATION_UNHIDE`, `MESSAGE_REPORT_RESOLVE`,
-  `MODERATION_RULE_CHANGE`; their detail never holds content (the School Manager's own reason is not content). **The log is only kept in the
+  `MODERATION_RULE_CHANGE`; attendance emails (10/12/2026, §12, UC-141): `ATTENDANCE_EMAIL_SEND`; their detail never holds content (the School Manager's own reason is not content). **The log is only kept in the
   database – there is no screen to view it** (UC "View Activity Log" and its screen removed 01/11/2026 on the
   supervisor's advice).
 

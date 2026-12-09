@@ -22,6 +22,9 @@ export async function getSheet(req, res) {
 export async function saveSheet(req, res) {
   res.json(await service.saveSheet(req.params.lessonId, req.body, req.user));
 }
+export async function lessonEmails(req, res) {
+  res.json(await service.getLessonEmails(req.params.lessonId, req.query, req.user));
+}
 export async function lessonHistory(req, res) {
   res.json(await service.lessonHistory(req.params.lessonId, req.user));
 }
