@@ -29,12 +29,13 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-- **FE-12 attendance email – server committed on `feature/fe-12-attendance` (`8900c4c`); client done in the working
-  tree, not committed (10/12/2026, Quoc):** new UC-141 "Email Attendance to Family" –
+- **FE-12 attendance email merged into `develop` (10/12/2026, lead, merge commit `6581ee9`):**
+  `feature/fe-12-attendance` (Quoc, 2 commits `8900c4c` server + schema patch + docs, `2eb2aa5` client; no
+  conflicts). New UC-141 "Email Attendance to Family" –
   a "Gửi email" checkbox per student on the attendance sheets (SCR-52 / SCR-56 / SCR-57); on saving, the student and
   linked parents with an email get the period's status, the teacher's note and the semester figures; per-address
   results with the error kind on the sheet. Rules in business-rules §12 (last bullet), permissions note 32, activity
-  log `ATTENDANCE_EMAIL_SEND`. Schema patch **written 10/12/2026, PROPOSED – not run on the shared DB**:
+  log `ATTENDANCE_EMAIL_SEND`. Schema patch written 10/12/2026:
   `database/patch_v0.3_attendance_emails.sql` (new table `attendance_emails`, one row per recipient per send; folded
   into `educonnect_schema_v0.3.sql`, 60 tables there). Checked on a throw-away local PostgreSQL 17: runs twice
   without error, RLS on, 13 CHECK cases as expected; the full schema file + small seed load on an empty DB.
@@ -64,7 +65,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
     Checked: `npm run build`; headless Chrome against a throw-away local DB as School Manager (desktop 1400 px and
     phone 390 px): tick, save, email-only save, dialog, unreachable SMTP shown as "Gửi lỗi – Không kết nối được máy chủ
     email". Not checked in the browser as a teacher / homeroom teacher (same component, modes from the server).
-  - Owed: merge into `develop`, then the R3/R4 report rows (UC-141).
+  - Owed: the R3/R4 report rows (UC-141); a browser check as a teacher / homeroom teacher on `develop`.
 
 - **FE-05 merged into `develop` (08/12/2026, lead, merge commit `7bf738b`):** `feature/fe-05-group-feed` (Khanh,
   3 commits `474f4e3`, `fc2d38a`, `6bae1c9`; no conflicts). **The lead approved every decision of Khanh in these
