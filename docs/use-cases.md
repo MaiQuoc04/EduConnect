@@ -1,4 +1,4 @@
-# Use cases (UC-01..UC-145, UC-89 removed) – numbering after the 20/10/2026 database review
+# Use cases (UC-01..UC-145, UC-89 and UC-125 removed) – numbering after the 20/10/2026 database review
 
 UC-117..UC-128 (added 18/11/2026 by the lead): features already built in the code that had no use case yet; each is
 listed under its feature below. UC-129..UC-131 (added 20/11/2026 by the lead): the group feed comment likes and
@@ -177,7 +177,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-123 | Schedule Automatically | School Manager | Class Timetable | Make a draft of teaching assignments and / or class timetables for a semester that follows the hard and soft scheduling rules, review it and apply it; nothing is saved before applying (added 18/11/2026). |
 | UC-133 | Configure School Settings | School Manager | Class Timetable | Set the school-wide values used by other features: the school-wide period limits (most periods a teacher teaches a week, most periods a class has a day and a week – replaced the teacher norms 26/11/2026; most periods of one subject a week and the class size – recommended size and hard cap – added 27/11/2026) and the time until which a subject teacher can edit the attendance of the day (default 23:59); every change is logged (added 24/11/2026). |
 | UC-124 | View Timetable History | School Manager | Class Timetable | View every saved timetable of a class (who saved it and when, dates still in force, what replaced it, periods held) and export the history to CSV (added 18/11/2026). |
-| UC-125 | Look Up Teacher Schedule | School Manager | Teaching Schedule | From the teaching assignment screen, find a teacher by name, code, department or subject and view their teaching schedule week by week (added 18/11/2026). |
+| UC-125 | Look Up Teacher Schedule | School Manager | Teaching Schedule | **Removed 24/11/2026** (duplicated the weekly teaching schedule on Teacher Detail, UC-16 / SCR-15; the lookup on SCR-19 and its endpoint are gone; removal confirmed by the lead 10/12/2026). |
 | UC-126 | Manage School Calendar | School Manager | School Calendar | Add, edit and delete school-wide dates (title, start, optional end, venue, note) for the whole school or one grade (added 18/11/2026). |
 | UC-127 | View School Calendar | Teacher, Student, Parent, School Manager | School Calendar | View upcoming and past school dates; students and parents see whole-school dates and those of their (children's) grades; the next dates also show on the school feed and in the class calendar (added 18/11/2026). |
 

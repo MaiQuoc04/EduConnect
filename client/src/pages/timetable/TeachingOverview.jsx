@@ -1,8 +1,8 @@
 import Icon from '../../components/Icon.jsx';
 import { dmy } from './WeekTimetable.jsx';
 
-// Where a teacher's lessons are (Dung, 18/11/2026) – used by "Lịch dạy" (SCR-57) and the School Manager's teacher
-// schedule lookup, so a teacher without lessons for some months does not have to page week by week to find them.
+// Where a teacher's lessons are (Dung, 18/11/2026) – used by "Lịch dạy" (SCR-57), so a teacher without lessons for
+// some months does not have to page week by week to find them.
 // `week` is the answer of the week API (prevLessonDate, nextLessonDate, overview); onGo(date) opens that week.
 
 // Shown above the grid when the week has no lesson: jump to the nearest week that has one.

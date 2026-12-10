@@ -759,9 +759,9 @@ Boundaries that are easy to get wrong:
   - Signed in as a teacher (18/11/2026): in a class timetable the teacher's own lessons are coloured green with
     "Bạn dạy" and the legend counts them for the week (`mine` / `myLessons` of the week API, worked out on the
     server from the signed-in account). In the teaching schedule every lesson is theirs, so all are coloured.
-  - **Teacher schedule lookup (18/11/2026) – removed 24/11/2026 (Dung, lead to confirm):** it duplicated the weekly
+  - **Teacher schedule lookup (18/11/2026) – removed 24/11/2026 (Dung; confirmed by the lead 10/12/2026):** it duplicated the weekly
     teaching schedule on Teacher Detail (SCR-15, UC-16); the button on SCR-19 and `GET /timetables/teachers/:teacherId/week`
-    are gone. UC-125 to be removed from the lists by the lead.
+    are gone. UC-125 is marked removed in the use case list (10/12/2026).
   - **Finding the lessons (18/11/2026):** "Lịch dạy" shows "Lịch dạy sắp tới" – per class and
     subject the lessons from today (first / last date, periods a week, how many left) and the dates of teaching
     assignments whose class has no timetable yet (e.g. semester II). Opened on a week without lessons, it jumps once to

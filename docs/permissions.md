@@ -72,7 +72,6 @@ Source: Report 3 section 4.4 (draft v1.3). Full = all records; Restricted (n) = 
 | School calendar | Create / update / delete (UC-126) | No | Full | No | No | No | No |
 | School calendar | View (UC-127) | No | Full | Full | Full | Restricted (21) | Restricted (21) |
 | Teaching schedule | View | No | No | Restricted (9) | Restricted (9) | No | No |
-| Any teacher's teaching schedule | Look up (UC-125) | No | Full | No | No | No | No |
 | Class calendar event | Create / update / delete | No | No | Restricted (10) | Restricted (10) | No | No |
 | Class calendar event | View | No | No | Restricted (8) | Restricted (8) | Restricted (8) | Restricted (8) |
 | Grade structure | Configure / copy | No | Full | No | No | No | No |

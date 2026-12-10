@@ -8,7 +8,7 @@ stay in English; the client maps each API error `code` to Vietnamese in `client/
 ## Read before coding
 1. `docs/business-rules.md` – **all agreed business rules**. They override any "usual" assumption. Never invent a
    rule; if something is not covered, stop and ask.
-2. `docs/use-cases.md` – the use cases (UC-01..UC-145, UC-89 removed) by feature. Reference UC IDs in code comments and PRs.
+2. `docs/use-cases.md` – the use cases (UC-01..UC-145, UC-89 and UC-125 removed) by feature. Reference UC IDs in code comments and PRs.
 3. `docs/permissions.md` – who can do what, per role. Enforce it on the **server**.
 4. `docs/screens.md` – the screens (SCR-1..SCR-95, SCR-48 removed).
 5. `database/educonnect_schema_v0.3.sql` – the database (64 tables, PostgreSQL). Comments in the file explain each
