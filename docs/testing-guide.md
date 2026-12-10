@@ -3,8 +3,9 @@
 Áp dụng cho mọi thành viên (QuocMDB, AnhNT, DungTD, KhanhND, LinhNM) và cho AI agent mà thành viên dùng. Ai viết
 unit test cho server đều làm theo tài liệu này, để mọi file test cùng một khuôn và chạy được trên máy của bất kỳ ai sau khi pull.
 
-Trạng thái: **10/12/2026 – Bước 1 (mục 10) đã làm xong trên nhánh `chore/vitest-setup` (QuocMDB), chờ merge vào
-`develop`.** Các mục 1–9 áp dụng từ khi lead báo đã merge; trước đó đừng tự cài Vitest trên nhánh của mình.
+Trạng thái: **Bước 1 (mục 10) đã merge vào `develop` ngày 10/12/2026.** Các mục 1–9 áp dụng cho mọi test từ nay.
+**11/12/2026:** test Vitest chạy trên DB local có **dữ liệu đầy đủ (seed-full, giống DB chung)**, cổng 55433
+(`node scripts/dev-local-db.js --full`, mục 3); dữ liệu test lấy theo tài khoản seed-full (mục 7).
 
 **Nguyên tắc chính:** mọi unit test viết bằng Vitest, nằm trong thư mục riêng `server/tests/`. Mỗi người tạo file test
 cho module mình phụ trách trong thư mục con tương ứng, và **tự chuyển** các file `node:test` cũ của mình trong
@@ -16,13 +17,16 @@ Khi lead báo Bước 1 đã merge vào `develop`, mỗi thành viên làm lần
 
 1. `git checkout develop && git pull`, rồi `cd server && npm install` (cài Vitest) và
    `npm install --no-save embedded-postgres@17.2.0-beta.15` (mục 3).
-2. Bật DB local (`node scripts/dev-local-db.js`, mục 3) và chạy `npm test`: phải xanh trước khi làm tiếp.
+2. Bật hai DB local (mục 3): `node scripts/dev-local-db.js --full` (cổng 55433, cho Vitest) và
+   `node scripts/dev-local-db.js` (cổng 55432, seed nhỏ, cho test `node:test` cũ). Chạy `npm test`: phải xanh trước khi làm tiếp.
 3. Cài extension **Vitest** cho VS Code / Antigravity; mở file mẫu `tests/unit/modules/attendance/attendance.unit.spec.js`.
 4. Tạo nhánh `test/vitest-<tên viết tắt>` từ `develop` (ví dụ `test/vitest-anhnt`).
 5. Chuyển **từng file test cũ của mình** trong bảng ở mục 10 (Bước 4) sang Vitest, theo bảng chuyển đổi cùng mục:
    - file mới đặt ở `tests/unit/<cùng đường dẫn như trong src>/`, **cùng tên file cũ**, đổi đuôi `.test.js` thành
      `.spec.js` (ví dụ `src/modules/students/enrollmentDrop.test.js` → `tests/unit/modules/students/enrollmentDrop.spec.js`);
-   - không đổi nội dung kiểm tra (cùng các case, cùng dữ liệu, cùng kết quả mong đợi), chỉ đổi cú pháp;
+   - giữ nguyên các case và kết quả mong đợi, đổi cú pháp sang Vitest; **dữ liệu đổi sang tài khoản seed-full**
+     (mục 7, "Dữ liệu test"): test cũ dùng tài khoản seed nhỏ (`baopg`, `lannt`, `gvph1`…) thì thay bằng tài khoản
+     seed-full cùng đặc điểm, vì Vitest chạy trên DB dữ liệu đầy đủ;
    - chạy `npx vitest run <file mới>`: số test và kết quả phải **giống hệt** file cũ (xem số test của file cũ bằng
      `node --test <file cũ>` trước khi chuyển);
    - giống rồi mới **xoá file cũ** trong `src/`, trong cùng commit.
@@ -109,22 +113,32 @@ npm install --no-save embedded-postgres@17.2.0-beta.15   # PostgreSQL nhúng cho
 **sau mỗi lần `npm install` phải chạy lại dòng thứ hai**, nếu không `dev-local-db.js` báo thiếu `embedded-postgres`.
 Tắt DB local trước khi chạy `npm install`.
 
-Test có dùng database cần **DB local tạm** (PostgreSQL nhúng, cổng 55432, seed nhỏ). Mở một terminal riêng và để nó chạy:
+Test có dùng database cần **DB local tạm** (PostgreSQL nhúng, xoá khi tắt). Có hai loại, chạy được cùng lúc, mỗi loại
+một terminal riêng để chạy liên tục:
 
-```bash
-cd server
-node scripts/dev-local-db.js
-```
+| Lệnh (từ `server/`) | Cổng | Dữ liệu | Dùng cho |
+| --- | --- | --- | --- |
+| `node scripts/dev-local-db.js --full` | 55433 | **Dữ liệu đầy đủ seed-full** (1444 tài khoản, 36 lớp, TKB, điểm, điểm danh…), giống DB chung | **Test Vitest** (`npm run test:unit`) |
+| `node scripts/dev-local-db.js` | 55432 | Seed nhỏ + fixtures (3 tài khoản mỗi vai trò) | Test `node:test` cũ (`npm run test:legacy`) cho tới khi chuyển xong |
 
-Không bật DB local thì các suite cần DB báo **skipped**, không báo fail. Test **không bao giờ** chạm vào DB chung trên
-Supabase: `tests/helpers/localDb.js` ghi đè cấu hình DB trước khi `.env` được đọc.
+`--full` mất khoảng 1 phút: nạp schema, đưa các bảng cấu hình về giống DB chung (file
+`scripts/seed-full/kept-shared.json`: luật kiểm duyệt, lịch trường, cài đặt hệ thống), rồi chạy
+`scripts/seed-full/run.js` vào chính DB local đó. Chờ dòng `READY: local PostgreSQL on 127.0.0.1:55433`.
+Mật khẩu mọi tài khoản: `Educonnect@2026`.
+
+Không bật DB thì các suite cần DB báo **skipped**, không báo fail (DB ở 55433 không có dữ liệu đầy đủ cũng skipped, kèm lý do).
+Test **không bao giờ** chạm vào DB chung trên Supabase: `tests/helpers/localDb.js` ghi đè cấu hình DB trước khi `.env`
+được đọc; `--full` chạy seed-full với DB_* trỏ vào 127.0.0.1:55433 và tự dừng nếu địa chỉ khác.
+
+Lead đổi cấu hình trên DB chung (luật kiểm duyệt, lịch trường, cài đặt) thì chạy lại `node scripts/seed-full/export-kept.js`
+(chỉ đọc DB chung) và commit `kept-shared.json` mới.
 
 > **Windows, đường dẫn có dấu** (ví dụ `E:\Đồ án\...`): `initdb` của PostgreSQL nhúng không chạy được. Tạo một lần một
 > junction có tên không dấu rồi chạy mọi lệnh DB và test từ đó:
 > ```powershell
 > New-Item -ItemType Junction -Path C:\ec -Target "E:\Đồ án FA26\PROJECT\educonnect"
 > cd C:\ec\server
-> node --preserve-symlinks --preserve-symlinks-main scripts/dev-local-db.js
+> node --preserve-symlinks --preserve-symlinks-main scripts/dev-local-db.js --full
 > ```
 
 **IDE:** cài extension **Vitest** (`vitest.explorer`) trong VS Code / Antigravity. Tab *Testing* hiện cây
@@ -157,8 +171,8 @@ Chạy từ `server/`:
 
 ```js
 // Report 5.1, sheet "attendance" (FE-12, QuocMDB): saveSheet() – attendance.service.js, UTC001..UTC016.
-// Needs the local test database (node scripts/dev-local-db.js, small seed); every test is rolled back.
-// Seed data used: class 10A1 (homeroom lannt), maitt (Tiếng Anh), baopg + father toanpv (mother oanhntk LOCKED).
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled
+// back. Seed-full data: class 10A1 (homeroom vuhtgv000015), tudkgv000010 (Tiếng Anh), tientdhs000421 + ph.trungtk1.
 import { beforeEach, describe, expect, test } from 'vitest';
 import { actorOf, rollbackEachTest, skipReason } from '../../../helpers/localDb.js'; // ALWAYS first
 
@@ -168,15 +182,15 @@ const { pool } = await import('@src/config/db.js');
 describe.skipIf(skipReason)('saveSheet() – attendance.service.js', () => {
   rollbackEachTest();                        // each test runs in a transaction that is rolled back
 
-  let maitt;
+  let tudk;
   beforeEach(async () => {
-    maitt = await actorOf('maitt', 'TEACHER'); // look data up by username / code, never by a hard-coded id
+    tudk = await actorOf('tudkgv000010', 'TEACHER'); // look data up by username / code, never by a hard-coded id
   });
 
-  test('UTC002 only baopg sent -> 400 MSG_ATTENDANCE_INCOMPLETE', async () => {
+  test('UTC002 only tientdhs000421 sent -> 400 MSG_ATTENDANCE_INCOMPLETE', async () => {
     // Arrange: ... (fixture of this case only)
     // Act + Assert
-    await expect(saveSheet(lessonId, { records }, maitt))
+    await expect(saveSheet(lessonId, { records }, tudk))
       .rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_INCOMPLETE' });
   });
 });
@@ -185,12 +199,12 @@ describe.skipIf(skipReason)('saveSheet() – attendance.service.js', () => {
 Quy tắc của khuôn:
 
 1. **Comment đầu file** gồm: Report 5.1, tên sheet, FE, tên viết tắt người viết, hàm và file được test, khoảng mã UTC, có
-   cần DB local không, và dữ liệu seed được dùng.
+   cần DB local không, và tài khoản / lớp seed-full được dùng (username và đặc điểm dùng tới).
 2. **Thứ tự import:** `vitest` → `tests/helpers/localDb.js` → rồi mới `await import('@src/...')` code cần test. Đổi thứ
    tự là test có thể chạm vào DB thật. File test hàm thuần (không cần DB) thì import thẳng code, không import `localDb.js`.
 3. **Một `describe` cho mỗi nhóm hàm**, tên giống hệt dòng nhóm trong sheet Excel: `'<tên hàm>() – <tên file>'`.
 4. **Mỗi dòng Excel = đúng một `test`**, tên mở đầu bằng **mã UTC của dòng đó**, rồi tóm tắt điều kiện, `->`, rồi kết
-   quả mong đợi: `'UTC007 maitt edits Period B (yesterday) -> 403 MSG_ATTENDANCE_DEADLINE_PASSED'`. Thứ tự test theo thứ
+   quả mong đợi: `'UTC007 tudkgv000010 edits Period B (yesterday) -> 403 MSG_ATTENDANCE_DEADLINE_PASSED'`. Thứ tự test theo thứ
    tự dòng trong sheet. Tên test viết tiếng Anh (như code).
 5. Dùng `test`, không dùng `it` (một kiểu cho cả nhóm).
 6. Trong test theo **Arrange / Act / Assert**. Dữ liệu riêng của case dựng trong chính test đó, dữ liệu chung trong `beforeEach`.
@@ -200,7 +214,7 @@ Quy tắc của khuôn:
      ['UTC001', 'Abcd@123', []],
      ['UTC002', 'Abc@123', ['LENGTH']],
    ])('%s checkPasswordRules("%s") -> %j', (_id, password, expected) => {
-     expect(checkPasswordRules(password, { username: 'baopg' })).toEqual(expected);
+     expect(checkPasswordRules(password, { username: 'quanghahs000424' })).toEqual(expected);
    });
    ```
 
@@ -228,13 +242,31 @@ Quy tắc của khuôn:
 
 ## 7. Test có database
 
+**Dữ liệu test (bắt buộc): theo DB chung, tức bộ dữ liệu seed-full.**
+
+- Tài khoản, lớp, môn, phân công, TKB dùng trong test phải là dữ liệu **có thật trong seed-full** (DB local `--full`
+  giống DB chung). Không dùng tài khoản seed nhỏ (`baopg`, `lannt`, `huynq`, `gvph1`…): chúng không có trên DB chung.
+- Chọn tài khoản theo **đặc điểm case cần** (có / không email, có số điện thoại, LOCKED, phải đổi mật khẩu, Teacher +
+  Parent, phụ huynh hai con…), tra trên DB local `--full` bằng SQL, rồi kiểm lại trên DB chung **chỉ đọc**
+  (`BEGIN READ ONLY`) rằng tài khoản đó không bị ai sửa. Ghi username và đặc điểm vào comment đầu file và cột
+  Pre-conditions của Excel.
+- Ví dụ đang dùng (QuocMDB): `sa.huynq` (System Admin), `sm.binhnv` (School Manager), `tientdhs000421` (học sinh 10A1,
+  có email, không SĐT), `lydths000430` (không email), `ducnkhs000426` (mật khẩu tạm), `vuhtgv000015` (GVCN 10A1, SĐT
+  0912120015), `vutngv000006` (Teacher + Parent), `ph.minhnq` (phụ huynh LOCKED), `ph.nampd` (phụ huynh hai con).
+- Tình huống seed-full không có sẵn (khoá một vai trò, một tiết hôm nay, 25 thông báo…) thì **dựng trong transaction của
+  test** trên tài khoản thật, rồi ghi rõ ở Pre-conditions là dựng trong test.
+- Cài đặt hệ thống lấy theo DB chung (`kept-shared.json`), ví dụ đăng nhập sai **3** lần thì khoá **4** phút, không phải
+  mặc định 5/5. Case phụ thuộc cài đặt thì kiểm giá trị cài đặt ngay trong test, để cài đặt đổi thì test báo rõ lý do.
+- DB chung còn có dữ liệu nhóm tạo khi thử (học sinh import thêm, năm học 2028-2029, lên lớp sang 2027-2028…). Test
+  không dựa vào phần đó: chỉ dựa vào dữ liệu nền seed-full.
+
 - Chỉ dùng DB local qua `tests/helpers/localDb.js`. Helper có sẵn:
   `skipReason`, `rollbackEachTest()`, `value(sql, params)`, `userId(username)`, `actorOf(username, activeRole)`,
   `lastLog(action)`.
 - `describe.skipIf(skipReason)(...)` cho mọi suite cần DB, và gọi `rollbackEachTest()` **một lần mỗi file**, ở suite
   ngoài cùng (helper đóng pool khi file chạy xong). File có nhiều nhóm hàm thì bọc chúng trong một `describe` ngoài.
 - Mỗi test chạy trong một transaction và được rollback, nên test được INSERT / UPDATE / DELETE tuỳ ý để dựng tình huống.
-  **Không sửa** `scripts/dev-local-db.js` hay file seed; seed thiếu gì thì test tự INSERT.
+  **Không sửa** `scripts/dev-local-db.js` hay file seed; dữ liệu thiếu gì thì test tự INSERT / UPDATE trong transaction.
 - **Không phụ thuộc ngày giờ chạy test.** So thời gian trong SQL (`CURRENT_DATE + 1`, `NOW() - INTERVAL '6 minutes'`),
   hoặc chỉnh dữ liệu ngày giờ trong transaction (ví dụ cho tiết 1 bắt đầu lúc 00:00 để "đã bắt đầu" luôn đúng).
 - **Không test nào phụ thuộc test khác** (thứ tự hay dữ liệu). Chạy riêng một case bằng `-t "UTCxxx"` phải ra cùng kết quả.
@@ -294,7 +326,7 @@ chỉ nhận `tests/**/*.spec.js`, nên trong lúc chuyển hai bộ chạy cạ
 | Bước | Việc | Người | Xong khi |
 | --- | --- | --- | --- |
 | 0 | Cả nhóm đọc tài liệu này, góp ý, đồng ý dùng Vitest 4.1.12, thư mục `tests/` và khuôn ở mục 2, 5–7 | Cả nhóm | Mọi người đồng ý |
-| 1 | **Xong 10/12 (chưa merge).** Nhánh `chore/vitest-setup` từ `develop`: thêm 4 gói + `server/.npmrc` (ghim phiên bản), `vitest.config.js`, scripts, `.gitignore` gốc; tạo `tests/helpers/localDb.js`; chuyển 7 file R5.1 của QuocMDB (124 case, chưa commit) sang `tests/unit/` bằng Vitest làm **file mẫu**; thêm dòng trỏ tới tài liệu này trong `CLAUDE.md` và `README.md`; ghi `docs/iteration-plan.md`; báo cả nhóm | QuocMDB | `npm test` = 429 test cũ pass + 124 test Vitest pass |
+| 1 | **Xong, merge vào `develop` 10/12 (`2c5622f`); 11/12 chuyển sang DB dữ liệu đầy đủ `--full` (55433).** Nhánh `chore/vitest-setup` từ `develop`: thêm 4 gói + `server/.npmrc` (ghim phiên bản), `vitest.config.js`, scripts, `.gitignore` gốc; tạo `tests/helpers/localDb.js`; chuyển 7 file R5.1 của QuocMDB (124 case, chưa commit) sang `tests/unit/` bằng Vitest làm **file mẫu**; thêm dòng trỏ tới tài liệu này trong `CLAUDE.md` và `README.md`; ghi `docs/iteration-plan.md`; báo cả nhóm | QuocMDB | `npm test` = 429 test cũ pass + 124 test Vitest pass |
 | 2 | Làm theo "Việc cần làm sau khi pull" ở đầu tài liệu | Từng người | Máy mỗi người chạy xanh |
 | 3 | Test mới từ nay chỉ viết bằng Vitest trong `tests/unit/` của module mình. Không thêm file `node:test` mới vào `src/` | Từng người | – |
 | 4 | **Bắt buộc:** chủ module chuyển các file `node:test` cũ **của mình** (danh sách dưới) sang `tests/unit/`, cùng tên, đuôi `.spec.js`, rồi xoá file cũ trong cùng PR (mục "Việc cần làm sau khi pull") | Chủ module | `src/` không còn file `*.test.js`; lead bỏ `test:legacy`, `npm test` = `vitest run`, xoá `src/testing/localDb.js` |
@@ -377,5 +409,5 @@ export default defineConfig({
 
 `.gitignore` (thư mục gốc): thêm `server/coverage/` và `server/test-results/`.
 
-`src/testing/localDb.js` (bản `node:test`) giữ nguyên cho test cũ; `tests/helpers/localDb.js` là bản cho Vitest, cùng
-cấu hình DB local và cùng các helper, chỉ khác là tự lấy hook từ `vitest`.
+`src/testing/localDb.js` (bản `node:test`) giữ nguyên cho test cũ (DB seed nhỏ, cổng 55432); `tests/helpers/localDb.js`
+là bản cho Vitest: cùng các helper, tự lấy hook từ `vitest`, và trỏ tới DB dữ liệu đầy đủ (cổng 55433).

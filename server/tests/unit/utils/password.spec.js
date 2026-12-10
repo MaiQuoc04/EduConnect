@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { checkPasswordRules } from '@src/utils/password.js';
 
-const who = { username: 'baopg', phone: '0905000033' };
+const who = { username: 'quanghahs000424', phone: '0388880149' };
 const short = (password) => (password.length > 20 ? `${password.slice(0, 12)}… (${password.length})` : password);
 
 describe('checkPasswordRules() – password.js', () => {
@@ -16,9 +16,9 @@ describe('checkPasswordRules() – password.js', () => {
     ['UTC006', 'ABCD@123', who, ['LOWERCASE']],
     ['UTC007', 'Abcd@efg', who, ['DIGIT']],
     ['UTC008', 'Abcd1234', who, ['SPECIAL']],
-    ['UTC009', 'Baopg@123', who, ['NO_IDENTIFIER']],
-    ['UTC010', 'Xy@0905000033', who, ['NO_IDENTIFIER']],
-    ['UTC011', 'Baopg@123', {}, []],
+    ['UTC009', 'Quanghahs000424@', who, ['NO_IDENTIFIER']],
+    ['UTC010', 'Xy@0388880149', who, ['NO_IDENTIFIER']],
+    ['UTC011', 'Quanghahs000424@', {}, []],
     ['UTC012', 'abc', who, ['LENGTH', 'UPPERCASE', 'DIGIT', 'SPECIAL']],
   ].map(([id, password, user, expected]) => [id, short(password), password, user, expected]))(
     '%s "%s" -> %j',
