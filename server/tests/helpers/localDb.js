@@ -1,11 +1,13 @@
 // Shared helper of the Vitest tests that need a database (docs/testing-guide.md, section 7).
 //
-// These tests only ever use the throw-away local PostgreSQL of scripts/dev-local-db.js. The settings below OVERWRITE
+// These tests only ever use the throw-away local PostgreSQL of `scripts/dev-local-db.js --full` (port 55433): the FULL
+// sample data of scripts/seed-full, the same accounts, classes and timetable as the shared database. Test data is
+// chosen from it (docs/testing-guide.md, section 7). The settings below OVERWRITE
 // whatever is in the environment, and are set before config/env.js loads .env (dotenv never overrides a variable that
 // is already set), so a test can never reach the shared Supabase database.
 //
-// Run: 1) node scripts/dev-local-db.js      (keep it running, from server/)
-//      2) npm run test:unit                 (without step 1 the database suites are skipped)
+// Run: 1) node scripts/dev-local-db.js --full   (keep it running, from server/; about 1 minute to load)
+//      2) npm run test:unit                      (without step 1 the database suites are skipped)
 //
 // Import this file first (after 'vitest'), then load the code under test with `await import('@src/...')`.
 // The node:test twin of this file is src/testing/localDb.js (old tests only).
@@ -13,7 +15,7 @@ import { afterAll, afterEach, beforeEach } from 'vitest';
 
 Object.assign(process.env, {
   DB_HOST: '127.0.0.1',
-  DB_PORT: '55432',
+  DB_PORT: '55433',
   DB_USER: 'postgres',
   DB_PASSWORD: 'localtest',
   DB_NAME: 'educonnect',
@@ -25,19 +27,18 @@ process.env.JWT_SECRET ||= 'unit-test-only';
 
 const { pool } = await import('@src/config/db.js');
 
-async function reachable() {
+// The full data has the seed-full System Admin sa.huynq; the small seed (port 55432) does not.
+async function notReady() {
   try {
-    await pool.query('SELECT 1 FROM users LIMIT 1');
-    return true;
+    const { rows } = await pool.query("SELECT 1 FROM users WHERE username = 'sa.huynq'");
+    return rows.length ? false : 'the local database on 55433 does not hold the full sample data (node scripts/dev-local-db.js --full)';
   } catch {
-    return false;
+    return 'local test database is not running (node scripts/dev-local-db.js --full)';
   }
 }
 
-/** `false` when the local database is running, otherwise the reason (use with describe.skipIf). */
-export const skipReason = (await reachable())
-  ? false
-  : 'local test database is not running (node scripts/dev-local-db.js)';
+/** `false` when the local full-data database is running, otherwise the reason (use with describe.skipIf). */
+export const skipReason = await notReady();
 
 const realQuery = pool.query;
 const realConnect = pool.connect;

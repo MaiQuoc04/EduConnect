@@ -1,7 +1,7 @@
 // Report 5.1, sheet "middlewares" (shared, QuocMDB): requireAuth() UTC001..UTC008 and requireRole() UTC009..UTC014 –
 // auth.js. UTC001..UTC007 and requireRole need no database. UTC008 (a role locked after the token was issued) reads
-// user_roles from the local test database (node scripts/dev-local-db.js); without it that suite is skipped.
-// Seed data used: gvph1 (Teacher + Parent), huynq (System Admin, locks the role).
+// user_roles from the local test database (node scripts/dev-local-db.js --full); without it that suite is skipped.
+// Seed-full data used: vutngv000006 (Trần Nhật Vũ, Teacher + Parent), sa.huynq (System Admin, locks the role).
 import { describe, expect, test } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { rollbackEachTest, skipReason, userId } from '../../helpers/localDb.js';
@@ -79,11 +79,11 @@ describe('requireAuth() – auth.js', () => {
 describe.skipIf(skipReason)('requireAuth() – role locked after sign-in (local test database)', () => {
   rollbackEachTest();
 
-  test('UTC008 gvph1 acting as Teacher, Teacher role locked after the token was issued -> 401 AUTH_INVALID', async () => {
-    const id = await userId('gvph1');
+  test('UTC008 vutngv000006 acting as Teacher, Teacher role locked after the token was issued -> 401 AUTH_INVALID', async () => {
+    const id = await userId('vutngv000006');
     const token = signAccessToken({ userId: id, roles: ['TEACHER', 'PARENT'], activeRole: 'TEACHER' });
     await pool.query(
-      `UPDATE user_roles SET locked_at = NOW(), locked_by = (SELECT user_id FROM users WHERE username = 'huynq')
+      `UPDATE user_roles SET locked_at = NOW(), locked_by = (SELECT user_id FROM users WHERE username = 'sa.huynq')
        WHERE user_id = $1 AND role_id = (SELECT role_id FROM roles WHERE role_code = 'TEACHER')`,
       [id],
     );

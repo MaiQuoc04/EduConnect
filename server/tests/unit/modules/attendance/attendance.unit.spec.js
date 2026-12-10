@@ -1,15 +1,19 @@
 // Report 5.1, sheet "attendance" (FE-12, QuocMDB): saveSheet() – attendance.service.js (UTC001..UTC016, local test
 // database, every test rolled back) and resolveMode() – attendance.scope.js (UTC017..UTC028, pure).
 //
-// Fixture (built in each test's transaction, small seed): class 10A1 (homeroom lannt), Tiếng Anh taught by maitt.
-//   Period A  = today, period 1 (started, before the 23:59 deadline), not taken.
-//   Period A2 = today, period 2 (Ngữ văn, longhv), same morning session, not taken.
-//   Period P6 = today, period 6 (Toán, lannt), afternoon session, not taken.
-//   Period B  = yesterday, period 1, taken by maitt (baopg ABSENT_UNEXCUSED, everyone else PRESENT).
-//   Period C  = tomorrow, period 1, not started.
+// Data: the full sample data (node scripts/dev-local-db.js --full), class 10A1 of 2026-2027 with its real teachers:
+//   tudkgv000010    Dương Kim Tú, teaches Tiếng Anh            dungpngv000005  Phan Ngọc Dung, teaches Ngữ văn
+//   vuhtgv000015    Huỳnh Thành Vũ, homeroom, Giáo dục thể chất sm.binhnv      Nguyễn Văn Bình, School Manager
+//   tientdhs000421  Trần Đăng Tiến; parents ph.trungtk1 (Trần Khánh Trung) and ph.hangtq (Tạ Quỳnh Hằng)
+// Fixture (built in each test's transaction): 10A1's real periods of yesterday, today and tomorrow are replaced by
+//   Period A  = today, period 1, Tiếng Anh (tudkgv000010): started, before the 23:59 deadline, not taken.
+//   Period A2 = today, period 2, Ngữ văn (dungpngv000005), same morning session, not taken.
+//   Period P6 = today, period 6, Giáo dục thể chất (vuhtgv000015), afternoon session, not taken.
+//   Period B  = yesterday, period 1, Tiếng Anh, taken by tudkgv000010 (tientdhs000421 ABSENT_UNEXCUSED, others PRESENT).
+//   Period C  = tomorrow, period 1, Tiếng Anh, not started.
 // Period 1 starts at 00:00 inside the test transaction, so "today, started" holds whatever time the suite runs.
-// baopg's family: father toanpv (ACTIVE), mother oanhntk (LOCKED: never notified). Their email addresses are emptied
-// for the UC-141 case, so no real email is queued.
+// ph.hangtq is LOCKED inside the transaction (a locked parent is never notified). For the UC-141 case the email
+// addresses of tientdhs000421 and ph.trungtk1 are emptied, so no email is queued.
 import { beforeEach, describe, expect, test } from 'vitest';
 import { actorOf, lastLog, rollbackEachTest, skipReason, userId, value } from '../../../helpers/localDb.js';
 
@@ -20,6 +24,7 @@ const { resolveMode } = await import('@src/modules/attendance/attendance.scope.j
 const { pool } = await import('@src/config/db.js');
 
 const DAY = `(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+const STUDENT = 'tientdhs000421';
 
 const idOf = (sql, params) => value(sql, params).then(Number);
 const teacherId = (username) =>
@@ -80,43 +85,55 @@ describe.skipIf(skipReason)('saveSheet() – attendance.service.js (local test d
   let B;
   let C;
   let roll; // today's roll
-  let bao; // baopg's enrollment id
-  let maitt;
-  let lannt;
+  let tien; // tientdhs000421's enrollment id
+  let tudk; // Tiếng Anh teacher
+  let vuht; // homeroom teacher
   let binhnv;
-  let longhv;
+  let dungpn; // Ngữ văn teacher
 
   beforeEach(async () => {
     classId = await idOf(
       `SELECT c.class_id FROM classes c JOIN school_years sy ON sy.school_year_id = c.school_year_id
        WHERE c.class_name = '10A1' AND sy.year_name = '2026-2027' AND c.deleted_at IS NULL`,
     );
+    // Remove the real periods of yesterday .. tomorrow of 10A1 and of the three fixture teachers (they teach other
+    // classes too), with their attendance, inside the transaction.
+    const near = `SELECT ts.timetable_slot_id FROM timetable_slots ts JOIN teachers t ON t.teacher_id = ts.teacher_id
+      JOIN users u ON u.user_id = t.user_id
+      WHERE (ts.class_id = $1 OR u.username IN ('tudkgv000010', 'dungpngv000005', 'vuhtgv000015'))
+        AND ts.date BETWEEN ${DAY} - 1 AND ${DAY} + 1`;
+    const taken = `SELECT attendance_id FROM attendances WHERE timetable_slot_id IN (${near}) OR auto_from_slot_id IN (${near})`;
+    await pool.query(`DELETE FROM attendance_emails WHERE attendance_id IN (${taken})`, [classId]);
+    await pool.query(`DELETE FROM attendance_histories WHERE attendance_id IN (${taken})`, [classId]);
+    await pool.query(`DELETE FROM attendances WHERE attendance_id IN (${taken})`, [classId]);
+    await pool.query(`DELETE FROM timetable_slots WHERE timetable_slot_id IN (${near})`, [classId]);
     await pool.query(`UPDATE time_slots SET start_time = '00:00' WHERE period_number = 1`);
-    A = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'maitt', period: 1, dayOffset: 0 });
-    A2 = await addPeriod({ classId, subject: 'Ngữ văn', teacher: 'longhv', period: 2, dayOffset: 0 });
-    P6 = await addPeriod({ classId, subject: 'Toán', teacher: 'lannt', period: 6, dayOffset: 0 });
-    B = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'maitt', period: 1, dayOffset: -1 });
-    C = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'maitt', period: 1, dayOffset: 1 });
+    await pool.query(`UPDATE users SET status = 'LOCKED' WHERE username = 'ph.hangtq'`);
+    A = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'tudkgv000010', period: 1, dayOffset: 0 });
+    A2 = await addPeriod({ classId, subject: 'Ngữ văn', teacher: 'dungpngv000005', period: 2, dayOffset: 0 });
+    P6 = await addPeriod({ classId, subject: 'Giáo dục thể chất', teacher: 'vuhtgv000015', period: 6, dayOffset: 0 });
+    B = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'tudkgv000010', period: 1, dayOffset: -1 });
+    C = await addPeriod({ classId, subject: 'Tiếng Anh', teacher: 'tudkgv000010', period: 1, dayOffset: 1 });
     roll = await rollOf(classId, 0);
-    bao = roll.find((s) => s.username === 'baopg').enrollmentId;
+    tien = roll.find((s) => s.username === STUDENT).enrollmentId;
     for (const s of await rollOf(classId, -1)) {
       await pool.query(
         `INSERT INTO attendances (enrollment_id, timetable_slot_id, status, taken_by) VALUES ($1, $2, $3, $4)`,
-        [s.enrollmentId, B, s.username === 'baopg' ? 'ABSENT_UNEXCUSED' : 'PRESENT', await userId('maitt')],
+        [s.enrollmentId, B, s.username === STUDENT ? 'ABSENT_UNEXCUSED' : 'PRESENT', await userId('tudkgv000010')],
       );
     }
-    maitt = await actorOf('maitt', 'TEACHER');
-    lannt = await actorOf('lannt', 'TEACHER');
-    binhnv = await actorOf('binhnv', 'SCHOOL_MANAGER');
-    longhv = await actorOf('longhv', 'TEACHER');
+    tudk = await actorOf('tudkgv000010', 'TEACHER');
+    vuht = await actorOf('vuhtgv000015', 'TEACHER');
+    binhnv = await actorOf('sm.binhnv', 'SCHOOL_MANAGER');
+    dungpn = await actorOf('dungpngv000005', 'TEACHER');
   });
 
   const fullClass = (absent = 'ABSENT_UNEXCUSED') =>
-    roll.map((s) => ({ enrollmentId: s.enrollmentId, status: s.enrollmentId === bao ? absent : 'PRESENT' }));
-  const onlyBao = (status) => [{ enrollmentId: bao, status }];
+    roll.map((s) => ({ enrollmentId: s.enrollmentId, status: s.enrollmentId === tien ? absent : 'PRESENT' }));
+  const onlyTien = (status) => [{ enrollmentId: tien, status }];
   const familyNotified = async (lessonId) => {
-    const row = await attendanceRow(lessonId, bao);
-    expect(await notifiedAbout(row.id)).toEqual([['baopg', 'toanpv']]);
+    const row = await attendanceRow(lessonId, tien);
+    expect(await notifiedAbout(row.id)).toEqual([['ph.trungtk1', STUDENT]]);
   };
   const historyRows = (lessonId) =>
     value(
@@ -125,88 +142,88 @@ describe.skipIf(skipReason)('saveSheet() – attendance.service.js (local test d
       [lessonId],
     );
 
-  test('UTC001 maitt takes Period A (baopg unexcused) -> firstTake, changed = class size, family notified', async () => {
-    const { saved } = await saveSheet(A, { records: fullClass() }, maitt);
+  test('UTC001 tudkgv000010 takes Period A (tientdhs000421 unexcused) -> firstTake, changed = class size, family notified', async () => {
+    const { saved } = await saveSheet(A, { records: fullClass() }, tudk);
     expect(saved.firstTake).toBe(true);
     expect(saved.changed).toBe(roll.length);
     expect(saved.notified).toBe(2);
     expect(await historyRows(A)).toBe(roll.length);
     await familyNotified(A);
   });
-  test('UTC002 only baopg sent -> 400 MSG_ATTENDANCE_INCOMPLETE', async () => {
-    await expect(saveSheet(A, { records: onlyBao('ABSENT_UNEXCUSED') }, maitt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_INCOMPLETE' });
+  test('UTC002 only tientdhs000421 sent -> 400 MSG_ATTENDANCE_INCOMPLETE', async () => {
+    await expect(saveSheet(A, { records: onlyTien('ABSENT_UNEXCUSED') }, tudk)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_INCOMPLETE' });
   });
   test('UTC003 records = [] -> 400 MSG_ATTENDANCE_RECORDS', async () => {
-    await expect(saveSheet(A, { records: [] }, maitt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_RECORDS' });
+    await expect(saveSheet(A, { records: [] }, tudk)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_RECORDS' });
   });
-  test('UTC004 baopg twice -> 400 MSG_ATTENDANCE_RECORDS', async () => {
-    const records = [...onlyBao('PRESENT'), ...onlyBao('LATE')];
-    await expect(saveSheet(A, { records }, maitt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_RECORDS' });
+  test('UTC004 tientdhs000421 twice -> 400 MSG_ATTENDANCE_RECORDS', async () => {
+    const records = [...onlyTien('PRESENT'), ...onlyTien('LATE')];
+    await expect(saveSheet(A, { records }, tudk)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_RECORDS' });
   });
   test('UTC005 status "SLEEPING" -> 400 MSG_ATTENDANCE_STATUS', async () => {
-    await expect(saveSheet(A, { records: onlyBao('SLEEPING') }, maitt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_STATUS' });
+    await expect(saveSheet(A, { records: onlyTien('SLEEPING') }, tudk)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_STATUS' });
   });
   test('UTC006 Period C (tomorrow, not started) -> 403 MSG_ATTENDANCE_NOT_STARTED', async () => {
-    await expect(saveSheet(C, { records: fullClass() }, maitt)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_NOT_STARTED' });
+    await expect(saveSheet(C, { records: fullClass() }, tudk)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_NOT_STARTED' });
   });
-  test('UTC007 maitt edits Period B (yesterday) -> 403 MSG_ATTENDANCE_DEADLINE_PASSED', async () => {
-    await expect(saveSheet(B, { records: fullClass() }, maitt)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_DEADLINE_PASSED' });
+  test('UTC007 tudkgv000010 edits Period B (yesterday) -> 403 MSG_ATTENDANCE_DEADLINE_PASSED', async () => {
+    await expect(saveSheet(B, { records: fullClass() }, tudk)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_DEADLINE_PASSED' });
   });
-  test('UTC008 lannt (homeroom) unexcused -> excused with a reason -> changed = 1, family notified', async () => {
-    const { saved } = await saveSheet(B, { records: onlyBao('ABSENT_EXCUSED'), reason: 'Gia đình xin phép' }, lannt);
+  test('UTC008 vuhtgv000015 (homeroom) unexcused -> excused with a reason -> changed = 1, family notified', async () => {
+    const { saved } = await saveSheet(B, { records: onlyTien('ABSENT_EXCUSED'), reason: 'Gia đình xin phép' }, vuht);
     expect([saved.changed, saved.notified, saved.firstTake]).toEqual([1, 2, false]);
-    expect((await attendanceRow(B, bao)).status).toBe('ABSENT_EXCUSED');
+    expect((await attendanceRow(B, tien)).status).toBe('ABSENT_EXCUSED');
     expect(await historyRows(B)).toBe(1);
     await familyNotified(B);
   });
-  test('UTC009 lannt (homeroom) without a reason -> 400 MSG_ATTENDANCE_REASON_REQUIRED', async () => {
-    await expect(saveSheet(B, { records: onlyBao('ABSENT_EXCUSED') }, lannt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_REASON_REQUIRED' });
+  test('UTC009 vuhtgv000015 (homeroom) without a reason -> 400 MSG_ATTENDANCE_REASON_REQUIRED', async () => {
+    await expect(saveSheet(B, { records: onlyTien('ABSENT_EXCUSED') }, vuht)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_REASON_REQUIRED' });
   });
-  test('UTC010 lannt (homeroom) unexcused -> present -> 403 MSG_ATTENDANCE_HOMEROOM_ONLY', async () => {
-    await expect(saveSheet(B, { records: onlyBao('PRESENT'), reason: 'Gia đình xin phép' }, lannt)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_HOMEROOM_ONLY' });
+  test('UTC010 vuhtgv000015 (homeroom) unexcused -> present -> 403 MSG_ATTENDANCE_HOMEROOM_ONLY', async () => {
+    await expect(saveSheet(B, { records: onlyTien('PRESENT'), reason: 'Gia đình xin phép' }, vuht)).rejects.toMatchObject({ status: 403, code: 'MSG_ATTENDANCE_HOMEROOM_ONLY' });
   });
-  test('UTC011 binhnv (School Manager) unexcused -> present with a reason -> changed = 1, family notified', async () => {
-    const { saved } = await saveSheet(B, { records: onlyBao('PRESENT'), reason: 'Gia đình xin phép' }, binhnv);
+  test('UTC011 sm.binhnv (School Manager) unexcused -> present with a reason -> changed = 1, family notified', async () => {
+    const { saved } = await saveSheet(B, { records: onlyTien('PRESENT'), reason: 'Gia đình xin phép' }, binhnv);
     expect([saved.changed, saved.notified]).toEqual([1, 2]);
-    expect((await attendanceRow(B, bao)).status).toBe('PRESENT');
+    expect((await attendanceRow(B, tien)).status).toBe('PRESENT');
     await familyNotified(B);
   });
-  test('UTC012 longhv (teaches 10A1 but not Tiếng Anh, not homeroom) -> 404 MSG_LESSON_NOT_FOUND', async () => {
-    await expect(saveSheet(A, { records: fullClass() }, longhv)).rejects.toMatchObject({ status: 404, code: 'MSG_LESSON_NOT_FOUND' });
+  test('UTC012 dungpngv000005 (teaches 10A1 but not Tiếng Anh, not homeroom) -> 404 MSG_LESSON_NOT_FOUND', async () => {
+    await expect(saveSheet(A, { records: fullClass() }, dungpn)).rejects.toMatchObject({ status: 404, code: 'MSG_LESSON_NOT_FOUND' });
   });
   test('UTC013 Period A saved -> period 2 of the morning filled automatically, afternoon untouched, no notification', async () => {
-    const { saved } = await saveSheet(A, { records: fullClass() }, maitt);
+    const { saved } = await saveSheet(A, { records: fullClass() }, tudk);
     expect(saved.autoFilled).toBe(roll.length);
-    const auto = await attendanceRow(A2, bao);
+    const auto = await attendanceRow(A2, tien);
     expect(auto.status).toBe('ABSENT_UNEXCUSED');
     expect(Number(auto.autoFrom)).toBe(A);
     expect(await value('SELECT reason FROM attendance_histories WHERE attendance_id = $1', [auto.id])).toBe('Tự điền theo tiết 1');
     expect(await notifiedAbout(auto.id)).toEqual([]);
     expect(await value('SELECT COUNT(*) FROM attendances WHERE timetable_slot_id = $1', [P6])).toBe(0);
   });
-  test('UTC014 baopg already recorded by longhv in period 2 -> kept; only the others are filled', async () => {
+  test('UTC014 tientdhs000421 already recorded by dungpngv000005 in period 2 -> kept; only the others are filled', async () => {
     await pool.query(`INSERT INTO attendances (enrollment_id, timetable_slot_id, status, taken_by) VALUES ($1, $2, 'PRESENT', $3)`, [
-      bao,
+      tien,
       A2,
-      longhv.userId,
+      dungpn.userId,
     ]);
-    const { saved } = await saveSheet(A, { records: fullClass() }, maitt);
+    const { saved } = await saveSheet(A, { records: fullClass() }, tudk);
     expect(saved.autoFilled).toBe(roll.length - 1);
-    const kept = await attendanceRow(A2, bao);
+    const kept = await attendanceRow(A2, tien);
     expect([kept.status, kept.autoFrom]).toEqual(['PRESENT', null]);
   });
-  test('UTC015 emailEnrollmentIds = [baopg] (no email addresses) -> 2 recipients recorded NO_EMAIL, logged', async () => {
-    await pool.query(`UPDATE users SET email = NULL WHERE username IN ('baopg', 'toanpv')`);
-    const { saved } = await saveSheet(A, { records: fullClass(), emailEnrollmentIds: [bao] }, maitt);
+  test('UTC015 emailEnrollmentIds = [tientdhs000421] (no email addresses) -> 2 recipients recorded NO_EMAIL, logged', async () => {
+    await pool.query(`UPDATE users SET email = NULL WHERE username IN ($1, 'ph.trungtk1')`, [STUDENT]);
+    const { saved } = await saveSheet(A, { records: fullClass(), emailEnrollmentIds: [tien] }, tudk);
     expect(saved.emails).toEqual({ students: 1, recipients: 2, queued: 0, noEmail: 2 });
-    const row = await attendanceRow(A, bao);
+    const row = await attendanceRow(A, tien);
     expect(await value(`SELECT COUNT(*) FROM attendance_emails WHERE attendance_id = $1 AND status = 'NO_EMAIL'`, [row.id])).toBe(2);
     const log = await lastLog('ATTENDANCE_EMAIL_SEND');
-    expect(Number(log.user_id)).toBe(maitt.userId);
+    expect(Number(log.user_id)).toBe(tudk.userId);
     expect(log.detail).toEqual({ students: 1, recipients: 2, noEmail: 2 });
   });
-  test('UTC016 emailEnrollmentIds = [baopg, baopg] -> 400 MSG_ATTENDANCE_EMAIL_LIST', async () => {
-    await expect(saveSheet(A, { records: fullClass(), emailEnrollmentIds: [bao, bao] }, maitt)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_EMAIL_LIST' });
+  test('UTC016 emailEnrollmentIds = [tientdhs000421, tientdhs000421] -> 400 MSG_ATTENDANCE_EMAIL_LIST', async () => {
+    await expect(saveSheet(A, { records: fullClass(), emailEnrollmentIds: [tien, tien] }, tudk)).rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_EMAIL_LIST' });
   });
 });
 

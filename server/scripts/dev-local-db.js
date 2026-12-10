@@ -6,22 +6,30 @@
 // Start (from server/; keeps running until Ctrl+C, then stops and deletes the database):
 //   node scripts/dev-local-db.js            schema v0.3 + small seed + SUPABASE_SYNC + the extra test classes below
 //   node scripts/dev-local-db.js --bare     schema v0.3 + small seed + SUPABASE_SYNC only
+//   node scripts/dev-local-db.js --full     port 55433: the FULL sample data (scripts/seed-full, the same data as the
+//                                           shared database) – the database of the Vitest tests (tests/helpers/localDb.js)
+// Both can run at the same time (55432 for the old node:test files, 55433 for Vitest).
 // Point a server at it WITHOUT editing .env (dotenv never overrides variables already set), e.g. in Git Bash:
 //   DB_HOST=127.0.0.1 DB_PORT=55432 DB_USER=postgres DB_PASSWORD=localtest DB_NAME=educonnect DB_SSL=false \
 //   PORT=5099 node src/server.js
 //
-// This script never reads .env: it can only ever write to its own temporary instance.
+// This script never reads .env: it can only ever write to its own temporary instance. (--full runs seed-full in child
+// processes that do load .env, but with every DB_* variable set to this instance first: see seedFull.)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-const PORT = 55432;
+const FULL = process.argv.includes('--full');
+const PORT = FULL ? 55433 : 55432;
 const PASSWORD = 'localtest';
 const DATABASE = 'educonnect';
-const repoDatabaseDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../database');
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const repoDatabaseDir = path.resolve(scriptsDir, '../../database');
 const dataDir = path.join(os.tmpdir(), `educonnect-dev-pg-${process.pid}`);
+const filesDir = path.join(os.tmpdir(), `educonnect-dev-files-${process.pid}`); // --full: backup + attachment files
 
 let EmbeddedPostgres;
 try {
@@ -274,6 +282,60 @@ JOIN users u ON u.username = 'binhnv'
 JOIN school_posts sp ON sp.title LIKE '[SP2]%';
 COMMIT;`;
 
+// --full: puts the tables seed-full keeps in the state of seed-full/kept-shared.json. Roles, grade levels, event
+// categories and period times are replaced only when they differ (replacing them empties user_roles, which run.js
+// reads to map who created a rule or an event).
+async function loadKept(db) {
+  const { tables } = JSON.parse(fs.readFileSync(path.join(scriptsDir, 'seed-full', 'kept-shared.json'), 'utf8'));
+  const keys = { roles: 'role_id', grade_levels: 'grade_level_id', event_categories: 'category_id', time_slots: 'slot_id' };
+  const replace = [];
+  for (const [table, key] of Object.entries(keys)) {
+    const { rows: [{ same }] } = await db.query(
+      `SELECT COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY "${key}") FROM "${table}" t), '[]') =
+              (SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x."${key}"), '[]') FROM jsonb_populate_recordset(NULL::"${table}", $1) x) AS same`,
+      [JSON.stringify(tables[table])],
+    );
+    if (!same) replace.push(table);
+  }
+  replace.push('system_settings', 'school_settings', 'moderation_rules', 'school_years', 'school_events');
+  await db.query('BEGIN');
+  await db.query(`TRUNCATE ${replace.map((t) => `"${t}"`).join(', ')} CASCADE`);
+  for (const table of Object.keys(tables)) {
+    if (!replace.includes(table)) continue;
+    await db.query(`INSERT INTO "${table}" OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::"${table}", $1)`, [JSON.stringify(tables[table])]);
+  }
+  await db.query('COMMIT');
+  console.log(`Kept tables from kept-shared.json (replaced: ${replace.join(', ')}).`);
+}
+
+// --full: runs scripts/seed-full/backup.js then run.js --confirm in child processes whose DB_* variables point at
+// this instance (dotenv never overrides variables already set, so server/.env is not used for the database).
+function seedFull() {
+  const childEnv = {
+    ...process.env,
+    DB_HOST: '127.0.0.1', DB_PORT: String(PORT), DB_USER: 'postgres', DB_PASSWORD: PASSWORD, DB_NAME: DATABASE,
+    DB_SSL: 'false', DB_SSL_CA: '', STORAGE_DRIVER: 'local', UPLOAD_DIR: path.join(filesDir, 'uploads'),
+    JWT_SECRET: process.env.JWT_SECRET || 'local-seed-only',
+  };
+  // Guard: seed-full empties the database it is given – never anything but this local instance.
+  if (childEnv.DB_HOST !== '127.0.0.1' || childEnv.DB_PORT !== '55433') throw new Error('seed-full may only run on 127.0.0.1:55433');
+  const run = (script, args) => {
+    const r = spawnSync(process.execPath, [path.join(scriptsDir, 'seed-full', script), ...args], {
+      cwd: path.resolve(scriptsDir, '..'), env: childEnv, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    });
+    if (r.status !== 0) {
+      console.error(r.stdout);
+      throw new Error(`seed-full/${script} failed`);
+    }
+    return r.stdout;
+  };
+  const backup = path.join(filesDir, 'backup');
+  run('backup.js', [backup]);
+  const out = run('run.js', ['--backup', backup, '--confirm']);
+  const done = out.split('\n').filter((l) => /^(Database|Attendance|Uploaded)/.test(l));
+  console.log(done.join('\n'));
+}
+
 const epg = new EmbeddedPostgres({
   databaseDir: dataDir,
   user: 'postgres',
@@ -288,6 +350,7 @@ async function stop() {
   console.log('Stopping and deleting the local database…');
   await epg.stop();
   fs.rmSync(dataDir, { recursive: true, force: true });
+  fs.rmSync(filesDir, { recursive: true, force: true });
   process.exit(0);
 }
 
@@ -304,13 +367,24 @@ await client.query(fs.readFileSync(path.join(repoDatabaseDir, 'educonnect_seed_s
 await client.query(SUPABASE_SYNC);
 // FE-09 notification_recipients.role_code + the real-time trigger are in the schema file since 28/11/2026, so
 // patch_v0.3_notification_roles.sql is no longer run here (it is only for databases created before 18/11/2026).
-if (!process.argv.includes('--bare')) await client.query(FIXTURES);
-const { rows } = await client.query(
+if (FULL) {
+  // The tables seed-full keeps come from the shared database (snapshot seed-full/kept-shared.json, written by
+  // seed-full/export-kept.js); seed-full then empties everything else and builds the full data.
+  await loadKept(client);
+  await client.end();
+  seedFull();
+} else {
+  if (!process.argv.includes('--bare')) await client.query(FIXTURES);
+  await client.end();
+}
+const check = new pg.Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: PASSWORD, database: DATABASE });
+await check.connect();
+const { rows } = await check.query(
   `SELECT c.class_id AS id, c.class_name AS name, sy.year_name AS year, c.deleted_at IS NOT NULL AS deleted,
           (SELECT COUNT(*) FROM groups g WHERE g.class_id = c.class_id) AS groups
    FROM classes c JOIN school_years sy ON sy.school_year_id = c.school_year_id ORDER BY c.class_id`,
 );
-await client.end();
-console.table(rows);
+await check.end();
+if (FULL) console.log(`${rows.length} classes (seed-full).`); else console.table(rows);
 console.log(`READY: local PostgreSQL on 127.0.0.1:${PORT}, database ${DATABASE} (data in ${dataDir}). Ctrl+C to stop.`);
 setInterval(() => {}, 1 << 30);
