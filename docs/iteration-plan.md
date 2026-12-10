@@ -29,25 +29,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-<<<<<<< Updated upstream
-=======
-- **Unit tests move to Vitest (10/12/2026, lead; step 1 done on `chore/vitest-setup`, not committed / merged yet):** rules and plan in `docs/testing-guide.md`. Tool: Vitest 4.1.12 + `@vitest/ui` + `@vitest/coverage-v8` 4.1.12 + `vite` 7.3.8 (exact versions, devDependencies, MIT; Node >= 20.19 in `engines`). `server/.npmrc` sets `legacy-peer-deps=true` (without it npm 10.9 crashes with "reading 'edgesOut'" on the optional peers of Vite). New tests live in `server/tests/unit/<same path as src>/*.spec.js`, helper `server/tests/helpers/localDb.js`, alias `@src`, files run one after the other (one local DB). `npm test` = `node --test` (the 30 old files in `src/`, 429 tests) then `vitest run`; also `test:unit`, `test:legacy`, `test:watch`, `test:ui`, `test:coverage`, `test:report` (junit.xml). Quoc's 7 R5.1 files (124 cases) are the reference specs. Checked 10/12 on the local DB: 429/429 + 124/124 pass; with the DB stopped 48 pass and 76 skip; junit and coverage reports written (`server/coverage/`, `server/test-results/` git-ignored). README and CLAUDE.md point to the guide. **Owed after the merge:** each owner moves their own old `node:test` files to `tests/unit/` (same name, `.spec.js`, same cases) and deletes the old ones (list per owner in guide section 10); then `npm test` becomes Vitest only. Note: `npm install` removes the `--no-save` `embedded-postgres`; run `npm install --no-save embedded-postgres@17.2.0-beta.15` again.
-- **UC-125 Look Up Teacher Schedule removed (10/12/2026, lead decision; not committed yet):** the lookup was taken
-  out of the code on 24/11 (PR #18) because it duplicated the weekly schedule on Teacher Detail (UC-16). Docs:
-  `docs/use-cases.md` row marked removed (like UC-89), `docs/permissions.md` row dropped, business rules §10 and
-  CLAUDE.md updated. Code clean-up: the orphan `client/src/pages/timetable/TeacherScheduleLookup.jsx` (imported
-  nowhere, called the removed `getTeacherWeek`) deleted with its `.tsl*` CSS in `timetable.css`; client build OK, JS
-  bundle unchanged (the file was never bundled). Still owed: Report 2 / Report 3 (UC-125 in the lists and the School Manager use case diagram).
-- **Five more doc rows aligned with the code (10/12/2026, lead, docs only – found while checking Report 3; not
-  committed yet):** `docs/use-cases.md` UC-35 (only the team leader adds and removes members, since 17/11 – the row
-  still said nobody does), UC-78 (class event rules per category approved 30/11, no longer "proposed"), UC-97 (one
-  account page per type), UC-99 renamed **Update Account Information** (the Report 3 name), UC-101 + business rules §1
-  (locking ONE role of a Teacher + Parent account, merged 29/11 in `aea2ce8`, was missing from the docs). Also permissions + UC-145: teachers of the
-  class see sent semester comments on the student's results (`studentComments`). Report 3
-  follows the repo numbering UC-141..UC-145 (lead, 10/12). Also business rules §1 / UC-99: since 29/11 only Teacher and Parent combine (School Manager stands alone). The HĐTN-to-homeroom exception of business rules §4
-  (Dung, 29/11, merged in PR #32) was approved by the lead on 10/12 and is no longer "proposed".
-
->>>>>>> Stashed changes
+- **Unit tests move to Vitest (10/12/2026, lead; step 1 committed on `chore/vitest-setup`, waiting for the merge into `develop`):** rules and plan in `docs/testing-guide.md`. Tool: Vitest 4.1.12 + `@vitest/ui` + `@vitest/coverage-v8` 4.1.12 + `vite` 7.3.8 (exact versions, devDependencies, MIT; Node >= 20.19 in `engines`). `server/.npmrc` sets `legacy-peer-deps=true` (without it npm 10.9 crashes with "reading 'edgesOut'" on the optional peers of Vite). New tests live in `server/tests/unit/<same path as src>/*.spec.js`, helper `server/tests/helpers/localDb.js`, alias `@src`, files run one after the other (one local DB). `npm test` = `node --test` (the 30 old files in `src/`, 429 tests) then `vitest run`; also `test:unit`, `test:legacy`, `test:watch`, `test:ui`, `test:coverage`, `test:report` (junit.xml). Quoc's 7 R5.1 files (124 cases) are the reference specs. Checked 10/12 on the local DB: 429/429 + 124/124 pass; with the DB stopped 48 pass and 76 skip; junit and coverage reports written (`server/coverage/`, `server/test-results/` git-ignored). README and CLAUDE.md point to the guide. **Owed after the merge:** each owner moves their own old `node:test` files to `tests/unit/` (same name, `.spec.js`, same cases) and deletes the old ones (list per owner in guide section 10); then `npm test` becomes Vitest only. Note: `npm install` removes the `--no-save` `embedded-postgres`; run `npm install --no-save embedded-postgres@17.2.0-beta.15` again.
 - **Repo docs aligned with the running code (10/12/2026, lead, docs, schema file and code comments only – no logic,
   API or shared DB change; branch `docs/align-docs-with-code`, commit `c0c9721`, merged into `develop` 10/12/2026 by
   the lead, merge commit `c688ab3`, pushed):** after a check of `develop` `dfef637` against the docs, so that the
