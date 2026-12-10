@@ -554,7 +554,9 @@ export const AUDIENCE_SQL = `
   ORDER BY x.user_id, x.role_code, x.student_id NULLS LAST`;
 
 // One notification + one recipient row per person and role of the audience (business rules §9).
-export async function notifyAudience(db, { eventId, title, detail, personal, createdBy }) {
+// `emails` (FE-09 UC-142, 10/12/2026): optional array; the new notification id is pushed to it, and the caller hands it
+// to emailNotifications() after the commit (only the reminder does).
+export async function notifyAudience(db, { eventId, title, detail, personal, createdBy, emails = null }) {
   const { rows } = await db.query(
     `INSERT INTO notifications (type, title, detail, is_personal, target_type, target_id, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING notification_id AS "id"`,
@@ -565,6 +567,7 @@ export async function notifyAudience(db, { eventId, title, detail, personal, cre
      SELECT $2, a.user_id, a.role_code, a.student_id FROM (${AUDIENCE_SQL}) a`,
     [eventId, rows[0].id],
   );
+  if (emails && rowCount) emails.push(rows[0].id);
   return rowCount;
 }
 

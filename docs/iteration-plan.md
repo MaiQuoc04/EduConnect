@@ -29,6 +29,32 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **UC-142 important notifications by email – built in the working tree, for `feature/fe-09-notifications`
+  (10/12/2026, lead decision, Quoc):** the
+  class event reminder and the four extracurricular notifications (new, deadline close, changed, cancelled) are also
+  emailed, automatically, to their STUDENT / PARENT recipients with an email (one per person per notification). Not
+  emailed: attendance (UC-141), the semester comment, everything else. Deliberately minimal (close to the defence): no
+  opt-out, no per-email record, no screen, no retry, no daily-limit handling; failures only in the server log; **no
+  schema change**. Docs: business-rules §9 (last bullet), use-cases UC-142 (FE-09), permissions row + note 33.
+  - Code: new `modules/notifications/notificationEmails.js` – `emailNotifications(ids)` after the commit, in-process
+    queue, one email per STUDENT / PARENT recipient (active, with email), only personal `CLASS_EVENT` /
+    `EXTRACURRICULAR` notifications (any other id sends nothing), failure = one log line `[notification-email] …`
+    with the error kind of UC-141's `classifyMailError`. In Dung's modules only: `notify()` (FE-07) and
+    `notifyAudience()` (FE-10) take an optional `emails` array and push the new notification id; the five callers
+    (`createActivity`, `updateActivity`, `cancelActivity`, `sendActivityDeadlineReminders`, `sendClassEventReminders`)
+    pass it and call `emailNotifications` after their transaction. Return values unchanged.
+  - Checked on a throw-away local DB (SMTP off → printed mails, `CLIENT_ORIGIN` link): new activity → the parents and
+    a student with an email, not the homeroom teacher, not people without email; changed / cancelled → the registered
+    parent only; deadline reminder → the unregistered parent only; class event reminder → students and parents, not
+    the teachers among its 6 recipients; job run again → nothing; a general notification id → nothing; unreachable
+    SMTP → one `SERVER_UNAVAILABLE ESOCKET` log line per recipient. Unit tests `notificationEmails.test.js` (4) + the
+    UC-141 ones: 25/25. Full `npm test` not run (no test imports the changed modules). Note: importing
+    `notifications.jobs.js` alone hits the old FEED_COLUMNS import cycle (same on the committed code); the server
+    start order is fine.
+  - Owed: commit on `feature/fe-09-notifications` (first brought up to `develop`), merge, R3/R4 rows (UC-142).
+  - Note: the class event reminder is sent once per event (`reminded_at`), within 24 h before it starts; "Hôm nay" /
+    "Ngày mai" is only its label, so one email per event.
+
 - **FE-12 attendance email merged into `develop` (10/12/2026, lead, merge commit `6581ee9`):**
   `feature/fe-12-attendance` (Quoc, 2 commits `8900c4c` server + schema patch + docs, `2eb2aa5` client; no
   conflicts). New UC-141 "Email Attendance to Family" –

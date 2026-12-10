@@ -86,6 +86,7 @@ Source: Report 3 section 4.4 (draft v1.3). Full = all records; Restricted (n) = 
 | Attendance email to the family (UC-141) | Send, view results | No | Full | Restricted (32) | Restricted (32) | No | No |
 | Attendance statistics | View / export | No | Full | Restricted (12) | Restricted (12) | No | No |
 | Notification | View | Full | Full | Full | Full | Full | Full |
+| Important notification email (UC-142) | Receive (automatic, no action) | No | No | No | No | Restricted (33) | Restricted (33) |
 | Notification read status | View | No | No | Restricted (18) | Restricted (18) | No | No |
 
 Notes:
@@ -151,3 +152,5 @@ Notes:
     (/group-comment-reports) and never opens "Quy chuẩn cộng đồng". Client only: the APIs and their checks are unchanged.
 32. Send (10/12/2026, business rules §12): only on a sheet the user may save at that moment (subject teacher: note 13;
     homeroom teacher: note 14, also until the school year ends). View the results: whoever can view that sheet (note 12).
+33. Receive (10/12/2026, business rules §9, UC-142): automatic, as a student or a parent who receives one of the five
+    notifications listed there and has an email; nobody sends it by hand and there is nothing to view.
