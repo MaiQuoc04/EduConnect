@@ -1,5 +1,5 @@
 // Grade import (UC-84, FE-11, LinhNM): previewImport() – gradeImport.service.js, the 1-decimal rule (Circular 22,
-// Article 5.3b). Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// Article 5.3b). Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026): Sinh học (SINH), class 10A1 of 2026-2027, semester 2
 // (emptied and its structure replaced in the test), teacher nhihhgv000024, student HS000421.
 // Moved from src/modules/grades/gradeImport.test.js (node:test): same cases, Vitest syntax.

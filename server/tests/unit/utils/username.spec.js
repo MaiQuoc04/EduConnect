@@ -1,5 +1,5 @@
 // Report 5.1, sheet "utils" (shared, LinhNM): planUsernames() – username.js, UTC024..UTC035 (business-rules §3).
-// Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026); the stems used here are free in it, each case
 // inserts the usernames it needs taken.
 // Moved from src/utils/username.test.js (node:test): same cases, Vitest syntax.

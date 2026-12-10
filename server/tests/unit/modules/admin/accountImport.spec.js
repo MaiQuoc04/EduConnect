@@ -1,5 +1,5 @@
 // Report 5.1, sheet "admin" (FE-13, LinhNM): importAccounts() – accountImport.service.js, UTC025..UTC042 (UC-96).
-// Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026): sa.huynq (System Admin), sm.binhnv (School Manager),
 // tientdhs000421 (student HS000421, email tientdhs000421@educonnect.test). HS000101/HS000102 are taken there, so the
 // file uses HS000601/HS000602 (free).

@@ -1,6 +1,6 @@
 // Grade structure (UC-81, FE-11, LinhNM): saveStructure() and deleteStructure() – structure.service.js.
 // Weight and number of scores are whole numbers from 1 to 10 (29/11/2026); a structure with grades cannot be removed.
-// Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data used: Địa lí (DIA), grade level 10, the last semester – a book no other test file writes.
 // Moved from src/modules/grades/structure.test.js (node:test): same cases, Vitest syntax.
 import { describe, expect, test } from 'vitest';

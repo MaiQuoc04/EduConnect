@@ -1,6 +1,6 @@
 // Report 5.1, sheet "grades" (FE-11, LinhNM): applyChanges() (UC-83 / UC-84), finalizeBook() (UC-85) –
 // gradebook.service.js, unlockBook() (UC-86) – control.service.js, UTC033..UTC070.
-// Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Book used: Toán, 10A1, semester 2 of 2026-2027, emptied in each test (grades, histories, lock); its structure: Thường xuyên (TX) ×1
 // (4 scores), Giữa kỳ (GK) ×2 (1), Cuối kỳ (CK) ×3 (1); huonglmgv000001 teaches it.
 // Seed data: seed-full (same as the shared DB since 30/11/2026): tientdhs000421 (Trần Đăng Tiến, HS000421) and

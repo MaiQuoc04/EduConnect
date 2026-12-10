@@ -1,5 +1,5 @@
 // Report 5.1, sheet "admin" (FE-13, LinhNM): addRole() – accountControl.service.js, UTC043..UTC060
-// (add a combinable role to an account). Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data);
+// (add a combinable role to an account). Needs the local test database with the full sample data (node scripts/dev-local-db.js --full);
 // every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026): sa.huynq / sa.honglt (System Admins), sm.binhnv /
 // sm.haltt (School Managers), huonglmgv000001 (phone 0912120001) / phuonglqgv000033 / tudkgv000010 (teachers),

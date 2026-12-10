@@ -1,6 +1,6 @@
 // Locking one role of a Teacher + Parent account (FE-13, LinhNM, 29/11/2026): lockRole(), unlockRole() –
 // accountControl.service.js, with signIn / switchRole (auth.service.js), requireAuth (middlewares/auth.js) and
-// utils/roleLock.js. Needs the local test database (node scripts/dev-local-db.js loaded with the seed-full data); every test is rolled back.
+// utils/roleLock.js. Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026): huonglmgv000001 (teacher, made a parent too in
 // beforeEach), sa.huynq (System Admin), sm.binhnv (School Manager), phuonglqgv000033 (teacher only).
 // Every seed password is Educonnect@2026.
