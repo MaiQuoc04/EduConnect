@@ -1,6 +1,7 @@
 import { withTransaction } from '../../config/db.js';
 import { NOTIFICATION, TIME_ZONE } from './extracurricular.constants.js';
 import { notify } from './extracurricular.service.js';
+import { emailNotifications } from '../notifications/notificationEmails.js';
 
 // FE-07 deadline reminder (business-rules §9: "activity registration deadline" personal notification), written for
 // FE-09's scheduled job (Quoc, UC-69): call sendActivityDeadlineReminders() as often as the job runs (e.g. hourly).
@@ -12,7 +13,8 @@ const TITLE_START = 'Sắp hết hạn đăng ký';
 const LOCAL = (col) => `to_char(${col} AT TIME ZONE '${TIME_ZONE}', 'HH24:MI DD/MM/YYYY')`;
 
 export async function sendActivityDeadlineReminders() {
-  return withTransaction(async (db) => {
+  const emails = []; // FE-09 UC-142: emailed after the commit
+  const result = await withTransaction(async (db) => {
     const { rows: due } = await db.query(
       `SELECT ev.event_id AS "eventId", ev.title, c.class_id AS "classId", c.class_name AS "className",
               ${LOCAL('ev.registration_deadline')} AS deadline
@@ -36,8 +38,11 @@ export async function sendActivityDeadlineReminders() {
                        AND r.student_id = s.student_id AND r.status = 'REGISTERED')` },
         title: `${TITLE_START} – lớp ${a.className}: ${a.title}`,
         detail: `Hạn đăng ký hoạt động "${a.title}" là ${a.deadline}. Con bạn chưa được đăng ký; nếu muốn tham gia, hãy đăng ký trên EduConnect trước hạn.`,
+        emails,
       });
     }
     return { activities: due.length, recipients };
   });
+  emailNotifications(emails);
+  return result;
 }

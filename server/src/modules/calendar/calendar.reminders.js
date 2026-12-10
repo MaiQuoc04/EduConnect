@@ -5,6 +5,7 @@
 import { withTransaction } from '../../config/db.js';
 import { TIME_ZONE } from './calendar.constants.js';
 import { notifyAudience } from './calendar.service.js';
+import { emailNotifications } from '../notifications/notificationEmails.js';
 
 const LOCAL_DAY = (col) => `(${col} AT TIME ZONE '${TIME_ZONE}')::date`;
 const LOCAL_TEXT = (col) => `to_char(${col} AT TIME ZONE '${TIME_ZONE}', 'YYYY-MM-DD"T"HH24:MI')`;
@@ -15,7 +16,8 @@ const vnTime = (local) => `${local.slice(11, 16)} ngày ${local.slice(8, 10)}/${
 // moved event is reminded again – right away when it was moved to less than a day ahead.
 // Returns { events, recipients } for the job's log.
 export async function sendClassEventReminders() {
-  return withTransaction(async (db) => {
+  const emails = []; // FE-09 UC-142: emailed after the commit
+  const result = await withTransaction(async (db) => {
     const { rows: due } = await db.query(
       `SELECT e.event_id AS "eventId", e.title, e.description, e.created_by AS "createdBy", c.class_name AS "className",
               ec.name AS "categoryName", s.subject_name AS "subjectName", ${LOCAL_TEXT('e.start_at')} AS "startAt",
@@ -43,9 +45,12 @@ export async function sendClassEventReminders() {
         ].filter(Boolean).join('\n'),
         personal: true,
         createdBy: null, // system / scheduler
+        emails,
       });
       await db.query('UPDATE class_events SET reminded_at = NOW() WHERE event_id = $1', [ev.eventId]);
     }
     return { events: due.length, recipients };
   });
+  emailNotifications(emails);
+  return result;
 }

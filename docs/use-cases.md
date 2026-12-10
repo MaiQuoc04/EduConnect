@@ -1,4 +1,4 @@
-# Use cases (UC-01..UC-141, UC-89 removed) – numbering after the 20/10/2026 database review
+# Use cases (UC-01..UC-142, UC-89 removed) – numbering after the 20/10/2026 database review
 
 UC-117..UC-128 (added 18/11/2026 by the lead): features already built in the code that had no use case yet; each is
 listed under its feature below. UC-129..UC-131 (added 20/11/2026 by the lead): the group feed comment likes and
@@ -10,6 +10,8 @@ and rules (business rules §17; screens SCR-87..SCR-93); listed under FE-08 with
 UC-141 (added 10/12/2026 by the lead, FE-12 Quoc; UC-140 is FE-02's Record / Undo Student Leaving, used in the code
 since 30/11/2026, its row still owed): email chosen students and their parents the attendance of a
 period with their semester figures (business rules §12; on the existing sheets SCR-52, SCR-56, SCR-57).
+UC-142 (added 10/12/2026 by the lead, FE-09 Quoc): the class event reminder and the four extracurricular activity
+notifications are also emailed to the students and parents who receive them (business rules §9; no screen).
 
 Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account. "Homeroom Teacher" is not a role: it is a Teacher who is `classes.homeroom_teacher_id` of that class.
 
@@ -151,6 +153,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-67 | View Notifications | User | In-app Notifications | View notifications, mark them as read and open the source item. |
 | UC-68 | View Notification Read Status | Teacher | In-app Notifications | See who has not yet read the notifications about a class event or an extracurricular activity one created, in order to remind them (School Manager / school announcements removed by the lead 18/11/2026). |
 | UC-69 | Send Event Reminders | Scheduler | Scheduled Reminders | Send a reminder 1 day before a class event to everyone who can see it. |
+| UC-142 | Email Important Notifications | Scheduler, Email Service | In-app Notifications | Email the class event reminder and the extracurricular notifications (new activity, registration deadline close, activity changed, activity cancelled) to the students and parents who receive them and have an email, automatically after the notification is created; no setting, no record of each email, a failure is only logged on the server (added 10/12/2026). |
 
 ## FE-10 Schedule Management
 

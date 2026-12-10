@@ -6,6 +6,7 @@ import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
 import { emitToUsers } from '../../sockets/index.js';
 import { activeMemberIds } from '../conversations/conversations.service.js';
 import { groupScopeSql } from '../groups/groupAccess.js';
+import { emailNotifications } from '../notifications/notificationEmails.js';
 import {
   ACTIVITY_LIMITS, ACTIVITY_STATUS, ERROR_CODES, NOTIFICATION, REGISTRATION_STATUS, ROLES, TIME_ZONE,
 } from './extracurricular.constants.js';
@@ -307,8 +308,10 @@ function audienceSql({ parents, students, extra = 'TRUE' }) {
 /**
  * One personal notification and its recipients (one row per user and role – FE-09, 18/11/2026, role_code: PARENT for
  * parents, STUDENT for students; a parent of two children gets one row, with the first child as student_id). Returns the number of recipients. createdBy null = system (reminder job).
+ * `emails` (FE-09 UC-142, 10/12/2026): optional array; the new notification id is pushed to it, and the caller hands it
+ * to emailNotifications() after the commit.
  */
-export async function notify(db, { classId, eventId, title, detail, createdBy, audience, skipUserId = null }) {
+export async function notify(db, { classId, eventId, title, detail, createdBy, audience, skipUserId = null, emails = null }) {
   const { rows } = await db.query(
     `WITH n AS (
        INSERT INTO notifications (type, title, detail, is_personal, target_type, target_id, created_by, created_at)
@@ -323,9 +326,10 @@ export async function notify(db, { classId, eventId, title, detail, createdBy, a
        ORDER BY a.user_id, a.role_code, a.student_id
        RETURNING 1
      )
-     SELECT COUNT(*)::int AS n FROM ins`,
+     SELECT COUNT(*)::int AS n, (SELECT notification_id FROM n) AS id FROM ins`,
     [classId, eventId, NOTIFICATION.TYPE, title.slice(0, 255), detail, NOTIFICATION.TARGET, createdBy, skipUserId],
   );
+  if (emails && rows[0].id && rows[0].n) emails.push(rows[0].id);
   return rows[0].n;
 }
 
@@ -392,6 +396,7 @@ async function checkTimes(db, cls, input, before = null) {
 
 export async function createActivity(user, input) {
   return guard(async () => {
+    const emails = []; // UC-142: notification ids to email after the commit
     const created = await withTransaction(async (db) => {
       const cls = await homeroomClass(db, user, input.classId, { lock: true });
       await checkTimes(db, cls, input);
@@ -412,10 +417,12 @@ export async function createActivity(user, input) {
         audience: { parents: true, students: true },
         title: `Lớp ${cls.className}: hoạt động ngoại khoá mới – ${input.title}`,
         detail: `${detailText(a)} Phụ huynh đăng ký cho con trên EduConnect trước hạn.`,
+        emails,
       });
       return { eventId: a.eventId, postId: post[0].postId, groupId: cls.groupId, recipients };
     });
     feedSignal(created.groupId, created.postId, 'created');
+    emailNotifications(emails);
     return { ...(await getActivity(user, created.eventId)), notified: created.recipients };
   });
 }
@@ -432,6 +439,7 @@ async function managedActivity(db, user, eventId) {
 
 export async function updateActivity(user, eventId, input) {
   return guard(async () => {
+    const emails = []; // UC-142
     const result = await withTransaction(async (db) => {
       const a = await managedActivity(db, user, eventId);
       if (input.stamp && input.stamp !== a.stamp) {
@@ -467,11 +475,13 @@ export async function updateActivity(user, eventId, input) {
                          AND r.student_id = s.student_id AND r.status = 'REGISTERED')` },
           title: `Lớp ${a.className}: thay đổi hoạt động ngoại khoá – ${input.title}`,
           detail: `Thông tin mới. ${detailText({ ...input })}`,
+          emails,
         });
       }
       return { a, changed: true, notified };
     });
     if (result.changed) feedSignal(result.a.groupId, result.a.postId, 'updated');
+    emailNotifications(emails);
     return { ...(await getActivity(user, eventId)), changed: result.changed, notified: result.notified ?? 0 };
   });
 }
@@ -480,6 +490,7 @@ export async function updateActivity(user, eventId, input) {
 
 export async function cancelActivity(user, eventId) {
   return guard(async () => {
+    const emails = []; // UC-142
     const result = await withTransaction(async (db) => {
       const a = await managedActivity(db, user, eventId);
       await db.query(`UPDATE extracurricular_events SET status = 'CANCELLED', cancelled_at = NOW() WHERE event_id = $1`, [a.eventId]);
@@ -490,10 +501,12 @@ export async function cancelActivity(user, eventId) {
                        AND r.student_id = s.student_id AND r.status = 'REGISTERED')` },
         title: `Lớp ${a.className}: huỷ hoạt động ngoại khoá – ${a.title}`,
         detail: `Hoạt động dự kiến ${whenText(a)} tại ${a.location} đã bị huỷ. Đăng ký của con không còn hiệu lực.`,
+        emails,
       });
       return { a, notified };
     });
     feedSignal(result.a.groupId, result.a.postId, 'updated');
+    emailNotifications(emails);
     return { ...(await getActivity(user, eventId)), notified: result.notified };
   });
 }

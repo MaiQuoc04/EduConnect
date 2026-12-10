@@ -679,6 +679,29 @@ Boundaries that are easy to get wrong:
 - Parents **and the student** are notified when the student's attendance is anything other than "present", and
   on every later change of it (details in §12, 18/11/2026). Separately, the person saving a sheet may email chosen
   students and their parents (UC-141, §12, 10/12/2026); that email is not a notification.
+- **Important notifications by email (UC-142; agreed by the lead 10/12/2026, Quoc; built 10/12/2026,
+  `modules/notifications/notificationEmails.js`).** Some personal notifications are
+  also sent by email, automatically (nobody ticks anything: they are rare, unlike attendance):
+  1. **Which ones:** exactly these five, and no other notification:
+     - the class event reminder (UC-69, FE-10, "Hôm nay / Ngày mai – lớp …"; one per event, about one day ahead);
+     - a new extracurricular activity;
+     - its registration deadline is close (UC-69, FE-07);
+     - the activity changed;
+     - the activity was cancelled.
+     Not emailed: attendance (it has UC-141, the sender chooses), the homeroom teacher's semester comment (people
+     read it on the site), school posts and news, group posts, moderation and approval notices, system notices.
+  2. **Who:** the people of that notification who receive it as a **student or a parent** (`notification_recipients`
+     rows with `role_code` STUDENT or PARENT), with an active account and an email. A teacher on the same
+     notification gets no email. One email per person per notification, even with several rows (a parent of two
+     children in the class). Someone without an email is skipped silently: the notification in the app is enough.
+  3. **When:** after the notification is committed, in the background (same in-process sender as UC-141); the save or
+     the scheduled job never waits for the mail server. Nothing is emailed for a rolled-back write.
+  4. **Content:** subject = the notification title; body = "Chào <name>," + the notification detail + a link to the
+     notification page (`CLIENT_ORIGIN` + `/notifications`), plus "sent automatically, do not reply".
+  5. **Kept simple (lead, 10/12/2026: close to the defence):** no opt-out setting, no record of each email, no
+     results screen, no retry, no special handling of the daily sending limit. A failed email writes one line to the
+     server log (error kind and code, never the content or the address). Emails still waiting when the server stops
+     are lost; the notifications themselves stay. No schema change, no activity log row.
 
 ## 10. Timetable and class calendar (FE-10)
 - SM enters or imports a **weekly pattern** per class plus a date range; the system generates **one
