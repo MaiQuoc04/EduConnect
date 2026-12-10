@@ -45,7 +45,7 @@ import notificationRoutes from './modules/notifications/notifications.routes.js'
 //   FE-09 notify    -> /notifications (Quoc)
 //   FE-10 schedule  -> /timetables, /class-events (Dung)
 //   FE-11 grades    -> /grades        (Linh)
-//   AI comments     -> /grades        (Khanh, proposal 08/12/2026 – subject and semester comments)
+//   AI comments     -> /grades        (Khanh, merged 08/12/2026 – FE-11 UC-143..UC-145, subject and semester comments)
 //   FE-12 attendance-> /attendances   (Quoc)
 //   FE-13 admin     -> /admin         (Linh)
 //   FE-14 parents   -> /parents       (Anh)

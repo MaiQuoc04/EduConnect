@@ -29,6 +29,43 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Repo docs aligned with the running code (10/12/2026, lead, docs, schema file and code comments only – no logic,
+  API or shared DB change; not committed yet):** after a check of `develop` `dfef637` against the docs, so that the
+  repo docs can be the reference for the R1–R7 fixes.
+  - **New numbers (lead):** UC-140 Record / Undo Student Leaving (FE-02, code since 30/11) now has its row;
+    AI-assisted comments (FE-11, merged 08/12) = **UC-143** Write Subject Comments, **UC-144** Prepare and Send
+    Semester Comments, **UC-145** View Semester Comments, sub-feature "AI-assisted Comments"; **SCR-94** Semester
+    Comments (/grades/semester-comments), **SCR-95** Sent Notifications (/notifications/sent, UC-68, running since
+    18/11 without a number). SCR-44 / SCR-47 descriptions mention the comments.
+  - `docs/business-rules.md`: §11 new bullet "AI-assisted comments" (who, limits 500 / 400 characters, 60 suggestions
+    an hour, 5 generations a day per class × semester, every book finalized first, DRAFT → APPROVED → PUBLISHED,
+    pseudonymized payload, output checks, template fallback, `comment_histories`); §4 "Leaving the school" now
+    describes UC-140 (was "no separate use case"); §12 UC-141 status (client merged, patch run); §13 log actions
+    `ENROLLMENT_DROP`, `ENROLLMENT_DROP_UNDO`, `SEMESTER_COMMENTS_PUBLISH`; §14 hard delete of
+    `school_post_grade_targets` / `school_post_class_targets` (code since 07/11); §15 storage question marked settled.
+  - `docs/permissions.md`: rows for UC-143 / UC-144 / UC-145 (+ notes 34, 35); "Attendance statistics" split into
+    school-wide (UC-94, School Manager only, as `/attendances/stats`) and the class report (UC-93, teachers).
+  - `docs/screens.md`: "(planned)" removed from SCR-4 and SCR-51..56 (merged 18/11). `docs/use-cases.md`: UC-28 class
+    size follows §4 (recommended 45 / hard cap 55, settings) instead of "max 45".
+  - `database/educonnect_schema_v0.3.sql`: the 4 AI tables folded in (copied from `patch_v0.3_ai_comments.sql`) →
+    **64 tables**; the `school_settings` seed now holds the keys the code reads (`teaching.teacher_max_week` 25,
+    `class_max_day` 7, `class_max_week` 38, `subject_max_week` 10, `class.warn_students` 45, `class.max_students` 55)
+    instead of the unused `teaching.norm` / `homeroom_norm` / `max_over` / `max_periods_per_day` (the shared DB keeps
+    its old rows, unused; nothing run there); header statuses of the attendance-deadline, moderation and
+    attendance-email patches corrected to "run"; hard-delete list completed. **Checked:** the schema file + small seed
+    load on an empty PostgreSQL 17 (embedded-postgres started from an ASCII temp folder): 64 tables, RLS on every one,
+    the 7 `school_settings` keys.
+  - Patch headers: `patch_v0.3_attendance_emails.sql` and `patch_v0.3_ai_comments.sql` say "run on the shared DB"
+    (the AI one no longer says "NOT approved"; it notes `AI_semester_comment_plan.md` is not in the repo).
+  - Counts: CLAUDE.md (UC-01..UC-145, SCR-1..SCR-95, 64 tables, hard-delete list), README (64 tables),
+    `server/scripts/check-db.js` (expected 64). Code comments only: "proposal" → UC / SCR numbers in
+    `routes.js`, `App.jsx`, `navigation.js`, `.env.example`, `ai-comments/aiComments.routes.js`,
+    `subjectComments.service.js`, `semesterComments.service.js`, and the grades pages `SemesterCommentsPage.jsx`,
+    `SubjectCommentsDialog.jsx`, `SemesterCommentCard.jsx`, `GradeResultsPage.jsx`, `GradeEntryPage.jsx`
+    (**Khanh / Linh:** comment lines only). Server `npm test` and client `npm run build` pass after the change.
+  - Owed by the owners in R3 / R4: UC-140 (Anh), UC-143..UC-145 + SCR-94 + 4 tables (Khanh / Linh, FE-11), SCR-95
+    (Quoc), the `school_settings` keys in R4 (Dung).
+
 - **FE-09 UC-142 merged into `develop` (10/12/2026, lead, merge commit `7caba28`):** `feature/fe-09-notifications`
   (Quoc, 1 commit `1cf8035`; no conflicts with `develop` after PR #40). On `7caba28`: server `npm test` 203/203 pass
   without the local DB (the DB suites skip); the server routes and both reminder jobs load. Not started against the

@@ -202,7 +202,7 @@ export default function GradeEntryPage() {
         {data && (
           <div className="actions">
             <ExportButton classId={data.class.classId} subjectId={data.subject.subjectId} semesterId={semesterId} disabled={!data.components.length} />
-            {/* AI-assisted comments proposal (08/12/2026): comments per student, with suggestions */}
+            {/* UC-143 (AI-assisted comments, 08/12/2026): comments per student, with suggestions */}
             <button type="button" className="btn btn-secondary" onClick={() => setDialog('comments')} disabled={!data.components.length}>
               <Icon name="rate_review" size="sm" /> Nhận xét môn học
             </button>

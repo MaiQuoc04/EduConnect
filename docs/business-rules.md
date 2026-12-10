@@ -194,8 +194,12 @@ Boundaries that are easy to get wrong:
     and are not studying in a class this year: new to the school, coming from another school, coming back after a
     year away, or left without a class there after a transfer; a row with a student of the previous year is refused
     with a message to use promotion.
-  - **Leaving the school:** no separate use case. The account is **locked** (UC-101; accounts are never deleted,
-    §3). Coming back during the same year: unlock; coming back in a later year: added as above.
+  - **Leaving the school:** recorded with **UC-140** (since 30/11/2026; text aligned 10/12/2026): the enrollment
+    becomes `DROPPED` at once (reason optional, activity log `ENROLLMENT_DROP`), the student leaves the class groups and
+    teams, the parents leave the general and parent groups, the student is off the attendance list from that day; it
+    can be undone (`ENROLLMENT_DROP_UNDO`, refused while the student studies in another class of that year). The
+    account is **not** locked by UC-140; locking it stays the School Manager's separate choice (UC-101; accounts are
+    never deleted, §3). Coming back during the same year: undo / unlock; coming back in a later year: added as above.
   - **Graduated (đã ra trường; decided by Anh 07/12/2026):** a **derived state**, no column, no CHECK or schema change.
     A student has graduated when their latest enrollment (by the `start_date` of its school year) is `STUDYING` in a
     class of **grade 12**, that school year **has ended** (`end_date` < today) and they have **no enrollment in a later
@@ -996,6 +1000,39 @@ Boundaries that are easy to get wrong:
   its scores are left out of every average and level. A book unlocked by SM for a correction keeps showing the scores
   **as finalized** (rebuilt from `grade_histories`) until the teacher finalizes it again. For teachers and SM an
   average or level is provisional while a subject's book of the period is not finalized.
+- **AI-assisted comments (UC-143..UC-145; built by Khanh, merged 08/12/2026 `7bf738b`, every decision approved by the
+  lead; written here 10/12/2026 from `server/src/modules/ai-comments/`).** Two levels; the AI only drafts, a teacher
+  always reads, edits and saves.
+  1. **Subject comment (UC-143, SCR-44 “Nhận xét môn học”):** one comment per student (enrollment) × subject ×
+     semester (`subject_comments`), at most 500 characters. Written by the teacher assigned to the class and subject
+     (same rule as entering grades); read only once the book is finalized, like its scores. “Gợi ý” works only when
+     the student has every score slot of the semester (`MSG_AI_SCORES_INCOMPLETE`), at most 60 suggestions per teacher
+     per hour (`MSG_AI_RATE_LIMITED`); a suggestion is never saved by itself. Read by the teachers of the class and
+     the School Manager; not shown to students or parents.
+  2. **Semester comment (UC-144, SCR-94 “Nhận xét học kỳ”):** one comment per student (enrollment) × semester
+     (`student_semester_comments`) in three parts – strengths, points to improve, advice – each at most 400
+     characters, at least one filled. Only the **current homeroom teacher** of the class writes, generates, approves
+     and sends (`MSG_NOT_HOMEROOM`); the School Manager reads every class. Generating needs **every grade book of the
+     semester finalized** (`MSG_BOOKS_NOT_FINALIZED`), so the comment states the results the family sees. It runs in
+     the background for the class (`ai_comment_jobs`, one running job per class × semester – `MSG_AI_JOB_RUNNING`, at
+     most 5 generations per class × semester per day; progress over Socket.io). Statuses `DRAFT` → `APPROVED` →
+     `PUBLISHED`; only approved comments are sent (`MSG_COMMENT_NOT_APPROVED`, up to 60 at once); sending gives the
+     student and each linked parent with an active account one personal notification (type `GRADE`) and is logged
+     (`SEMESTER_COMMENTS_PUBLISH`, §13). Editing a sent comment takes it back to draft and the family stops seeing
+     it until it is sent again (ASSUMPTION, 08/12/2026). A comment whose data changed after it was written is flagged
+     “stale” for the teacher. Two people saving the same comment: the later save is refused (`MSG_COMMENT_CHANGED`).
+  3. **Viewing (UC-145):** students and parents see only `PUBLISHED` comments, under the report card on SCR-47, with
+     the teacher's name and a note when the AI helped write it.
+  4. **What the AI receives:** a pseudonymized payload built field by field from an allow-list – subject names,
+     scores and averages, the academic level, attendance counts, grade level; never a name, student code, birth date,
+     class name, teacher name or any free text typed by people. Facts (trends, thresholds of Circular 22) are computed
+     in code. Nothing sent or received is written to the server log.
+  5. **Checks on every AI text:** no negative labels or comparisons with classmates (Circular 22), no exclamation
+     marks, no number that is not in the facts, length limits; a failing text is rewritten once with the problems,
+     then replaced by the built-in template (shown as “Theo mẫu”). Without `GEMINI_API_KEY` only the template is used
+     and nothing leaves the server. With `GEMINI_TIER=free` Google may use what is sent: seed / fake data only.
+  6. **History:** every generation, edit, approval and sending is written to `comment_histories` (like
+     `grade_histories`); comments are soft deleted only.
 
 ## 12. Attendance (FE-12)
 - Per period, 4 statuses: `PRESENT`, `LATE`, `ABSENT_EXCUSED`, `ABSENT_UNEXCUSED`. No leave-request feature.
@@ -1083,7 +1120,7 @@ Boundaries that are easy to get wrong:
     teacher can never take that period; only SM can. Accepted.
   - Leaving the class attendance page with unsaved changes (menu, link, Back, closing the tab, another period / day /
     class) asks first.
-- **Attendance email to the student and parents (UC-141; agreed by the lead 10/12/2026, Quoc; server built 10/12/2026, client not yet).** The
+- **Attendance email to the student and parents (UC-141; agreed by the lead 10/12/2026, Quoc; server and client built 10/12/2026, merged `6581ee9`).** The
   in-app notifications above stay as they are; the email is a second channel the person saving the sheet chooses
   student by student.
   1. **Where and who.** Every attendance sheet (SCR-56, the lesson detail of SCR-57, the School Manager's SCR-52) has a
@@ -1121,8 +1158,8 @@ Boundaries that are easy to get wrong:
      - `OTHER` – anything else ("Gửi không thành công", with the server's technical message kept in the record for
        the System Admin).
      "Đã gửi" means the mail server **accepted** the email; a bounce that comes back later is not detected.
-  6. **Record.** One row per recipient per send, in a new table `attendance_emails` (proposed patch
-     `patch_v0.3_attendance_emails.sql`, to be written with the code and run by the lead): the attendance row, the
+  6. **Record.** One row per recipient per send, in a new table `attendance_emails` (patch
+     `patch_v0.3_attendance_emails.sql`, run on the shared DB 10/12/2026; in the schema file): the attendance row, the
      recipient account, the address used (copied at sending time; NULL when the account has no email), who sent it,
      when it was requested and when it was sent, the result (`PENDING`, `SENT`, `FAILED`, `NO_EMAIL`), the error kind
      and the technical message. Never deleted. On the sheet each student shows "Đã gửi email lúc HH:mm" for the latest
@@ -1147,7 +1184,7 @@ Boundaries that are easy to get wrong:
   import / lock / unlock, password reset, role change, setting change, grade unlock. Moderation (25/11/2026, §17): `CHAT_CONTEXT_VIEW` (the School Manager reads the
   messages around a reported one, with the reason given; 27/11/2026: `CHAT_FULL_VIEW` removed with the whole-chat
   view), `MODERATION_ITEM_VIEW` (one piece of hidden content), `MODERATION_UNHIDE`, `MESSAGE_REPORT_RESOLVE`,
-  `MODERATION_RULE_CHANGE`; attendance emails (10/12/2026, §12, UC-141): `ATTENDANCE_EMAIL_SEND`; their detail never holds content (the School Manager's own reason is not content). **The log is only kept in the
+  `MODERATION_RULE_CHANGE`; attendance emails (10/12/2026, §12, UC-141): `ATTENDANCE_EMAIL_SEND`; student leaving (§4, UC-140, in the code since 30/11/2026): `ENROLLMENT_DROP`, `ENROLLMENT_DROP_UNDO`; semester comments sent (§11, UC-144, 08/12/2026): `SEMESTER_COMMENTS_PUBLISH`; their detail never holds content (the School Manager's own reason is not content). **The log is only kept in the
   database – there is no screen to view it** (UC "View Activity Log" and its screen removed 01/11/2026 on the
   supervisor's advice).
 
@@ -1159,14 +1196,17 @@ Boundaries that are easy to get wrong:
   (reaction removed, §6), `class_event_viewers`,
   `teacher_subjects`, `user_roles`, `student_parents` (unlink), expired OTPs, `track_subjects` (a subject removed
   from a class type while the year has no grades, §4), `grade_components` (replaced while the structure has no
-  grades, §11, 17/11/2026).
+  grades, §11, 17/11/2026), `school_post_grade_targets` / `school_post_class_targets` (the audience of a school post
+  is replaced as a whole when it is edited, UC-61; join rows like `student_parents`; lead OK 07/11/2026, listed here
+  10/12/2026).
 - Status changes instead of deletes: accounts (`LOCKED`), enrollments (`TRANSFERRED` / `DROPPED`), group members
   (`left_at`), activity registrations (`CANCELLED`), activities (`CANCELLED`).
 
 ## 15. Open questions (do not decide them in code – ask)
 - Auto sign-out time after inactivity.
-- Final cloud storage provider for files; whether attachments get a `storage_key` and short-lived links for private
-  files (proposed, not confirmed).
+- (Settled, removed from the open questions 10/12/2026: files are kept in Supabase Storage – chosen 09/11/2026,
+  `database/README-storage.md` – with a `storage_key` per attachment and short-lived signed links for private files,
+  `patch_v0.3_attachment_storage.sql`.)
 
 ## 16. Lists and search (agreed 03/11/2026)
 - Search boxes on list screens match **"contains"**, ignoring case and Vietnamese accents ("bao" finds "Phạm Gia

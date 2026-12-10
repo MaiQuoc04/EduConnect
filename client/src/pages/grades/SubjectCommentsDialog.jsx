@@ -6,7 +6,7 @@ import { errorText } from '../../messages.js';
 import Dialog from '../admin/Dialog.jsx';
 import './aiComments.css';
 
-// SCR-44 Grade Entry › "Nhận xét môn học" (AI-assisted comments proposal, level 1): one comment per student for this
+// SCR-44 Grade Entry › "Nhận xét môn học" – UC-143 (AI-assisted comments, level 1): one comment per student for this
 // subject and semester. "Gợi ý" asks the server for a suggestion (AI, or the built-in template without AI), shown
 // apart until the teacher takes it; nothing is saved before "Lưu nhận xét".
 

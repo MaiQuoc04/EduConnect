@@ -3,7 +3,7 @@ import { listStudentSemesterComments } from '../../api/aiComments.js';
 import { formatDateTime } from './gradeFormat.js';
 import './aiComments.css';
 
-// SCR-47 student / parent view: the semester comments the homeroom teacher SENT (AI-assisted comments proposal,
+// SCR-47 student / parent view (UC-145): the semester comments the homeroom teacher SENT (AI-assisted comments,
 // 08/12/2026). Shows nothing while there is none. One card per semester, one column on phones.
 
 const PARTS = [

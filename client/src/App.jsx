@@ -544,7 +544,7 @@ export default function App() {
           ['grades/history', ['SCHOOL_MANAGER'], <GradeHistoryPage />], // SCR-68 UC-87
           ['grades/entry', ['TEACHER'], <GradeEntryPage />], // SCR-44 UC-83, UC-84, UC-85
           ['grades/results', ['SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'], <GradeResultsPage />], // SCR-47 UC-88
-          ['grades/semester-comments', ['TEACHER', 'SCHOOL_MANAGER'], <SemesterCommentsPage />], // SCR-47 › Nhận xét học kỳ (AI comments proposal)
+          ['grades/semester-comments', ['TEACHER', 'SCHOOL_MANAGER'], <SemesterCommentsPage />], // SCR-94 UC-144 Nhận xét học kỳ (AI-assisted comments)
           // SCR-48 Class Ranking removed 23/11/2026 (Circular 22 does not compare students): old links go to the results.
           ['grades/ranking', ['SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'], <Navigate to="/grades/results" replace />],
           ['grades/students/:studentId', ['SCHOOL_MANAGER', 'TEACHER'], <StudentResultsPage />], // SCR-47 UC-88

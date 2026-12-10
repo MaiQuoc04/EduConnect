@@ -1,6 +1,7 @@
--- patch_v0.3_ai_comments.sql – AI-assisted teacher comments (PROPOSAL, 08/12/2026, Khanh; see
--- AI_semester_comment_plan.md). NOT approved by the team lead yet: run it only on a throw-away local database
--- (scripts/dev-local-db.js), never on the shared Supabase database, until Quoc approves.
+-- patch_v0.3_ai_comments.sql – AI-assisted teacher comments (08/12/2026, Khanh; FE-11 UC-143..UC-145, business rules
+-- §11). Approved by the lead 08/12/2026; RUN on the shared DB 08/12/2026 by Khanh (checked read only by the lead the
+-- same day: the 4 tables exist). Only for a database created before: since 10/12/2026 the tables are also in
+-- educonnect_schema_v0.3.sql. (The planning note AI_semester_comment_plan.md is not in the repository.)
 --
 -- Level 1 – subject teacher: one comment per student (enrollment) × subject × semester, typed or suggested by AI.
 -- Level 2 – homeroom teacher: one semester comment per student (enrollment) × semester, generated for the whole class

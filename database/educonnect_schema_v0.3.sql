@@ -54,13 +54,13 @@
 --   system_settings, which only the System Admin edits. Existing database: run patch_v0.3_school_settings.sql (approved
 --   by the lead, run on the shared DB 21/11/2026).
 -- 24/11/2026: attendance.edit_deadline_time moved from system_settings to school_settings (the School Manager edits it,
---   no longer the System Admin). Existing database: run patch_v0.3_school_settings_attendance.sql (PROPOSED – waiting
---   for the lead's OK).
+--   no longer the System Admin). Existing database: run patch_v0.3_school_settings_attendance.sql (approved by the
+--   lead, run on the shared DB 27/11/2026).
 -- 25/11/2026: + moderation_rules, moderation_violations, message_reports (59 tables; automatic content check of comments
 --   and messages, docs/moderation-plan.md), + comments.hidden_at, + comment_reports.support_note and reason
 --   NEEDS_SUPPORT, settings moderation.enabled / moderation.context_window (6 since 27/11/2026). Existing database: run
---   patch_v0.3_moderation.sql, then seed_moderation_rules.sql (first rules) (written by Anh, PROPOSED – not run on the
---   shared DB yet).
+--   patch_v0.3_moderation.sql, then seed_moderation_rules.sql (first rules) (written by Anh, run on the shared DB
+--   27/11/2026, kept by the lead the same day).
 -- 26/11/2026: + attendances.auto_from_slot_id (FE-12: later periods of a session filled automatically from the saved
 --   one, business rules §12 point 3). Existing database: run patch_v0.3_attendance_auto.sql (approved by the lead, run
 --   on the shared DB 26/11/2026).
@@ -69,13 +69,24 @@
 --   Existing database: in patch_v0.3_moderation.sql (step 6, finds the old unnamed CHECK and replaces it).
 -- 10/12/2026: + attendance_emails (60 tables in this file; FE-12 UC-141: the person saving an attendance sheet emails
 --   chosen students and their parents, one row per recipient per send with its result), + activity_logs action
---   ATTENDANCE_EMAIL_SEND. Existing database: run patch_v0.3_attendance_emails.sql (PROPOSED – waiting for the lead's OK).
+--   ATTENDANCE_EMAIL_SEND. Existing database: run patch_v0.3_attendance_emails.sql (approved by the lead, run on the
+--   shared DB 10/12/2026).
+-- 10/12/2026: + subject_comments, ai_comment_jobs, student_semester_comments, comment_histories (64 tables; FE-11
+--   AI-assisted comments, merged 08/12/2026), + activity_logs action SEMESTER_COMMENTS_PUBLISH, notification target
+--   SEMESTER_COMMENT. Existing database: run patch_v0.3_ai_comments.sql (run on the shared DB 08/12/2026 by Khanh,
+--   checked by the lead). School Manager settings: the seed below now holds the keys the code reads since 26–27/11/2026
+--   (teaching.teacher_max_week, teaching.class_max_day, teaching.class_max_week, teaching.subject_max_week,
+--   class.warn_students, class.max_students); the old keys teaching.norm / homeroom_norm / max_over /
+--   max_periods_per_day are no longer read (a database created before keeps them, unused; the code falls back to its
+--   built-in defaults when a key is missing).
 -- How to run: Supabase > SQL Editor > paste the whole file > Run (on an empty database).
 -- Conventions:
 --   * Soft delete everywhere (deleted_at / deleted_by). Hard delete only for: post_likes (unlike),
 --     message_reactions (reaction removed), class_event_viewers, teacher_subjects, department_subjects, user_roles,
 --     student_parents (unlink), expired OTPs,
---     track_subjects (subject removed from a class type before the year has grades).
+--     track_subjects (subject removed from a class type before the year has grades), grade_components (replaced while
+--     the structure has no grades), timetable_slots without attendance (timetable range generated again),
+--     school_post_grade_targets / school_post_class_targets (audience replaced when a school post is edited).
 --   * Rules marked "code" are checked in the application, not in the DB.
 --   * Times are TIMESTAMPTZ; the database time zone is Asia/Ho_Chi_Minh, so NOW() and ::date follow Vietnam time.
 
@@ -979,6 +990,118 @@ CREATE TABLE grade_histories (
     CHECK ((old_result IS NULL OR old_result IN ('PASS', 'FAIL')) AND (new_result IS NULL OR new_result IN ('PASS', 'FAIL')))
 );
 
+-- AI-assisted teacher comments (08/12/2026, FE-11 UC-143..UC-145, built by Khanh, approved by the lead; business
+-- rules §11). Level 1 – subject teacher: one comment per enrollment × subject × semester (subject_comments). Level 2 –
+-- homeroom teacher: one semester comment per enrollment × semester (student_semester_comments), generated for the
+-- class by the server's in-process queue (ai_comment_jobs), edited, approved, then sent (notification type GRADE,
+-- target_type SEMESTER_COMMENT). Soft delete only; every content / status change goes to comment_histories.
+-- input_snapshot holds ONLY the pseudonymized data sent to the AI (no name, no code). patch_v0.3_ai_comments.sql
+CREATE TABLE subject_comments (
+  subject_comment_id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  enrollment_id   BIGINT NOT NULL,
+  subject_id      BIGINT NOT NULL,
+  semester_id     BIGINT NOT NULL,
+  content         TEXT NULL,                       -- what the teacher saved (≤ 500 characters, code)
+  ai_content      TEXT NULL,                       -- the latest suggestion (kept to measure how much teachers edit)
+  source          VARCHAR(10) NULL,                -- AI / TEMPLATE / MANUAL: where the saved text started from
+  prompt_version  INT NULL,
+  model           VARCHAR(60) NULL,
+  ai_requested_by BIGINT NULL,                     -- users.user_id of the last suggestion (rate limit)
+  ai_requested_at TIMESTAMPTZ NULL,
+  updated_by      BIGINT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMPTZ NULL,
+  deleted_at      TIMESTAMPTZ NULL,
+  FOREIGN KEY (enrollment_id)   REFERENCES class_enrollments(enrollment_id),
+  FOREIGN KEY (subject_id)      REFERENCES subjects(subject_id),
+  FOREIGN KEY (semester_id)     REFERENCES semesters(semester_id),
+  FOREIGN KEY (ai_requested_by) REFERENCES users(user_id),
+  FOREIGN KEY (updated_by)      REFERENCES users(user_id),
+  CONSTRAINT subject_comments_source_check CHECK (source IS NULL OR source IN ('AI','TEMPLATE','MANUAL'))
+);
+CREATE UNIQUE INDEX uq_subject_comments
+  ON subject_comments (enrollment_id, subject_id, semester_id) WHERE deleted_at IS NULL;
+CREATE INDEX ix_subject_comments_requests ON subject_comments (ai_requested_by, ai_requested_at);
+
+-- One "generate for the class" request of a homeroom teacher. At most one RUNNING job per class × semester.
+CREATE TABLE ai_comment_jobs (
+  job_id       BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  class_id     BIGINT NOT NULL,
+  semester_id  BIGINT NOT NULL,
+  requested_by BIGINT NOT NULL,                    -- users.user_id
+  status       VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+  total_count  INT NOT NULL,
+  done_count   INT NOT NULL DEFAULT 0,
+  failed_count INT NOT NULL DEFAULT 0,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at  TIMESTAMPTZ NULL,
+  FOREIGN KEY (class_id)     REFERENCES classes(class_id),
+  FOREIGN KEY (semester_id)  REFERENCES semesters(semester_id),
+  FOREIGN KEY (requested_by) REFERENCES users(user_id),
+  CONSTRAINT ai_comment_jobs_status_check CHECK (status IN ('RUNNING','DONE'))
+);
+CREATE UNIQUE INDEX uq_ai_comment_jobs_running
+  ON ai_comment_jobs (class_id, semester_id) WHERE status = 'RUNNING';
+
+CREATE TABLE student_semester_comments (
+  comment_id        BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  enrollment_id     BIGINT NOT NULL,
+  semester_id       BIGINT NOT NULL,
+  job_id            BIGINT NULL,
+  generation_status VARCHAR(10) NULL,              -- QUEUED / RUNNING / DONE / FAILED; NULL = written by hand
+  generation_error  VARCHAR(255) NULL,
+  ai_content        JSONB NULL,                    -- {"strengths","improvements","advice"} as generated
+  content           JSONB NULL,                    -- the homeroom teacher's version (same keys)
+  source            VARCHAR(10) NULL,              -- AI / TEMPLATE / MANUAL
+  status            VARCHAR(10) NOT NULL DEFAULT 'DRAFT',
+  input_snapshot    JSONB NULL,                    -- pseudonymized data the text was written from
+  input_hash        CHAR(64) NULL,                 -- sha256(snapshot + prompt version): "data changed since" check
+  prompt_version    INT NULL,
+  model             VARCHAR(60) NULL,
+  input_tokens      INT NULL,
+  output_tokens     INT NULL,
+  approved_by       BIGINT NULL,
+  approved_at       TIMESTAMPTZ NULL,
+  published_by      BIGINT NULL,
+  published_at      TIMESTAMPTZ NULL,
+  notification_id   BIGINT NULL,
+  updated_by        BIGINT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMPTZ NULL,
+  deleted_at        TIMESTAMPTZ NULL,
+  FOREIGN KEY (enrollment_id)   REFERENCES class_enrollments(enrollment_id),
+  FOREIGN KEY (semester_id)     REFERENCES semesters(semester_id),
+  FOREIGN KEY (job_id)          REFERENCES ai_comment_jobs(job_id),
+  FOREIGN KEY (approved_by)     REFERENCES users(user_id),
+  FOREIGN KEY (published_by)    REFERENCES users(user_id),
+  FOREIGN KEY (notification_id) REFERENCES notifications(notification_id),
+  FOREIGN KEY (updated_by)      REFERENCES users(user_id),
+  CONSTRAINT ssc_status_check CHECK (status IN ('DRAFT','APPROVED','PUBLISHED')),
+  CONSTRAINT ssc_source_check CHECK (source IS NULL OR source IN ('AI','TEMPLATE','MANUAL')),
+  CONSTRAINT ssc_generation_check CHECK (generation_status IS NULL OR generation_status IN ('QUEUED','RUNNING','DONE','FAILED'))
+);
+CREATE UNIQUE INDEX uq_student_semester_comments
+  ON student_semester_comments (enrollment_id, semester_id) WHERE deleted_at IS NULL;
+CREATE INDEX ix_ssc_queue ON student_semester_comments (comment_id) WHERE generation_status = 'QUEUED';
+CREATE INDEX ix_ssc_job ON student_semester_comments (job_id);
+
+-- Every change of a comment's content or status (like grade_histories). changed_by NULL = the server's AI worker.
+CREATE TABLE comment_histories (
+  history_id   BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  comment_kind VARCHAR(10) NOT NULL,               -- SUBJECT (subject_comment_id) / SEMESTER (comment_id)
+  comment_id   BIGINT NOT NULL,
+  action       VARCHAR(20) NOT NULL,               -- GENERATED / EDITED / APPROVED / PUBLISHED
+  old_content  JSONB NULL,
+  new_content  JSONB NULL,
+  old_status   VARCHAR(10) NULL,
+  new_status   VARCHAR(10) NULL,
+  changed_by   BIGINT NULL,
+  changed_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (changed_by) REFERENCES users(user_id),
+  CONSTRAINT comment_histories_kind_check CHECK (comment_kind IN ('SUBJECT','SEMESTER'))
+);
+CREATE INDEX ix_comment_histories ON comment_histories (comment_kind, comment_id);
+
 -- 13. SYSTEM ADMINISTRATION (7e–7h) --------------------------------------------
 
 -- Keys are loaded by SQL; SA edits values only.
@@ -1146,12 +1269,14 @@ INSERT INTO system_settings (setting_key, setting_value, description) VALUES
   ('moderation.enabled',        'true', 'Scan comments and messages when they are sent'),
   ('moderation.context_window', '6',    'Messages shown before and after a reported message');
 
--- School Manager settings (21/11/2026). Defaults = Thông tư 05/2025: 17 periods a week for a THPT teacher, 4 less for a
--- homeroom teacher.
+-- School Manager settings (UC-133, SCR-86). Keys and defaults = the built-in defaults of the code
+-- (schoolSettings.service.js GROUPS; replaced the teacher norms 26/11/2026, subject and class size added 27/11/2026).
 INSERT INTO school_settings (setting_key, setting_value, description) VALUES
-  ('teaching.norm',                '17', 'Weekly teaching norm of a teacher (periods)'),
-  ('teaching.homeroom_norm',       '13', 'Weekly teaching norm of a homeroom teacher (periods)'),
-  ('teaching.max_over',            '4',  'Most periods a week a teacher may teach over the norm'),
-  ('teaching.max_periods_per_day', '4',  'Most periods a teacher should teach in one day (automatic scheduling)'),
+  ('teaching.teacher_max_week', '25', 'Most periods a teacher teaches a week (1–25)'),
+  ('teaching.class_max_day',    '7',  'Most periods a class has a day (1–7)'),
+  ('teaching.class_max_week',   '38', 'Most periods a class has a week (1–42)'),
+  ('teaching.subject_max_week', '10', 'Most periods of one subject a week in a class type'),
+  ('class.warn_students',       '45', 'Recommended class size: above it only after a confirmation (10–60)'),
+  ('class.max_students',        '55', 'Hard cap of studying students in a class (10–60, not below the recommended size)'),
   -- moved from system_settings 24/11/2026 (patch_v0.3_school_settings_attendance.sql): the School Manager edits it
   ('attendance.edit_deadline_time', '23:59', 'Subject teacher can edit attendance until this time on the same day (HH:MM)');

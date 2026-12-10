@@ -16,8 +16,8 @@ import { subjectComment } from './generate.js';
 import { subjectPayload } from './payload.js';
 import { PROMPT_VERSION } from './prompts.js';
 
-// AI-assisted comments, level 1 – the subject teacher's comment per student (SCR-44 Grade Entry; proposal, plan §4
-// endpoints 1–2; UC number to be given by the lead). Who: the teacher with a current assignment for the class +
+// AI-assisted comments, level 1 – the subject teacher's comment per student (SCR-44 Grade Entry; UC-143,
+// business-rules §11). Who: the teacher with a current assignment for the class +
 // subject (same rule as entering grades, grades.scope.isAssigned); the class's teachers and the School Manager may read.
 // A finalized grade book's comments are read only, like its scores. Suggestions are never saved as the comment:
 // the teacher takes, edits and saves them.
