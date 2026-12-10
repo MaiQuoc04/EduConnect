@@ -1,10 +1,10 @@
-// Unit tests of readAccountInput (UC-95 field rules). R5.1 Unit Test, sheet `admin`, UTC001–UTC024.
-// No database is used; the helper only keeps config/env.js away from .env.
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import '../../testing/localDb.js';
+// Report 5.1, sheet "admin" (FE-13, LinhNM): readAccountInput() – accounts.service.js, UTC001..UTC024 (UC-95 field rules).
+// Pure function: no database is used; localDb.js is imported only to keep config/env.js away from .env.
+// Moved from src/modules/admin/accounts.input.test.js (node:test): same cases, Vitest syntax.
+import { describe, expect, test } from 'vitest';
+import '../../../helpers/localDb.js'; // ALWAYS first (environment only)
 
-const { readAccountInput } = await import('./accounts.service.js');
+const { readAccountInput } = await import('@src/modules/admin/accounts.service.js');
 
 const read = (body) => readAccountInput(body);
 const manager = (extra) => ({ fullName: 'An', roles: ['SCHOOL_MANAGER'], ...extra });
@@ -14,31 +14,33 @@ const teacher = (extra) => ({ fullName: 'An', roles: ['TEACHER'], teacher: { tea
 const email = (length) => `${'a'.repeat(length - '@x.vn'.length)}@x.vn`;
 
 const refused = (id, title, body, errors) =>
-  it(`${id} ${title}`, () => assert.deepEqual(read(body).errors, errors));
+  test(`${id} ${title}`, () => {
+    expect(read(body).errors).toEqual(errors);
+  });
 
-describe('readAccountInput', () => {
-  it('UTC001 student: trims the name and upper-cases the code', () => {
+describe('readAccountInput() – accounts.service.js', () => {
+  test('UTC001 student: trims the name and upper-cases the code', () => {
     const { input, errors } = read({
       fullName: '  Nguyễn   Văn An ',
       roles: ['STUDENT'],
       student: { studentCode: 'hs000123', dob: '2010-09-05', gender: 'MALE' },
     });
-    assert.deepEqual(errors, {});
-    assert.equal(input.fullName, 'Nguyễn Văn An');
-    assert.equal(input.student.studentCode, 'HS000123');
+    expect(errors).toEqual({});
+    expect(input.fullName).toBe('Nguyễn Văn An');
+    expect(input.student.studentCode).toBe('HS000123');
   });
 
-  it('UTC002 teacher: removes spaces in the code', () => {
+  test('UTC002 teacher: removes spaces in the code', () => {
     const { input, errors } = read({
       fullName: 'Trần Thị Bình',
       roles: ['TEACHER'],
       teacher: { teacherCode: 'gv 000042', department: 'Tổ Toán – Khoa học tự nhiên' },
     });
-    assert.deepEqual(errors, {});
-    assert.equal(input.teacher.teacherCode, 'GV000042');
+    expect(errors).toEqual({});
+    expect(input.teacher.teacherCode).toBe('GV000042');
   });
 
-  it('UTC003 parent: normalizes email and phone', () => {
+  test('UTC003 parent: normalizes email and phone', () => {
     const { input, errors } = read({
       fullName: 'Lê Văn Cường',
       roles: ['PARENT'],
@@ -46,42 +48,45 @@ describe('readAccountInput', () => {
       phone: '+84 905 123 456',
       parent: { occupation: 'Kỹ sư' },
     });
-    assert.deepEqual(errors, {});
-    assert.equal(input.email, 'ph.cuong@mail.com');
-    assert.equal(input.phone, '0905123456');
+    expect(errors).toEqual({});
+    expect(input.email).toBe('ph.cuong@mail.com');
+    expect(input.phone).toBe('0905123456');
   });
 
-  it('UTC004 combinable roles, duplicate removed', () => {
+  test('UTC004 combinable roles, duplicate removed', () => {
     const { input, errors } = read({
       fullName: 'An',
       roles: ['TEACHER', 'PARENT', 'TEACHER'],
       phone: '0905123456',
       teacher: { teacherCode: 'GV000001' },
     });
-    assert.deepEqual(errors, {});
-    assert.deepEqual(input.roles, ['TEACHER', 'PARENT']);
+    expect(errors).toEqual({});
+    expect(input.roles).toEqual(['TEACHER', 'PARENT']);
   });
 
-  it('UTC005 full name of 150 characters', () => assert.deepEqual(read(manager({ fullName: 'a'.repeat(150) })).errors, {}));
-  it('full name: Vietnamese, ethnic and hyphenated names are accepted', () => {
+  test('UTC005 full name of 150 characters', () => {
+    expect(read(manager({ fullName: 'a'.repeat(150) })).errors).toEqual({});
+  });
+  test('full name: Vietnamese, ethnic and hyphenated names are accepted', () => {
     for (const fullName of ['Nguyễn Thế Anh', "Ksor H'Bơr", 'Lê Hoàng-Nam', 'An', 'Lê Ý', 'Y Bhim Niê', 'Nguyễn'.normalize('NFD')]) {
-      assert.deepEqual(read(manager({ fullName })).errors, {}, fullName);
+      expect(read(manager({ fullName })).errors, fullName).toEqual({});
     }
   });
-  it('full name: digits, other signs and fewer than 2 letters are refused', () => {
+  test('full name: digits, other signs and fewer than 2 letters are refused', () => {
     for (const fullName of ['123', 'Nam123', '!!!', 'An@', 'An 😀', 'A', "-'.", 'An_Binh']) {
-      assert.deepEqual(read(manager({ fullName })).errors, { fullName: 'INVALID' }, fullName);
+      expect(read(manager({ fullName })).errors, fullName).toEqual({ fullName: 'INVALID' });
     }
   });
-  it('full name: an unchanged older name is kept, a changed one is checked', () => {
+  test('full name: an unchanged older name is kept, a changed one is checked', () => {
     const edit = (fullName) => readAccountInput(manager({ fullName }), { keep: { fullName: 'Học Sinh Thử 3' } }).errors;
-    assert.deepEqual(edit('Học Sinh Thử 3'), {});
-    assert.deepEqual(edit('Học Sinh Thử 4'), { fullName: 'INVALID' });
+    expect(edit('Học Sinh Thử 3')).toEqual({});
+    expect(edit('Học Sinh Thử 4')).toEqual({ fullName: 'INVALID' });
   });
 
   refused('UTC006', 'full name of 151 characters', manager({ fullName: 'a'.repeat(151) }), { fullName: 'TOO_LONG' });
-  it('UTC007 address of 500 and email of 149 characters', () =>
-    assert.deepEqual(read(manager({ address: 'x'.repeat(500), email: email(149) })).errors, {}));
+  test('UTC007 address of 500 and email of 149 characters', () => {
+    expect(read(manager({ address: 'x'.repeat(500), email: email(149) })).errors).toEqual({});
+  });
   refused('UTC008', 'address of 501 characters', manager({ address: 'x'.repeat(501) }), { address: 'TOO_LONG' });
   refused(
     'UTC009',
