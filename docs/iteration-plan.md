@@ -29,8 +29,13 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
-- **UC-142 important notifications by email – built in the working tree, for `feature/fe-09-notifications`
-  (10/12/2026, lead decision, Quoc):** the
+- **FE-09 UC-142 merged into `develop` (10/12/2026, lead, merge commit `7caba28`):** `feature/fe-09-notifications`
+  (Quoc, 1 commit `1cf8035`; no conflicts with `develop` after PR #40). On `7caba28`: server `npm test` 203/203 pass
+  without the local DB (the DB suites skip); the server routes and both reminder jobs load. Not started against the
+  shared DB on purpose: the hourly reminder job now sends real emails to the students and parents there. No client
+  change, no schema change. Details below.
+- **UC-142 important notifications by email (10/12/2026, lead decision, Quoc, branch `feature/fe-09-notifications`,
+  merged `7caba28`):** the
   class event reminder and the four extracurricular notifications (new, deadline close, changed, cancelled) are also
   emailed, automatically, to their STUDENT / PARENT recipients with an email (one per person per notification). Not
   emailed: attendance (UC-141), the semester comment, everything else. Deliberately minimal (close to the defence): no
@@ -51,9 +56,19 @@ reactions, attachments) is merged into one place after both are on `develop`.
     UC-141 ones: 25/25. Full `npm test` not run (no test imports the changed modules). Note: importing
     `notifications.jobs.js` alone hits the old FEED_COLUMNS import cycle (same on the committed code); the server
     start order is fine.
-  - Owed: commit on `feature/fe-09-notifications` (first brought up to `develop`), merge, R3/R4 rows (UC-142).
+  - Owed: R3/R4 rows (UC-142).
   - Note: the class event reminder is sent once per event (`reminded_at`), within 24 h before it starts; "Hôm nay" /
     "Ngày mai" is only its label, so one email per event.
+
+- **FE-02 / FE-08 Report 5.1 unit tests merged into `develop` (10/12/2026, PR #40 `1da7645`, Anh, branch
+  `feature/fe-02-enrollment-drop`, 2 commits `273efc0`, `af6364e`; tests and docs only – nothing in `src/` or
+  `scripts/` changed, no DB change):** ten new test files for the 112 test cases of Report 5.1, each `it()` named with
+  its UTC id – students `transferStudent` (UTC001-013), `promoteStudents` (UTC014-024), `linkParent` (UTC025-033);
+  schoolposts `createSchoolPost` / `resolveAudience` (UTC001-016); uploads `confirmUpload` (UTC001-014); moderation
+  report / rule / violation functions (UTC001-040); utils `vietnameseNameOrder` (UTC024-032). They use
+  `src/testing/localDb.js` (one rolled-back transaction per test on the dev-local-db database), so without the local DB
+  they skip. Anh's run: 393/393 with `node --test --test-concurrency=1`. New docs: `docs/testcases-5.1-phan-cua-Anh.md`
+  (the 170 rows of the five sheets, exported from Report 5.1) and `docs/PROMPTS-test-5.1.md` (prompt playbook).
 
 - **FE-12 attendance email merged into `develop` (10/12/2026, lead, merge commit `6581ee9`):**
   `feature/fe-12-attendance` (Quoc, 2 commits `8900c4c` server + schema patch + docs, `2eb2aa5` client; no
