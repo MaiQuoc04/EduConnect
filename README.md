@@ -15,7 +15,7 @@ educonnect/
 Claude Code tự đọc `CLAUDE.md` ở thư mục gốc. Khi giao việc, nêu rõ mã UC, ví dụ: *"Làm UC-07 View Student List (FE-02) theo docs/business-rules.md và docs/permissions.md"*. Nghiệp vụ mới chốt thì sửa `docs/business-rules.md` trước, rồi mới bảo agent code.
 
 ## 1. Cài lần đầu
-Cần Node.js 20 trở lên (`node -v`).
+Cần Node.js 20.19 trở lên (`node -v`).
 
 ```bash
 cd server
@@ -37,6 +37,9 @@ Mở 2 cửa sổ terminal:
 cd server && npm run dev     # API, tự khởi động lại khi sửa code (node --watch)
 cd client && npm run dev     # Web, mở http://localhost:5173
 ```
+
+**Unit test (Vitest):** đọc [`docs/testing-guide.md`](docs/testing-guide.md) trước khi viết test, nhất là mục
+"Việc cần làm sau khi pull". Test mới nằm trong `server/tests/unit/` (đuôi `.spec.js`); chạy `npm test` trong `server/`.
 
 ## 3. Tài khoản đầu tiên
 DB chung đã có dữ liệu mẫu (`educonnect_seed_small_v0.3.sql`): 3 tài khoản mỗi vai trò (kể cả System Admin), 2 lớp, mật khẩu chung `Educonnect@2026`. Danh sách tài khoản ở đầu file seed.

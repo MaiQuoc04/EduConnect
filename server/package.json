@@ -7,13 +7,19 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test",
+    "test": "node --test && vitest run",
+    "test:legacy": "node --test",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest run --coverage",
+    "test:report": "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml",
     "db:check": "node scripts/check-db.js",
     "seed:admin": "node scripts/seed-admin.js",
     "seed:generate:small": "node scripts/generate-seed-small.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -29,5 +35,11 @@
     "nodemailer": "^10.1.7",
     "pg": "^8.23.1",
     "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/ui": "4.1.12",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }
