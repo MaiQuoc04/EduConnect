@@ -1,29 +1,42 @@
-// Unit tests of unhideViolation() (POST /moderation/violations/:id/unhide, moderation phase 6, FE-08, business-rules
-// §17): the School Manager shows again a comment / message the automatic check hid by mistake, AnhNT 10/12/2026.
-// Test cases: docs/testcases-5.1-phan-cua-Anh.md, sheet moderation, "unhideViolation()", UTC021..UTC025 (one it() per
-// row, named by its UTC code). Needs the local test database (src/testing/localDb.js, node scripts/dev-local-db.js).
+// Report 5.1, sheet "moderation" (FE-08, AnhNT): unhideViolation() – violations.service.js, UTC021..UTC025.
+// POST /moderation/violations/:id/unhide, moderation phase 6, business-rules §17: the School Manager shows again a
+// comment / message the automatic check hid by mistake. Needs the local test database with the full sample data
+// (node scripts/dev-local-db.js --full); every test is rolled back.
+// Converted from src/modules/moderation/violations.service.test.js (node:test, small seed) on 11/12/2026: same 5
+// cases, same expected results (docs/testing-guide.md, sections 5-7, 10 and 11).
 //
-// Data used: the seed has no moderation rule, no hidden content and no violation, so every test inserts its own:
-// one moderation rule (for the rule_ids of an AUTO violation), then a comment of baopg on the school post [SP2]
-// (whole school) or a message of baopg in the STUDENT group of 10A1 2026-2027, hidden, with its violation.
-// binhnv (School Manager) decides. Every test moves 2026-2027 around CURRENT_DATE.
+// Seed-full data (small seed -> seed-full):
+//   binhnv  -> sm.binhnv        School Manager, the one who decides.
+//   baopg   -> hoatahs000422    Trần Ánh Hoa (HS000422), student of 10A1 2026-2027 STUDYING, has an email, no phone,
+//                               member of the STUDENT group of that class - the same traits baopg had. Chosen over
+//                               tientdhs000421 (the account the guide's table 11.2 suggests) on purpose: that one
+//                               ALREADY has one ACTIVE moderation_violations row in seed-full, which would break the
+//                               UTC021 assertion that the author has no ACTIVE violation left. hoatahs000422 has none.
+//   [SP2]   -> the first school post everyone can see (target_roles IS NULL), looked up by that trait, not by title.
+//   10A1 2026-2027 STUDENT group: looked up by class name + group_type, as before. In seed-full it holds 38 active
+//                               members, so UTC022 reads the member list from the database instead of fixing a number.
+// Seed-full has no hidden content and no violation of this author, so every test still inserts its own: one
+// moderation rule (for the rule_ids of an AUTO violation), then a comment of hoatahs000422 on that school post, or a
+// message of hoatahs000422 in the STUDENT group, hidden, with its violation. Every test moves 2026-2027 around
+// CURRENT_DATE, as the old file did.
 //
 // Real-time events ("message:restored"): emitToUsers does nothing before the socket server starts. The test starts it
 // with initSockets() on an http.Server that never listens (no port is opened) and replaces io.to with a recorder
-// (mock.method), so the events sent are checked without any network.
+// (vi.spyOn), so the events sent are checked without any network.
 // The author is told after COMMIT without being awaited (notifyContentRestored): tests that show content again wait for
 // that notification before they end, so no late query runs in the next test.
-import assert from 'node:assert/strict';
 import http from 'node:http';
-import { after, afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { actorOf, appError, lastLog, rollbackEachTest, skipReason, userId, value } from '../../testing/localDb.js';
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { actorOf, lastLog, rollbackEachTest, skipReason, userId, value } from '../../../helpers/localDb.js'; // ALWAYS first
 
 // students.service.js first: avoids the import cycle of utils/moderationNotify.js (FEED_COLUMNS, see
-// moderation.service.test.js and schoolposts.test.js).
-await import('../students/students.service.js');
-const { unhideViolation } = await import('./violations.service.js');
-const { initSockets } = await import('../../sockets/index.js');
-const { pool } = await import('../../config/db.js');
+// moderation.service.spec.js and schoolposts.spec.js).
+await import('@src/modules/students/students.service.js');
+const { unhideViolation } = await import('@src/modules/moderation/violations.service.js');
+const { initSockets } = await import('@src/sockets/index.js');
+const { pool } = await import('@src/config/db.js');
+
+const AUTHOR = 'hoatahs000422';
 
 const classIdOf = (className, yearName) =>
   value(
@@ -33,6 +46,9 @@ const classIdOf = (className, yearName) =>
   );
 const groupIdOf = (classId, type) =>
   value('SELECT group_id FROM groups WHERE class_id = $1 AND group_type = $2 AND deleted_at IS NULL', [classId, type]);
+// The whole-school post of the seed-full feed, by its trait: everyone can see it (target_roles IS NULL).
+const wholeSchoolPostId = () =>
+  value('SELECT school_post_id FROM school_posts WHERE target_roles IS NULL ORDER BY school_post_id LIMIT 1');
 
 async function openCurrentYear() {
   // Both rows are locked first, in school_year_id order, then changed in one statement: test files running in parallel
@@ -51,47 +67,48 @@ async function openCurrentYear() {
 
 // The socket server, never listening; io.to is replaced by a recorder in each test.
 const io = initSockets(http.createServer());
-after(() => io.close());
+afterAll(() => io.close());
 
-describe('unhideViolation', { skip: skipReason }, () => {
-  rollbackEachTest({ beforeEach, afterEach, after });
+describe.skipIf(skipReason)('unhideViolation() – violations.service.js', () => {
+  rollbackEachTest();
 
   let manager;
-  let bao;
+  let author;
   let studentGroup;
+  let postId;
   let ruleId;
   let events; // [{ rooms, event, payload }] sent through emitToUsers
   beforeEach(async () => {
-    manager = await actorOf('binhnv', 'SCHOOL_MANAGER');
-    bao = await userId('baopg');
+    manager = await actorOf('sm.binhnv', 'SCHOOL_MANAGER');
+    author = await userId(AUTHOR);
     studentGroup = await groupIdOf(await classIdOf('10A1', '2026-2027'), 'STUDENT');
+    postId = await wholeSchoolPostId();
     ruleId = await value(
       `INSERT INTO moderation_rules (pattern, match_type, accent_insensitive, category, created_by)
        VALUES ('từ thử', 'WORD', FALSE, 'INAPPROPRIATE_LANGUAGE', $1) RETURNING rule_id`,
       [manager.userId],
     );
     events = [];
-    mock.method(io, 'to', (rooms) => ({ emit: (event, payload) => events.push({ rooms, event, payload }) }));
+    vi.spyOn(io, 'to').mockImplementation((rooms) => ({ emit: (event, payload) => events.push({ rooms, event, payload }) }));
   });
-  afterEach(() => mock.restoreAll());
+  afterEach(() => vi.restoreAllMocks());
 
-  // A comment of baopg on [SP2] hidden by the automatic check, with its violation.
+  // A comment of the author on the whole-school post, hidden by the automatic check, with its violation.
   async function hiddenComment(source = 'AUTO') {
     const commentId = await value(
       `INSERT INTO comments (school_post_id, author_id, content, created_at, hidden_at)
-       SELECT school_post_id, $1, 'Bình luận bị ẩn nhầm', NOW(), NOW() FROM school_posts WHERE title LIKE '[SP2]%'
-       RETURNING comment_id`,
-      [bao],
+       VALUES ($1, $2, 'Bình luận bị ẩn nhầm', NOW(), NOW()) RETURNING comment_id`,
+      [postId, author],
     );
     const violationId = await violation({ contentType: 'SCHOOL_COMMENT', commentId, source });
     return { commentId, violationId };
   }
-  // A message of baopg hidden by the automatic check (deleted_for_everyone_by NULL), optionally recalled by baopg.
+  // A message of the author hidden by the automatic check (deleted_for_everyone_by NULL), optionally recalled by them.
   async function hiddenMessage({ recalledBy = null } = {}) {
     const messageId = await value(
       `INSERT INTO messages (group_id, sender_id, content, sent_at, deleted_for_everyone_at, deleted_for_everyone_by)
        VALUES ($1, $2, 'Tin nhắn bị ẩn nhầm', NOW(), NOW(), $3) RETURNING message_id`,
-      [studentGroup, bao, recalledBy],
+      [studentGroup, author, recalledBy],
     );
     const violationId = await violation({ contentType: 'MESSAGE', messageId, source: 'AUTO' });
     return { messageId, violationId };
@@ -101,7 +118,7 @@ describe('unhideViolation', { skip: skipReason }, () => {
       `INSERT INTO moderation_violations (content_type, comment_id, message_id, author_id, source, category, rule_ids)
        VALUES ($1, $2, $3, $4, $5, 'INAPPROPRIATE_LANGUAGE', CASE WHEN $5::varchar = 'AUTO' THEN $6::bigint[] END)
        RETURNING violation_id`,
-      [contentType, commentId, messageId, bao, source, [ruleId]],
+      [contentType, commentId, messageId, author, source, [ruleId]],
     );
   const violationRow = async (id) =>
     (await pool.query(
@@ -113,7 +130,7 @@ describe('unhideViolation', { skip: skipReason }, () => {
   // The author's "shown again" notification is written after COMMIT without being awaited: wait for it (~2 s at most).
   async function authorNotified(before) {
     for (let i = 0; i < 200; i += 1) {
-      const n = await notificationsOf(bao);
+      const n = await notificationsOf(author);
       if (n > before) {
         await new Promise((resolve) => setTimeout(resolve, 20));
         return n - before;
@@ -123,37 +140,38 @@ describe('unhideViolation', { skip: skipReason }, () => {
     return 0;
   }
 
-  it('UTC021 show again a comment hidden by the automatic check', async () => {
+  test('UTC021 show again a comment hidden by the automatic check', async () => {
     await openCurrentYear();
     const { commentId, violationId } = await hiddenComment();
     const reason = 'Máy nhận nhầm, câu này không vi phạm';
-    const notified = await notificationsOf(bao);
+    const notified = await notificationsOf(author);
 
     const result = await unhideViolation(manager, violationId, { reason });
     const told = await authorNotified(notified); // first, so a failed assert below leaves no late query behind
 
-    assert.deepEqual(result, { violationId, status: 'UNHIDDEN', contentShown: true });
-    assert.equal(await value('SELECT hidden_at FROM comments WHERE comment_id = $1', [commentId]), null);
+    expect(result).toEqual({ violationId, status: 'UNHIDDEN', contentShown: true });
+    expect(await value('SELECT hidden_at FROM comments WHERE comment_id = $1', [commentId])).toBe(null);
     // Keeps its category and rule_ids; gets who, when and why. rule_ids is BIGINT[]: config/db.js parses a single
     // BIGINT as a number but not an array of them, so the ids come back as strings.
-    assert.deepEqual(await violationRow(violationId), {
+    expect(await violationRow(violationId)).toEqual({
       source: 'AUTO', category: 'INAPPROPRIATE_LANGUAGE', rule_ids: [String(ruleId)], status: 'UNHIDDEN',
       unhidden_by: manager.userId, unhiddenAtSet: true, unhide_reason: reason,
     });
-    // It stops counting as a violation (the statistics count ACTIVE rows only).
-    assert.equal(await value(`SELECT COUNT(*) FROM moderation_violations WHERE author_id = $1 AND status = 'ACTIVE'`, [bao]), 0);
-    assert.deepEqual(await lastLog('MODERATION_UNHIDE'), {
+    // It stops counting as a violation (the statistics count ACTIVE rows only). hoatahs000422 has no other violation
+    // in seed-full, so the author's ACTIVE total is back to zero.
+    expect(await value(`SELECT COUNT(*) FROM moderation_violations WHERE author_id = $1 AND status = 'ACTIVE'`, [author])).toBe(0);
+    expect(await lastLog('MODERATION_UNHIDE')).toEqual({
       user_id: manager.userId, target_type: 'MODERATION_VIOLATION', detail: { violationId, reason },
     });
-    assert.equal(told, 1);
-    assert.deepEqual(events, []); // a comment sends no real-time event
+    expect(told).toBe(1);
+    expect(events).toEqual([]); // a comment sends no real-time event
   });
 
-  it('UTC022 show again a message hidden by the automatic check', async () => {
+  test('UTC022 show again a message hidden by the automatic check', async () => {
     await openCurrentYear();
     const { messageId, violationId } = await hiddenMessage();
     const reason = 'Máy nhận nhầm';
-    const notified = await notificationsOf(bao);
+    const notified = await notificationsOf(author);
     const members = (await pool.query(
       'SELECT user_id FROM group_members WHERE group_id = $1 AND left_at IS NULL ORDER BY user_id',
       [studentGroup],
@@ -162,51 +180,49 @@ describe('unhideViolation', { skip: skipReason }, () => {
     const result = await unhideViolation(manager, violationId, { reason });
     const told = await authorNotified(notified);
 
-    assert.deepEqual(result, { violationId, status: 'UNHIDDEN', contentShown: true });
-    assert.equal(await value('SELECT deleted_for_everyone_at FROM messages WHERE message_id = $1', [messageId]), null);
-    assert.equal((await violationRow(violationId)).status, 'UNHIDDEN');
-    assert.deepEqual(await lastLog('MODERATION_UNHIDE'), {
+    expect(result).toEqual({ violationId, status: 'UNHIDDEN', contentShown: true });
+    expect(await value('SELECT deleted_for_everyone_at FROM messages WHERE message_id = $1', [messageId])).toBe(null);
+    expect((await violationRow(violationId)).status).toBe('UNHIDDEN');
+    expect(await lastLog('MODERATION_UNHIDE')).toEqual({
       user_id: manager.userId, target_type: 'MODERATION_VIOLATION', detail: { violationId, reason },
     });
-    assert.equal(told, 1);
+    expect(told).toBe(1);
     // The active members of the chat get "message:restored" { groupId, messageId }.
-    assert.deepEqual(
-      events.map((e) => ({ ...e, rooms: [...e.rooms].sort() })),
+    expect(events.map((e) => ({ ...e, rooms: [...e.rooms].sort() }))).toEqual(
       [{ rooms: [...members].sort(), event: 'message:restored', payload: { groupId: studentGroup, messageId } }],
     );
   });
 
-  it('UTC023 a hidden message its sender then recalled stays hidden', async () => {
+  test('UTC023 a hidden message its sender then recalled stays hidden', async () => {
     await openCurrentYear();
-    const { messageId, violationId } = await hiddenMessage({ recalledBy: bao });
+    const { messageId, violationId } = await hiddenMessage({ recalledBy: author });
     const reason = 'Xem lại thì không vi phạm';
     const before = (await pool.query(
       'SELECT deleted_for_everyone_at, deleted_for_everyone_by FROM messages WHERE message_id = $1',
       [messageId],
     )).rows[0];
-    const notified = await notificationsOf(bao);
+    const notified = await notificationsOf(author);
 
     const result = await unhideViolation(manager, violationId, { reason });
 
-    assert.deepEqual(result, { violationId, status: 'UNHIDDEN', contentShown: false });
-    assert.deepEqual(
+    expect(result).toEqual({ violationId, status: 'UNHIDDEN', contentShown: false });
+    expect(
       (await pool.query(
         'SELECT deleted_for_everyone_at, deleted_for_everyone_by FROM messages WHERE message_id = $1',
         [messageId],
       )).rows[0],
-      before,
-    );
-    assert.equal((await violationRow(violationId)).status, 'UNHIDDEN');
-    assert.deepEqual(await lastLog('MODERATION_UNHIDE'), {
+    ).toEqual(before);
+    expect((await violationRow(violationId)).status).toBe('UNHIDDEN');
+    expect(await lastLog('MODERATION_UNHIDE')).toEqual({
       user_id: manager.userId, target_type: 'MODERATION_VIOLATION', detail: { violationId, reason },
     });
     // No "message:restored", and the author is not told.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(events, []);
-    assert.equal(await notificationsOf(bao), notified);
+    expect(events).toEqual([]);
+    expect(await notificationsOf(author)).toBe(notified);
   });
 
-  it('UTC024 a violation decided on a report', async () => {
+  test('UTC024 a violation decided on a report', async () => {
     await openCurrentYear();
     const { commentId, violationId } = await hiddenComment('REPORT');
     const before = {
@@ -215,30 +231,28 @@ describe('unhideViolation', { skip: skipReason }, () => {
       logs: await value(`SELECT COUNT(*) FROM activity_logs WHERE action = 'MODERATION_UNHIDE'`),
     };
 
-    await assert.rejects(
-      unhideViolation(manager, violationId, { reason: 'Gỡ ẩn giúp em' }),
-      appError(409, 'MSG_VIOLATION_NOT_UNHIDABLE'),
-    );
+    await expect(unhideViolation(manager, violationId, { reason: 'Gỡ ẩn giúp em' }))
+      .rejects.toMatchObject({ status: 409, code: 'MSG_VIOLATION_NOT_UNHIDABLE' });
 
-    assert.deepEqual({
+    expect({
       violation: await violationRow(violationId),
       hiddenAt: await value('SELECT hidden_at FROM comments WHERE comment_id = $1', [commentId]),
       logs: await value(`SELECT COUNT(*) FROM activity_logs WHERE action = 'MODERATION_UNHIDE'`),
-    }, before);
-    assert.equal(before.violation.status, 'ACTIVE');
+    }).toEqual(before);
+    expect(before.violation.status).toBe('ACTIVE');
   });
 
-  it('UTC025 a reason of spaces only', async () => {
+  test('UTC025 a reason of spaces only', async () => {
     await openCurrentYear();
     const { violationId } = await hiddenComment();
     const before = await violationRow(violationId);
 
-    await assert.rejects(
-      unhideViolation(manager, violationId, { reason: '   ' }),
-      appError(400, 'MSG_UNHIDE_REASON_REQUIRED', { field: 'reason' }),
-    );
+    // details is checked for equality, not a partial match, as appError(400, code, details) did.
+    const err = await unhideViolation(manager, violationId, { reason: '   ' }).catch((e) => e);
+    expect(err).toMatchObject({ status: 400, code: 'MSG_UNHIDE_REASON_REQUIRED' });
+    expect(err.details).toEqual({ field: 'reason' });
 
-    assert.deepEqual(await violationRow(violationId), before);
-    assert.equal(before.status, 'ACTIVE');
+    expect(await violationRow(violationId)).toEqual(before);
+    expect(before.status).toBe('ACTIVE');
   });
 });
