@@ -1,4 +1,4 @@
-// Report 5.1, sheet "utils" (shared, LinhNM): planUsernames() – username.js, UTC024..UTC035 (business-rules §3).
+// Report 5.1, sheet "utils" (shared, LinhNM): planUsernames() – username.js, UTC033..UTC044 (business-rules §3).
 // Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Seed data: seed-full (same as the shared DB since 30/11/2026); the stems used here are free in it, each case
 // inserts the usernames it needs taken.
@@ -24,15 +24,15 @@ describe.skipIf(skipReason)('planUsernames() – username.js', () => {
       [usernames],
     );
 
-  test('UTC024 student: name + student code', async () => {
+  test('UTC033 student: name + student code', async () => {
     expect(await plan([studentAccount])).toEqual(['khainths0123']);
   });
 
-  test('UTC025 teacher: name + teacher code', async () => {
+  test('UTC034 teacher: name + teacher code', async () => {
     expect(await plan([account(['TEACHER'], { teacher: { teacherCode: 'GV0042' } })])).toEqual(['khaintgv0042']);
   });
 
-  test('UTC026 prefixes of School Manager, Parent, System Admin', async () => {
+  test('UTC035 prefixes of School Manager, Parent, System Admin', async () => {
     const names = await plan([
       account(['SCHOOL_MANAGER']),
       account(['PARENT'], {}, 'Trần Văn Bình'),
@@ -41,45 +41,45 @@ describe.skipIf(skipReason)('planUsernames() – username.js', () => {
     expect(names).toEqual(['sm.khaint', 'ph.binhtv', 'sa.hoal']);
   });
 
-  test('UTC027 several roles: the Teacher format wins', async () => {
+  test('UTC036 several roles: the Teacher format wins', async () => {
     const names = await plan([account(['TEACHER', 'PARENT', 'SCHOOL_MANAGER'], { teacher: { teacherCode: 'GV0042' } })]);
     expect(names).toEqual(['khaintgv0042']);
   });
 
-  test('UTC028 same stem twice in one list', async () => {
+  test('UTC037 same stem twice in one list', async () => {
     expect(await plan([parentAccount, account(['PARENT'], {}, 'Ngô Thị Khải')])).toEqual(['ph.khaint', 'ph.khaint1']);
   });
 
-  test('UTC029 takes the next free number', async () => {
+  test('UTC038 takes the next free number', async () => {
     await take('ph.khaint', 'ph.khaint1');
     expect(await plan([parentAccount])).toEqual(['ph.khaint2']);
   });
 
-  test('UTC030 numbers a taken student username', async () => {
+  test('UTC039 numbers a taken student username', async () => {
     await take('khainths0123');
     expect(await plan([studentAccount])).toEqual(['khainths01231']);
   });
 
-  test('UTC031 only stem + digits counts as taken', async () => {
+  test('UTC040 only stem + digits counts as taken', async () => {
     await take('ph.khaintx', 'phxkhaint', 'ph.khaint.1');
     expect(await plan([parentAccount])).toEqual(['ph.khaint']);
   });
 
-  test('UTC032 removes accents and đ', async () => {
+  test('UTC041 removes accents and đ', async () => {
     expect(await plan([account(['PARENT'], {}, 'Đặng Đức Đạt')])).toEqual(['ph.datdd']);
   });
 
-  test('UTC033 never empty, never all digits', async () => {
+  test('UTC042 never empty, never all digits', async () => {
     const names = await plan([account(['PARENT'], {}, '!!!'), account(['SCHOOL_MANAGER'], {}, '2024')]);
     expect(names).toEqual(['ph.user', 'sm.u2024']);
   });
 
-  test('UTC034 empty list sends no query', async () => {
+  test('UTC043 empty list sends no query', async () => {
     const noDb = { query: () => expect.fail('no query expected') };
     expect(await planUsernames(noDb, [])).toEqual([]);
   });
 
-  test('UTC035 no code: the name only', async () => {
+  test('UTC044 no code: the name only', async () => {
     const names = await plan([account(['TEACHER'], { teacher: { teacherCode: '' } }), account(['SCHOOL_MANAGER'])]);
     expect(names).toEqual(['khaint', 'sm.khaint']);
   });
