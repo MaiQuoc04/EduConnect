@@ -22,17 +22,29 @@ The app serves **one high school** (grades 10–12). Users never self-register.
 
 - One account can have **several roles** (`user_roles`). The header has a **role switcher**; permissions follow the
   **active role** (`req.user.activeRole`), never the union of roles.
-- `SYSTEM_ADMIN` and `STUDENT` are **exclusive**: an account with one of them has no other role. Other roles combine
-  freely (e.g. Teacher + Parent, School Manager + Teacher). Check this in code when assigning roles.
+- `SYSTEM_ADMIN` and `STUDENT` are **exclusive**: an account with one of them has no other role. Since 29/11/2026 (Linh) **only Teacher and Parent
+  combine** with each other; School Manager stands alone too (accounts that already combined it keep their roles;
+  `addableRoles`, `accountControl.service.js`). Check this in code when assigning roles.
 - **How a second role is given (24/11/2026, Linh, option 2):** an account is created (UC-95) or imported (UC-96) with
   **one** role – the role of the page or file; `POST /admin/accounts` refuses two roles (`ONE_ROLE`). A combinable
   role is **added afterwards** with "Thêm vai trò" (`POST /admin/accounts/:id/roles`, part of UC-99, 24/11/2026): System Admin on
-  Account Detail (SCR-60) adds Teacher, Parent or School Manager; School Manager on the teacher / parent detail page
+  Account Detail (SCR-60) adds Teacher or Parent to a teacher / parent account (School Manager could be added until 29/11/2026); School Manager on the teacher / parent detail page
   adds Teacher or Parent to a teacher / parent account (not to an account that has the School Manager role). The new
   role's profile is created in the same transaction with the UC-95 rules: Teacher = teacher code (required, unique) +
   department; Parent = occupation, and a phone number when the account has none (required for a parent, unique);
   Teacher / School Manager join the school teacher group (§4). Logged as `ROLE_CHANGE`. Roles are **never removed**
   (`user_roles` has no soft delete). The user sees the new role in the role switcher after the next sign-in.
+- **Locking one role (29/11/2026, Linh; recorded here 10/12/2026):** an account that has **both Teacher and Parent**
+  can have one of them locked from its account page ("Khoá vai trò …", reason optional, UC-101; System Admin, or the
+  School Manager within the UC-100 scope), e.g. a teacher who stops teaching but stays a parent of the school.
+  `user_roles.locked_at` / `locked_by` (`patch_v0.3_role_lock.sql`). A locked role is left out of the role switcher,
+  cannot be signed into or switched to, and a session acting in it ends at its next request (`AUTH_INVALID`; the socket
+  handshake refuses it too; the lock state is cached 10 s per user). The other role works as before; nothing is deleted.
+  Only one of the two roles can be locked – the second would leave no role, so "Khoá tài khoản" is used instead
+  (`MSG_ROLE_LOCK_LAST`); other roles / accounts: `MSG_ROLE_LOCK_STATE`. Locking the Teacher role (account without the
+  School Manager role) removes the person from the school teacher group (unlocking adds them back; class groups are
+  kept) and notifies every School Manager to reassign homeroom and teaching. Logged as `ACCOUNT_LOCK` /
+  `ACCOUNT_UNLOCK` with `type: ROLE`. The page shows who locked the role, when and why.
 - "School Manager does not teach" means the SM role has no teaching rights; teaching rights come from the Teacher role.
 
 ## 2. Features (14) and owners
@@ -271,8 +283,8 @@ Boundaries that are easy to get wrong:
   account is still imported, with a warning.
 - Homeroom teacher may be empty → show a warning so SM assigns one.
 - `teacher_subjects`: which subjects a teacher can teach (one teacher may teach several). Teaching assignments only
-  for subjects the teacher can teach. **Exception – HĐTN belongs to the homeroom role (29/11/2026, Dung – proposed,
-  waiting for Quoc):** the homeroom teacher of a class may always be assigned HĐTN (Hoạt động trải nghiệm, hướng
+  for subjects the teacher can teach. **Exception – HĐTN belongs to the homeroom role (29/11/2026, Dung – approved by the
+  lead 10/12/2026):** the homeroom teacher of a class may always be assigned HĐTN (Hoạt động trải nghiệm, hướng
   nghiệp – subject code `HDTN`, else the name; Chào cờ and Sinh hoạt lớp are two of its periods) **of that class**, even
   without HĐTN in `teacher_subjects` – on SCR-19 (the picker also lists the class's homeroom teacher), in the automatic
   scheduling and when its draft is applied. Not for other classes. One teacher per (class, subject) is unchanged, so

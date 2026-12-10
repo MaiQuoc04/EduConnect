@@ -29,6 +29,15 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Five more doc rows aligned with the code (10/12/2026, lead, docs only – found while checking Report 3; not
+  committed yet):** `docs/use-cases.md` UC-35 (only the team leader adds and removes members, since 17/11 – the row
+  still said nobody does), UC-78 (class event rules per category approved 30/11, no longer "proposed"), UC-97 (one
+  account page per type), UC-99 renamed **Update Account Information** (the Report 3 name), UC-101 + business rules §1
+  (locking ONE role of a Teacher + Parent account, merged 29/11 in `aea2ce8`, was missing from the docs). Also permissions + UC-145: teachers of the
+  class see sent semester comments on the student's results (`studentComments`). Report 3
+  follows the repo numbering UC-141..UC-145 (lead, 10/12). Also business rules §1 / UC-99: since 29/11 only Teacher and Parent combine (School Manager stands alone). The HĐTN-to-homeroom exception of business rules §4
+  (Dung, 29/11, merged in PR #32) was approved by the lead on 10/12 and is no longer "proposed".
+
 - **Repo docs aligned with the running code (10/12/2026, lead, docs, schema file and code comments only – no logic,
   API or shared DB change; branch `docs/align-docs-with-code`, commit `c0c9721`, merged into `develop` 10/12/2026 by
   the lead, merge commit `c688ab3`, pushed):** after a check of `develop` `dfef637` against the docs, so that the
