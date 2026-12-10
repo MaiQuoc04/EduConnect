@@ -24,9 +24,10 @@ Khi lead báo Bước 1 đã merge vào `develop`, mỗi thành viên làm lần
 5. Chuyển **từng file test cũ của mình** trong bảng ở mục 10 (Bước 4) sang Vitest, theo bảng chuyển đổi cùng mục:
    - file mới đặt ở `tests/unit/<cùng đường dẫn như trong src>/`, **cùng tên file cũ**, đổi đuôi `.test.js` thành
      `.spec.js` (ví dụ `src/modules/students/enrollmentDrop.test.js` → `tests/unit/modules/students/enrollmentDrop.spec.js`);
-   - giữ nguyên các case và kết quả mong đợi, đổi cú pháp sang Vitest; **dữ liệu đổi sang tài khoản seed-full**
-     (mục 7, "Dữ liệu test"): test cũ dùng tài khoản seed nhỏ (`baopg`, `lannt`, `gvph1`…) thì thay bằng tài khoản
-     seed-full cùng đặc điểm, vì Vitest chạy trên DB dữ liệu đầy đủ;
+   - giữ nguyên các case và kết quả mong đợi, đổi cú pháp sang Vitest; **dữ liệu đổi sang tài khoản seed-full**: test
+     cũ dùng tài khoản seed nhỏ (`baopg`, `lannt`, `gvph1`…) thì thay bằng tài khoản seed-full cùng đặc điểm, vì Vitest
+     chạy trên DB dữ liệu đầy đủ. **Làm đúng quy trình mục 11** (các bước, bảng đổi tài khoản, SQL tra cứu, script kiểm
+     `check-accounts.js`, lời nhắc cho AI agent);
    - chạy `npx vitest run <file mới>`: số test và kết quả phải **giống hệt** file cũ (xem số test của file cũ bằng
      `node --test <file cũ>` trước khi chuyển);
    - giống rồi mới **xoá file cũ** trong `src/`, trong cùng commit.
@@ -250,6 +251,7 @@ Quy tắc của khuôn:
   Parent, phụ huynh hai con…), tra trên DB local `--full` bằng SQL, rồi kiểm lại trên DB chung **chỉ đọc**
   (`BEGIN READ ONLY`) rằng tài khoản đó không bị ai sửa. Ghi username và đặc điểm vào comment đầu file và cột
   Pre-conditions của Excel.
+- Chuyển test cũ từ seed nhỏ: quy trình, bảng đổi tài khoản và script kiểm ở **mục 11**.
 - Ví dụ đang dùng (QuocMDB): `sa.huynq` (System Admin), `sm.binhnv` (School Manager), `tientdhs000421` (học sinh 10A1,
   có email, không SĐT), `lydths000430` (không email), `ducnkhs000426` (mật khẩu tạm), `vuhtgv000015` (GVCN 10A1, SĐT
   0912120015), `vutngv000006` (Teacher + Parent), `ph.minhnq` (phụ huynh LOCKED), `ph.nampd` (phụ huynh hai con).
@@ -411,3 +413,114 @@ export default defineConfig({
 
 `src/testing/localDb.js` (bản `node:test`) giữ nguyên cho test cũ (DB seed nhỏ, cổng 55432); `tests/helpers/localDb.js`
 là bản cho Vitest: cùng các helper, tự lấy hook từ `vitest`, và trỏ tới DB dữ liệu đầy đủ (cổng 55433).
+
+---
+
+## 11. Chuyển test cũ (seed nhỏ) sang Vitest trên seed-full – quy trình chi tiết
+
+Áp dụng khi chuyển file `node:test` cũ của mình (bảng ở mục 10) và khi viết lại test Report 5.1 đang dùng dữ liệu seed
+nhỏ. **Đầu vào:** file test cũ + dữ liệu seed nhỏ nó dùng. **Đầu ra:** file `.spec.js` Vitest, **cùng các case và cùng
+kết quả mong đợi**, nhưng chạy trên **dữ liệu seed-full** (giống DB chung). Mẫu đã làm xong: 7 file của QuocMDB trong
+`tests/unit/` (so với bản cũ trong lịch sử git để thấy cách đổi).
+
+### 11.1 Các bước
+
+1. **Bật cả hai DB** (mục 3): `dev-local-db.js` (55432, seed nhỏ) và `dev-local-db.js --full` (55433, seed-full).
+   Chạy file cũ `node --test src/.../<file>.test.js`, ghi lại **số test** và tất cả đều pass.
+2. **Liệt kê dữ liệu file cũ dùng:** mọi username, `student_code`, tên lớp, môn, và mọi dữ liệu lấy từ phần FIXTURES
+   của chế độ seed nhỏ trong `scripts/dev-local-db.js` (lớp thêm 10A2 / 10A3, học sinh `hs3`..`hs17`, `gvph1`..`gvph6`,
+   `phthu1`..`phthu3`, `phtt`, bài trường `[SP1]`..`[SP10]`…). Với mỗi thứ, ghi **đặc điểm mà case cần** (vai trò, có
+   email / SĐT không, LOCKED, phải đổi mật khẩu, chủ nhiệm lớp nào, dạy môn gì ở lớp nào, có mấy con, đang học lớp nào…).
+   Muốn xem đặc điểm thì tra trên DB 55432.
+3. **Chọn dữ liệu seed-full cùng đặc điểm:** xem bảng 11.2 trước; không có thì tra trên DB 55433 bằng SQL (11.3).
+   Chỉ chọn theo đặc điểm case cần, không cần trùng tên.
+4. **Kiểm trên DB chung** (chỉ đọc): `node scripts/seed-full/check-accounts.js <username> ...` (từ `server/`).
+   - `SAME`: dùng được.
+   - `DIFFERENT`: xem dòng khác biệt. Nếu chỉ là dữ liệu nhóm thử thêm mà case không dựa vào (ví dụ đã được xếp lớp
+     năm 2027-2028) thì vẫn dùng được; nếu đụng đặc điểm case cần thì chọn tài khoản khác.
+   - `NOT in the local full data`: tài khoản seed nhỏ, không được dùng.
+5. **Tình huống seed-full không có sẵn** (thêm vai trò, khoá một vai trò, một tiết hôm nay, n thông báo, một bài trường
+   có 3 bình luận…) thì **dựng trong `beforeEach` hoặc trong test**, trên tài khoản / lớp seed-full thật (transaction được
+   rollback). Phần FIXTURES của seed nhỏ không có trong seed-full: case nào cần thì chép câu INSERT tương ứng vào test,
+   đổi username / tên lớp sang seed-full.
+6. **Viết file Vitest** theo khuôn mục 5–7: cùng số `test`, cùng tên UTC (nếu có), cùng expected. Đổi trong code:
+   - username, tên lớp, `student_code` trong code và **trong tên test**;
+   - comment đầu file: liệt kê tài khoản seed-full đã dùng + đặc điểm (xem mẫu `auth.unit.spec.js`);
+   - **expected phụ thuộc số lượng** (sĩ số lớp, số thông báo, số học sinh…): tính từ DB trong test (ví dụ
+     `roll.length`) hoặc đặt số mới theo seed-full; không giữ số của seed nhỏ;
+   - **cài đặt hệ thống** lấy theo DB chung (ví dụ khoá sau 3 lần sai, 4 phút): case phụ thuộc cài đặt thì đổi dữ liệu
+     theo cài đặt đó và kiểm giá trị cài đặt ngay trong test (mẫu: `auth.unit.spec.js` UTC008).
+7. **Chạy** `npx vitest run tests/unit/<...>/<file>.spec.js`: số test = số test file cũ, tất cả pass. Chạy riêng vài
+   case bằng `-t "UTCxxx"` cũng phải pass.
+8. **Excel Report 5.1 của mình** (nếu file đó có sheet): sửa cột Pre-conditions / Input / Expected theo dữ liệu mới,
+   ghi Round 1 = ngày chạy thật mới (mục 9).
+9. Xoá file cũ trong `src/` cùng commit, PR ghi: file đã chuyển, số test trước / sau, tài khoản seed-full đã dùng.
+
+### 11.2 Bảng đổi tài khoản thường gặp (seed nhỏ → seed-full)
+
+Đây là **gợi ý theo đặc điểm**, vẫn phải xem đặc điểm có khớp case của mình không (bước 2–4). Mật khẩu mọi tài khoản
+seed-full: `Educonnect@2026`.
+
+| Seed nhỏ | Đặc điểm | Seed-full |
+| --- | --- | --- |
+| `huynq`, `honglt`, `ductm` | System Admin | `sa.huynq`, `sa.honglt` (seed-full chỉ có 2 SA) |
+| `binhnv`, `haltt`, `vinhpq` | School Manager | `sm.binhnv`, `sm.haltt` (chỉ có 2 SM) |
+| `lannt` | GVCN 10A1, có SĐT | `vuhtgv000015` (GVCN 10A1 2026-2027, SĐT 0912120015, dạy GDTC + HĐTN ở 10A1) |
+| `maitt` | Giáo viên bộ môn 10A1, không chủ nhiệm | `tudkgv000010` (Tiếng Anh 10A1) |
+| `longhv` | Dạy 10A1 môn khác / chủ nhiệm 11D1 | `dungpngv000005` (Ngữ văn 10A1); GVCN 11D1 là `giangtqgv000004` |
+| – | Giáo viên LOCKED | `tramnbgv000032` |
+| `gvph1`..`gvph6` | Teacher + Parent | `vutngv000006` (seed-full chỉ có 1). Cần thêm thì thêm vai trò PARENT + dòng `parents` cho một giáo viên trong transaction |
+| `baopg` | Học sinh 10A1, có email, không SĐT | `tientdhs000421` (Trần Đăng Tiến; bố mẹ `ph.trungtk1`, `ph.hangtq`) |
+| `khanglm`, `hs3`..`hs12` | Học sinh 10A1, không email | `lydths000430`, `phongnkhs000431`, `trungnhhs000432`… (xem danh sách 10A1 bằng SQL 11.3) |
+| `tramlnb` | Học sinh phải đổi mật khẩu | `ducnkhs000426` (không email, có SĐT), `hanndhs000499` (có email, không SĐT) |
+| `hs13`, `hs15` | Học sinh chưa xếp lớp | `oanhlths000563`, `trangtths000564`, `maitbhs000565`, `thaopths000566` |
+| – | Học sinh LOCKED | `vynphs000536` |
+| `toanpv` | Phụ huynh 1 con | `ph.trungtk1` (con `tientdhs000421`, 10A1) |
+| `hanttn`, `gvph4` | Phụ huynh 2 con | `ph.nampd` (con sinh đôi `sonpdhs000561`, `dieppkhs000562`, cùng 10A1) |
+| `oanhntk` | Phụ huynh LOCKED | `ph.minhnq` (con đã tốt nghiệp). Cần phụ huynh LOCKED của học sinh đang học thì khoá một phụ huynh trong transaction (mẫu: `attendance.unit.spec.js`, `ph.hangtq`) |
+| `phthu1`..`phthu3` | Phụ huynh chưa có con | seed-full không có: dựng trong transaction (xoá `student_parents` của một phụ huynh, hoặc tạo user + `parents`) |
+| Lớp 10A2, 10A3 | Lớp thêm của FIXTURES | seed-full không có: dùng 10B1, 10C1, 10D1… (mỗi năm học có 10A1..12D1) |
+
+### 11.3 Tra dữ liệu seed-full bằng SQL
+
+Chạy trên DB 55433 (ví dụ bằng `psql -h 127.0.0.1 -p 55433 -U postgres educonnect`, mật khẩu `localtest`, hoặc một
+script Node dùng `pg`):
+
+```sql
+-- Tài khoản theo vai trò và đặc điểm
+SELECT u.username, u.full_name, u.email, u.phone, u.status, u.must_change_password,
+       string_agg(r.role_code, ',') AS roles
+FROM users u JOIN user_roles ur USING (user_id) JOIN roles r USING (role_id)
+WHERE r.role_code = 'STUDENT' AND u.status = 'ACTIVE' AND u.email IS NULL
+GROUP BY u.user_id ORDER BY u.username LIMIT 20;
+
+-- Học sinh đang học một lớp năm 2026-2027, kèm phụ huynh
+SELECT u.username, u.full_name, u.email IS NOT NULL AS has_email, u.phone,
+       (SELECT string_agg(pu.username || ':' || pu.status, ' ') FROM student_parents sp
+        JOIN parents p USING (parent_id) JOIN users pu ON pu.user_id = p.user_id
+        WHERE sp.student_id = s.student_id) AS parents
+FROM class_enrollments e JOIN classes c USING (class_id) JOIN school_years sy USING (school_year_id)
+JOIN students s USING (student_id) JOIN users u ON u.user_id = s.user_id
+WHERE sy.year_name = '2026-2027' AND c.class_name = '10A1' AND e.status = 'STUDYING' ORDER BY u.username;
+
+-- Giáo viên dạy từng môn của một lớp, và GVCN
+SELECT sb.subject_name, u.username, u.full_name
+FROM teaching_assignments ta JOIN subjects sb USING (subject_id) JOIN teachers t USING (teacher_id)
+JOIN users u ON u.user_id = t.user_id JOIN classes c ON c.class_id = ta.class_id
+JOIN school_years sy ON sy.school_year_id = c.school_year_id
+WHERE sy.year_name = '2026-2027' AND c.class_name = '10A1' AND ta.deleted_at IS NULL ORDER BY 1;
+```
+
+### 11.4 Lời nhắc cho AI agent (chép vào khi nhờ agent chuyển một file)
+
+```text
+Chuyển file test cũ server/src/<đường dẫn>/<tên>.test.js (node:test, chạy trên seed nhỏ, cổng 55432) sang Vitest theo
+docs/testing-guide.md (mục 5–7 và mục 11). File mới: server/tests/unit/<cùng đường dẫn>/<tên>.spec.js.
+- Giữ nguyên các case và kết quả mong đợi; số test phải bằng file cũ.
+- Dữ liệu đổi sang seed-full (DB local `node scripts/dev-local-db.js --full`, cổng 55433): liệt kê mọi tài khoản / lớp /
+  fixture file cũ dùng kèm đặc điểm, chọn dữ liệu seed-full cùng đặc điểm (bảng 11.2, tra SQL 11.3), kiểm bằng
+  `node scripts/seed-full/check-accounts.js ...`. Không dùng tài khoản seed nhỏ. Thứ seed-full không có thì dựng trong
+  transaction của test.
+- Báo lại: bảng "dữ liệu cũ → dữ liệu mới + đặc điểm", số test trước / sau, kết quả chạy thật. Không xoá file cũ khi
+  chưa pass đủ. Không sửa test, seed, hay code của module khác.
+```
