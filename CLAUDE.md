@@ -90,6 +90,11 @@ server/src/
   the SQL change and wait for the team lead; schema changes go into `database/` first.
 - Keep changes small and inside the feature you were asked about; do not refactor other members' modules.
 - Mark anything you had to assume with `// ASSUMPTION:` and mention it in your summary.
+- Unit tests: follow `docs/testing-guide.md` (Vitest, files `server/tests/unit/<same path as src>/*.spec.js`, one
+  `test` per Report 5.1 row named by its UTC ID, `expect` assertions). Do not add new `node:test` files in `src/`.
+  Moving an old `src/**/*.test.js` (only the member's own, list in guide section 10): same name with `.spec.js` under
+  `tests/unit/`, same cases, only the syntax changes; delete the old file in the same commit only once the new one has
+  the same number of tests and they pass.
 - Test endpoints that WRITE data on a throw-away local DB (`server/scripts/dev-local-db.js`, arrives with FE-02), not on
   the shared Supabase DB.
 - Before finishing: run the server and exercise the endpoint you changed; run `npm run build` in `client/` if you

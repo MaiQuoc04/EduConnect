@@ -1,0 +1,381 @@
+# Hướng dẫn viết unit test – EduConnect (Vitest)
+
+Áp dụng cho mọi thành viên (QuocMDB, AnhNT, DungTD, KhanhND, LinhNM) và cho AI agent mà thành viên dùng. Ai viết
+unit test cho server đều làm theo tài liệu này, để mọi file test cùng một khuôn và chạy được trên máy của bất kỳ ai sau khi pull.
+
+Trạng thái: **10/12/2026 – Bước 1 (mục 10) đã làm xong trên nhánh `chore/vitest-setup` (QuocMDB), chờ merge vào
+`develop`.** Các mục 1–9 áp dụng từ khi lead báo đã merge; trước đó đừng tự cài Vitest trên nhánh của mình.
+
+**Nguyên tắc chính:** mọi unit test viết bằng Vitest, nằm trong thư mục riêng `server/tests/`. Mỗi người tạo file test
+cho module mình phụ trách trong thư mục con tương ứng, và **tự chuyển** các file `node:test` cũ của mình trong
+`server/src/` sang đó rồi xoá file cũ. Không ai sửa file test của người khác.
+
+## Việc cần làm sau khi pull (đọc trước)
+
+Khi lead báo Bước 1 đã merge vào `develop`, mỗi thành viên làm lần lượt:
+
+1. `git checkout develop && git pull`, rồi `cd server && npm install` (cài Vitest) và
+   `npm install --no-save embedded-postgres@17.2.0-beta.15` (mục 3).
+2. Bật DB local (`node scripts/dev-local-db.js`, mục 3) và chạy `npm test`: phải xanh trước khi làm tiếp.
+3. Cài extension **Vitest** cho VS Code / Antigravity; mở file mẫu `tests/unit/modules/attendance/attendance.unit.spec.js`.
+4. Tạo nhánh `test/vitest-<tên viết tắt>` từ `develop` (ví dụ `test/vitest-anhnt`).
+5. Chuyển **từng file test cũ của mình** trong bảng ở mục 10 (Bước 4) sang Vitest, theo bảng chuyển đổi cùng mục:
+   - file mới đặt ở `tests/unit/<cùng đường dẫn như trong src>/`, **cùng tên file cũ**, đổi đuôi `.test.js` thành
+     `.spec.js` (ví dụ `src/modules/students/enrollmentDrop.test.js` → `tests/unit/modules/students/enrollmentDrop.spec.js`);
+   - không đổi nội dung kiểm tra (cùng các case, cùng dữ liệu, cùng kết quả mong đợi), chỉ đổi cú pháp;
+   - chạy `npx vitest run <file mới>`: số test và kết quả phải **giống hệt** file cũ (xem số test của file cũ bằng
+     `node --test <file cũ>` trước khi chuyển);
+   - giống rồi mới **xoá file cũ** trong `src/`, trong cùng commit.
+6. Test mới (Report 5.1, 5.2…) từ nay chỉ viết theo khuôn ở mục 5–7, trong `tests/`.
+7. `npm test` xanh → push nhánh, tạo PR vào `develop`, ghi trong PR: file nào đã chuyển, số test trước / sau.
+
+---
+
+## 1. Công cụ
+
+| Thành phần | Phiên bản (ghim cứng, cả nhóm giống nhau) | Vai trò | Giấy phép |
+| --- | --- | --- | --- |
+| `vitest` | 4.1.12 | Framework + test runner (tương đương JUnit 5) | MIT, miễn phí |
+| `@vitest/ui` | 4.1.12 | Giao diện web: cây test, chạy từng case, xanh/đỏ | MIT |
+| `@vitest/coverage-v8` | 4.1.12 | Đo coverage (line / branch / function) | MIT |
+| `vite` | 7.3.8 | Vitest chạy trên Vite; ghim bản 7 (bản 8 cần Node 22.12 và làm npm lỗi, xem dưới) | MIT |
+
+- Cần **Node.js ≥ 20.19** (Vitest 4 dùng Vite 7). Kiểm tra bằng `node -v`. Không dùng Vitest 5: bản đó cần Node 22.12.
+- Bốn gói nằm trong `devDependencies` của `server/package.json`, ghi đúng số phiên bản (không có `^`), nên
+  `npm install` cho ra cùng một bộ trên mọi máy. Không tự nâng phiên bản; muốn nâng thì báo lead.
+- `server/.npmrc` có `legacy-peer-deps=true`: không có dòng này, npm 10 dừng với lỗi
+  `Cannot read properties of null (reading 'edgesOut')` khi cài Vitest (vòng phụ thuộc tuỳ chọn của Vite). Đừng xoá file này.
+- Chỉ áp dụng cho **server**. Client chưa có unit test.
+
+| JUnit 5 | Vitest |
+| --- | --- |
+| `@Test` + `@DisplayName("...")` | `test('UTC001 ...', () => { ... })` |
+| `@Nested` class | `describe('signIn() – auth.service.js', () => { ... })` |
+| `@BeforeEach` / `@AfterEach` | `beforeEach` / `afterEach` |
+| `@BeforeAll` / `@AfterAll` | `beforeAll` / `afterAll` |
+| `assertEquals(a, b)` | `expect(b).toBe(a)` (giá trị đơn), `expect(b).toEqual(a)` (object, mảng) |
+| `assertThrows(...)` | `await expect(promise).rejects.toMatchObject({ status, code })` |
+| `@ParameterizedTest` | `test.each([...])('%s ...', ...)` |
+| `@Disabled` / `assumeTrue` | `test.skip`, `describe.skipIf(điều kiện)` |
+| Mockito `spy` / `when` | `vi.spyOn(obj, 'method').mockReturnValue(...)` |
+
+---
+
+## 2. Thư mục test
+
+```
+server/
+  src/                          code (các file *.test.js node:test cũ nằm tạm ở đây cho tới khi chủ module chuyển xong;
+                                không thêm file test mới vào src/)
+  tests/
+    helpers/
+      localDb.js                kết nối DB local tạm + rollback mỗi test (bản cho Vitest)
+    unit/                       unit test – Report 5.1
+      modules/
+        auth/                   QuocMDB   (FE-01)
+        account/                QuocMDB   (FE-01)
+        notifications/          QuocMDB   (FE-09)
+        attendance/             QuocMDB   (FE-12)
+        students/               AnhNT     (FE-02) ...
+        <feature>/              người phụ trách feature đó
+      utils/                    người được giao hàm đó trong sheet utils
+      middlewares/              người được giao hàm đó trong sheet middlewares
+    integration/                Report 5.2 – khuôn bổ sung sau
+  vitest.config.js
+```
+
+- Đường dẫn trong `tests/unit/` **lặp lại đường dẫn trong `src/`**: code ở `src/modules/auth/auth.service.js` thì test ở
+  `tests/unit/modules/auth/...`.
+- Tên file: **`<chủ đề>.spec.js`**, ví dụ `auth.spec.js`, `transferStudent.spec.js`, `password.spec.js`.
+  Bắt buộc đuôi `.spec.js`: `npm run test:legacy` (`node --test`) bỏ qua đuôi này. Nếu lỡ đặt tên `.test.js` trong
+  `tests/` thì `node --test` sẽ chạy nhầm file Vitest và báo fail.
+- Một file test cho **một sheet** của Report 5.1, hoặc cho một nhóm hàm của sheet khi sheet quá dài. Không trộn test của
+  hai sheet trong một file.
+- Chỉ tạo và sửa file trong thư mục của module **mình phụ trách**. Test của người khác hỏng thì báo người đó.
+- Import code qua bí danh **`@src`** (khai báo trong `vitest.config.js`), không viết `../../../../src/...`:
+  `await import('@src/modules/auth/auth.service.js')`.
+
+---
+
+## 3. Sau khi pull về: cài đặt một lần
+
+```bash
+cd server
+npm install                 # cài vitest, @vitest/ui, @vitest/coverage-v8, vite theo đúng package-lock.json
+npm install --no-save embedded-postgres@17.2.0-beta.15   # PostgreSQL nhúng cho DB local
+```
+
+`npm install` thường xoá gói `embedded-postgres` (vì nó được cài kiểu `--no-save`, không nằm trong `package.json`), nên
+**sau mỗi lần `npm install` phải chạy lại dòng thứ hai**, nếu không `dev-local-db.js` báo thiếu `embedded-postgres`.
+Tắt DB local trước khi chạy `npm install`.
+
+Test có dùng database cần **DB local tạm** (PostgreSQL nhúng, cổng 55432, seed nhỏ). Mở một terminal riêng và để nó chạy:
+
+```bash
+cd server
+node scripts/dev-local-db.js
+```
+
+Không bật DB local thì các suite cần DB báo **skipped**, không báo fail. Test **không bao giờ** chạm vào DB chung trên
+Supabase: `tests/helpers/localDb.js` ghi đè cấu hình DB trước khi `.env` được đọc.
+
+> **Windows, đường dẫn có dấu** (ví dụ `E:\Đồ án\...`): `initdb` của PostgreSQL nhúng không chạy được. Tạo một lần một
+> junction có tên không dấu rồi chạy mọi lệnh DB và test từ đó:
+> ```powershell
+> New-Item -ItemType Junction -Path C:\ec -Target "E:\Đồ án FA26\PROJECT\educonnect"
+> cd C:\ec\server
+> node --preserve-symlinks --preserve-symlinks-main scripts/dev-local-db.js
+> ```
+
+**IDE:** cài extension **Vitest** (`vitest.explorer`) trong VS Code / Antigravity. Tab *Testing* hiện cây
+`file → describe → test`; mỗi test có nút chạy, debug và dấu xanh/đỏ, giống tab test của IntelliJ.
+
+---
+
+## 4. Lệnh chạy
+
+Chạy từ `server/`:
+
+| Lệnh | Việc |
+| --- | --- |
+| `npm test` | Chạy **tất cả**: test cũ (`node:test` trong `src/`) rồi test Vitest. Dùng trước khi tạo PR |
+| `npm run test:unit` | Chỉ test Vitest trong `tests/` |
+| `npm run test:legacy` | Chỉ test `node:test` cũ trong `src/` |
+| `npm run test:watch` | Vitest chạy lại các test liên quan mỗi khi lưu file |
+| `npm run test:ui` | Mở Vitest UI trên trình duyệt |
+| `npm run test:coverage` | Chạy test Vitest và đo coverage; báo cáo HTML ở `server/coverage/index.html` |
+| `npm run test:report` | Chạy test Vitest và xuất `server/test-results/junit.xml` (bằng chứng kết quả cho Report 5) |
+| `npx vitest run tests/unit/modules/attendance` | Một thư mục / một file |
+| `npx vitest run -t "UTC013"` | Các test có tên chứa `UTC013` |
+| `npx vitest run tests/unit/modules/auth -t "UTC015"` | Một case trong một module |
+
+`server/coverage/` và `server/test-results/` nằm trong `.gitignore`: không commit.
+
+---
+
+## 5. Khuôn một file test (bắt buộc)
+
+```js
+// Report 5.1, sheet "attendance" (FE-12, QuocMDB): saveSheet() – attendance.service.js, UTC001..UTC016.
+// Needs the local test database (node scripts/dev-local-db.js, small seed); every test is rolled back.
+// Seed data used: class 10A1 (homeroom lannt), maitt (Tiếng Anh), baopg + father toanpv (mother oanhntk LOCKED).
+import { beforeEach, describe, expect, test } from 'vitest';
+import { actorOf, rollbackEachTest, skipReason } from '../../../helpers/localDb.js'; // ALWAYS first
+
+const { saveSheet } = await import('@src/modules/attendance/attendance.service.js'); // AFTER localDb.js
+const { pool } = await import('@src/config/db.js');
+
+describe.skipIf(skipReason)('saveSheet() – attendance.service.js', () => {
+  rollbackEachTest();                        // each test runs in a transaction that is rolled back
+
+  let maitt;
+  beforeEach(async () => {
+    maitt = await actorOf('maitt', 'TEACHER'); // look data up by username / code, never by a hard-coded id
+  });
+
+  test('UTC002 only baopg sent -> 400 MSG_ATTENDANCE_INCOMPLETE', async () => {
+    // Arrange: ... (fixture of this case only)
+    // Act + Assert
+    await expect(saveSheet(lessonId, { records }, maitt))
+      .rejects.toMatchObject({ status: 400, code: 'MSG_ATTENDANCE_INCOMPLETE' });
+  });
+});
+```
+
+Quy tắc của khuôn:
+
+1. **Comment đầu file** gồm: Report 5.1, tên sheet, FE, tên viết tắt người viết, hàm và file được test, khoảng mã UTC, có
+   cần DB local không, và dữ liệu seed được dùng.
+2. **Thứ tự import:** `vitest` → `tests/helpers/localDb.js` → rồi mới `await import('@src/...')` code cần test. Đổi thứ
+   tự là test có thể chạm vào DB thật. File test hàm thuần (không cần DB) thì import thẳng code, không import `localDb.js`.
+3. **Một `describe` cho mỗi nhóm hàm**, tên giống hệt dòng nhóm trong sheet Excel: `'<tên hàm>() – <tên file>'`.
+4. **Mỗi dòng Excel = đúng một `test`**, tên mở đầu bằng **mã UTC của dòng đó**, rồi tóm tắt điều kiện, `->`, rồi kết
+   quả mong đợi: `'UTC007 maitt edits Period B (yesterday) -> 403 MSG_ATTENDANCE_DEADLINE_PASSED'`. Thứ tự test theo thứ
+   tự dòng trong sheet. Tên test viết tiếng Anh (như code).
+5. Dùng `test`, không dùng `it` (một kiểu cho cả nhóm).
+6. Trong test theo **Arrange / Act / Assert**. Dữ liệu riêng của case dựng trong chính test đó, dữ liệu chung trong `beforeEach`.
+7. Nhiều case chỉ khác dữ liệu (hàm thuần) thì dùng `test.each`, mỗi phần tử vẫn mang mã UTC:
+   ```js
+   test.each([
+     ['UTC001', 'Abcd@123', []],
+     ['UTC002', 'Abc@123', ['LENGTH']],
+   ])('%s checkPasswordRules("%s") -> %j', (_id, password, expected) => {
+     expect(checkPasswordRules(password, { username: 'baopg' })).toEqual(expected);
+   });
+   ```
+
+---
+
+## 6. Viết assert
+
+| Kiểm cái gì | Cách viết |
+| --- | --- |
+| Giá trị đơn | `expect(out.total).toBe(25)` |
+| Object / mảng (bằng nhau hoàn toàn) | `expect(out.emails).toEqual({ students: 1, recipients: 2, queued: 0, noEmail: 2 })` |
+| Một phần object | `expect(out).toMatchObject({ page: 1, pageSize: 20 })` |
+| Lỗi nghiệp vụ (`AppError`) | `await expect(fn()).rejects.toMatchObject({ status: 400, code: 'MSG_X', details: { max: 500 } })` |
+| Lỗi của hàm đồng bộ | `expect(() => fn()).toThrow(expect.objectContaining({ code: 'MSG_X' }))` |
+| Dòng trong DB | `SELECT` rồi so: `expect(await value('SELECT COUNT(*) FROM ...', [id])).toBe(2)` |
+| Activity log | `expect((await lastLog('LOGIN_SUCCESS')).detail).toEqual({ ... })` |
+
+- Expected của sheet nói bảng nào đổi thì **phải SELECT bảng đó**, không chỉ kiểm giá trị trả về. "Không lưu gì" =
+  đếm số dòng trước và sau.
+- Kiểm **mã lỗi** (`code`) và `status`; chỉ kiểm `message` khi sheet ghi rõ message.
+- Dùng `expect` cho mọi assert (không dùng `node:assert` trong file Vitest).
+- Không dùng `expect(x).toBeTruthy()` cho thứ so sánh được bằng giá trị. Không dùng snapshot (`toMatchSnapshot`).
+
+---
+
+## 7. Test có database
+
+- Chỉ dùng DB local qua `tests/helpers/localDb.js`. Helper có sẵn:
+  `skipReason`, `rollbackEachTest()`, `value(sql, params)`, `userId(username)`, `actorOf(username, activeRole)`,
+  `lastLog(action)`.
+- `describe.skipIf(skipReason)(...)` cho mọi suite cần DB, và gọi `rollbackEachTest()` **một lần mỗi file**, ở suite
+  ngoài cùng (helper đóng pool khi file chạy xong). File có nhiều nhóm hàm thì bọc chúng trong một `describe` ngoài.
+- Mỗi test chạy trong một transaction và được rollback, nên test được INSERT / UPDATE / DELETE tuỳ ý để dựng tình huống.
+  **Không sửa** `scripts/dev-local-db.js` hay file seed; seed thiếu gì thì test tự INSERT.
+- **Không phụ thuộc ngày giờ chạy test.** So thời gian trong SQL (`CURRENT_DATE + 1`, `NOW() - INTERVAL '6 minutes'`),
+  hoặc chỉnh dữ liệu ngày giờ trong transaction (ví dụ cho tiết 1 bắt đầu lúc 00:00 để "đã bắt đầu" luôn đúng).
+- **Không test nào phụ thuộc test khác** (thứ tự hay dữ liệu). Chạy riêng một case bằng `-t "UTCxxx"` phải ra cùng kết quả.
+- Không tra id cứng: tra bằng `username`, `student_code`, `class_name` + `year_name`.
+- Không gửi email thật: `localDb.js` để trống `SMTP_HOST`; case nào đi qua đường gửi email thì xoá email người nhận
+  trong transaction hoặc kiểm hàng đợi, đừng để mail đi ra ngoài.
+- Các file test chạy **lần lượt** (`fileParallelism: false`), vì cả nhóm dùng một DB local. Đừng bật lại chạy song song.
+- Một số service nằm trong vòng import (ví dụ `notifications.service.js`): nếu import báo `Cannot access '...' before
+  initialization` thì `await import('@src/routes.js')` trước, để module nạp theo đúng thứ tự của app.
+
+Mock: ưu tiên chạy SQL thật trên DB local thay cho mock. Chỉ mock phần ra ngoài hệ thống (gửi mail, Socket.io, thời gian
+hệ thống) bằng `vi.spyOn(...)`, và trả lại bằng `vi.restoreAllMocks()` trong `afterEach`.
+
+---
+
+## 8. Test fail thì làm gì
+
+- Test fail vì **code sai so với business rules** → không sửa test cho xanh. Ghi Defect ID trong sheet, báo người phụ
+  trách module (hoặc tự sửa nếu là module của mình), sửa xong thì chạy lại ở round sau.
+- Test fail vì **sheet mô tả sai so với code đúng** → sửa dòng Excel (dữ liệu, kết quả mong đợi), báo lead nếu đổi số
+  lượng testcase.
+- Không bao giờ xoá hoặc `skip` một test đang fail để PR xanh.
+
+---
+
+## 9. Ghi kết quả vào Report 5.1
+
+| Cột Excel | Lấy từ đâu |
+| --- | --- |
+| Test Case ID | Mã UTC ở đầu tên test (giống hệt) |
+| Pre-conditions | Dữ liệu dựng trong `beforeEach` và đầu test |
+| Input parameters | Đối số truyền vào hàm |
+| Expected Results | Các `expect` của test |
+| Round N / Test date / Tester | Kết quả **thật** của lần chạy, ngày chạy, tên viết tắt người chạy |
+
+- Chỉ ghi Passed / Failed khi đã chạy thật. Chưa chạy thì để **Pending**, ngày và người test để trống.
+- Nên lưu `npm run test:report` (file `junit.xml`) của mỗi round làm bằng chứng, đặt tên theo ngày chạy.
+- Mỗi testcase trong sheet phải có test tương ứng, và ngược lại. Kiểm nhanh bằng `npx vitest list` (liệt kê tên mọi test).
+
+Checklist trước khi tạo PR có test:
+
+- [ ] File nằm trong `tests/unit/<đường dẫn như src>/`, đuôi `.spec.js`, trong module mình phụ trách.
+- [ ] Comment đầu file đủ thông tin (mục 5, quy tắc 1).
+- [ ] Mỗi dòng sheet có đúng một test, tên mở đầu bằng mã UTC, cùng thứ tự.
+- [ ] File cũ đã chuyển: số test bằng file cũ, file cũ đã xoá trong cùng commit.
+- [ ] `npm test` toàn bộ pass (hoặc fail đã ghi Defect ID và báo trong PR).
+- [ ] Không sửa code / test / seed của module khác, không đổi phiên bản trong `package.json`.
+- [ ] Không commit `coverage/`, `test-results/`, `.env`.
+
+---
+
+## 10. Kế hoạch triển khai
+
+Hiện `develop` có 30 file test `node:test` trong `src/` (429 test). `node --test` chỉ nhận file `*.test.js`, còn Vitest
+chỉ nhận `tests/**/*.spec.js`, nên trong lúc chuyển hai bộ chạy cạnh nhau mà không lẫn: không ai phải chờ ai.
+
+| Bước | Việc | Người | Xong khi |
+| --- | --- | --- | --- |
+| 0 | Cả nhóm đọc tài liệu này, góp ý, đồng ý dùng Vitest 4.1.12, thư mục `tests/` và khuôn ở mục 2, 5–7 | Cả nhóm | Mọi người đồng ý |
+| 1 | **Xong 10/12 (chưa merge).** Nhánh `chore/vitest-setup` từ `develop`: thêm 4 gói + `server/.npmrc` (ghim phiên bản), `vitest.config.js`, scripts, `.gitignore` gốc; tạo `tests/helpers/localDb.js`; chuyển 7 file R5.1 của QuocMDB (124 case, chưa commit) sang `tests/unit/` bằng Vitest làm **file mẫu**; thêm dòng trỏ tới tài liệu này trong `CLAUDE.md` và `README.md`; ghi `docs/iteration-plan.md`; báo cả nhóm | QuocMDB | `npm test` = 429 test cũ pass + 124 test Vitest pass |
+| 2 | Làm theo "Việc cần làm sau khi pull" ở đầu tài liệu | Từng người | Máy mỗi người chạy xanh |
+| 3 | Test mới từ nay chỉ viết bằng Vitest trong `tests/unit/` của module mình. Không thêm file `node:test` mới vào `src/` | Từng người | – |
+| 4 | **Bắt buộc:** chủ module chuyển các file `node:test` cũ **của mình** (danh sách dưới) sang `tests/unit/`, cùng tên, đuôi `.spec.js`, rồi xoá file cũ trong cùng PR (mục "Việc cần làm sau khi pull") | Chủ module | `src/` không còn file `*.test.js`; lead bỏ `test:legacy`, `npm test` = `vitest run`, xoá `src/testing/localDb.js` |
+| 5 | `docs/PROMPTS-test-5.1.md` (AnhNT) cập nhật theo Vitest và thư mục `tests/` | AnhNT | – |
+| 6 | Report 5.2 (integration test): khuôn cho `tests/integration/`, bổ sung vào tài liệu này | QuocMDB | – |
+
+File cũ cần chuyển ở bước 4 (theo người phụ trách module):
+
+| Người | File `node:test` cũ (trong `server/src/`) |
+| --- | --- |
+| QuocMDB | `modules/attendance/attendanceEmails.test.js`, `modules/notifications/notificationEmails.test.js` (7 file R5.1 mới của Quoc chuyển luôn ở bước 1) |
+| AnhNT | `modules/moderation/moderation.service.test.js`, `modules/moderation/rules.service.test.js`, `modules/moderation/violations.service.test.js`, `modules/schoolposts/schoolposts.test.js`, `modules/students/enrollmentDrop.test.js`, `modules/students/linkParent.test.js`, `modules/students/promoteStudents.test.js`, `modules/students/transferStudent.test.js`, `modules/uploads/uploads.test.js`, `utils/moderation.test.js`, `utils/moderationCache.test.js`, `utils/moderationViolations.test.js`, `utils/nameSort.test.js`, `utils/occupation.test.js` |
+| DungTD | `modules/calendar/calendar.slots.test.js`, `modules/timetable/timetable.auto.solver.test.js`, `modules/timetable/timetable.quota.test.js` |
+| KhanhND | `modules/ai-comments/aiComments.test.js`, `modules/classes/classSize.test.js` |
+| LinhNM | `modules/admin/accountImport.test.js`, `modules/admin/accounts.input.test.js`, `modules/admin/addRole.test.js`, `modules/admin/roleLock.test.js`, `modules/grades/gradeImport.test.js`, `modules/grades/gradebook.test.js`, `modules/grades/grades.calc.test.js`, `modules/grades/structure.test.js`, `utils/username.test.js` |
+
+Chuyển một file cũ sang Vitest (bước 4):
+
+| `node:test` (trong `src/`) | Vitest (trong `tests/unit/`) |
+| --- | --- |
+| `src/modules/x/y.test.js` | `tests/unit/modules/x/y.spec.js` |
+| `import { describe, it, ... } from 'node:test'` | `import { describe, test, expect, ... } from 'vitest'` |
+| `import ... from '../../testing/localDb.js'` | `import ... from '../../../helpers/localDb.js'` |
+| `await import('./x.service.js')` | `await import('@src/modules/x/x.service.js')` |
+| `it(...)` | `test(...)` |
+| `before(...)` / `after(...)` | `beforeAll(...)` / `afterAll(...)` |
+| `describe('x', { skip: reason }, () => ...)` | `describe.skipIf(reason)('x', () => ...)` |
+| `rollbackEachTest({ beforeEach, afterEach, after })` | `rollbackEachTest()` |
+| `assert.equal(a, b)` / `assert.deepEqual(a, b)` | `expect(a).toBe(b)` / `expect(a).toEqual(b)` |
+| `await assert.rejects(p, appError(400, 'X'))` | `await expect(p).rejects.toMatchObject({ status: 400, code: 'X' })` |
+| `mock.method(obj, 'fn', impl)` / `mock.restoreAll()` | `vi.spyOn(obj, 'fn').mockImplementation(impl)` / `vi.restoreAllMocks()` |
+
+Nội dung kỹ thuật thêm ở bước 1:
+
+`server/package.json`
+```json
+"scripts": {
+  "test": "node --test && vitest run",
+  "test:legacy": "node --test",
+  "test:unit": "vitest run",
+  "test:watch": "vitest",
+  "test:ui": "vitest --ui",
+  "test:coverage": "vitest run --coverage",
+  "test:report": "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml"
+},
+"engines": { "node": ">=20.19" },
+"devDependencies": {
+  "vitest": "4.1.12",
+  "@vitest/ui": "4.1.12",
+  "@vitest/coverage-v8": "4.1.12",
+  "vite": "7.3.8"
+}
+```
+
+`server/vitest.config.js`
+```js
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: {
+    alias: { '@src': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  test: {
+    environment: 'node',
+    include: ['tests/**/*.spec.js'],
+    fileParallelism: false, // one local test database for every file
+    testTimeout: 20000,
+    hookTimeout: 30000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.js'],
+      exclude: ['src/**/*.test.js', 'src/testing/**'],
+      reporter: ['text', 'html'],
+      reportsDirectory: 'coverage',
+    },
+  },
+});
+```
+
+`.gitignore` (thư mục gốc): thêm `server/coverage/` và `server/test-results/`.
+
+`src/testing/localDb.js` (bản `node:test`) giữ nguyên cho test cũ; `tests/helpers/localDb.js` là bản cho Vitest, cùng
+cấu hình DB local và cùng các helper, chỉ khác là tự lấy hook từ `vitest`.

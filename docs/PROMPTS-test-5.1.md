@@ -1,5 +1,11 @@
 # Prompt cho Claude Code — 5 file test còn thiếu (5.1 phần của Anh)
 
+> **Ghi chú 10/12/2026 (QuocMDB): cách viết test trong file này đã được thay bằng `docs/testing-guide.md` (Vitest).**
+> Không dùng các ràng buộc về `node:test`, `node --test`, "KHÔNG thêm package" hay khuôn `enrollmentDrop.test.js` bên dưới:
+> test mới viết bằng Vitest trong `server/tests/unit/<cùng đường dẫn như src>/*.spec.js`, theo mục 5–7 của hướng dẫn.
+> Phần phân tích testcase và dữ liệu seed (mục 0, 1 và ghi chú fixture của từng prompt) vẫn dùng được. AnhNT cập nhật
+> các prompt theo Vitest (bước 5 của kế hoạch trong hướng dẫn).
+
 Ngày 10/12/2026. Chạy từng prompt một, theo thứ tự ở mục cuối. Mỗi prompt = khối ràng buộc chung + phần riêng.
 
 ---

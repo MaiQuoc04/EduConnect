@@ -6,3 +6,7 @@ certs/*.pem
 .DS_Store
 *.log
 server/uploads/
+
+# Vitest output (docs/testing-guide.md)
+server/coverage/
+server/test-results/
