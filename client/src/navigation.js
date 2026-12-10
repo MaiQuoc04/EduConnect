@@ -69,7 +69,7 @@ export const NAV_SECTIONS = [
     items: [
       { to: '/grades/entry', label: 'Nhập điểm', icon: 'edit_note', roles: ['TEACHER'] }, // SCR-44 UC-83..UC-85
       { to: '/grades/results', label: 'Kết quả học tập', icon: 'grading', roles: ['SCHOOL_MANAGER', 'TEACHER', 'STUDENT', 'PARENT'] }, // SCR-47 UC-88
-      { to: '/grades/semester-comments', label: 'Nhận xét học kỳ', icon: 'rate_review', roles: ['TEACHER', 'SCHOOL_MANAGER'] }, // SCR-47 › AI comments proposal
+      { to: '/grades/semester-comments', label: 'Nhận xét học kỳ', icon: 'rate_review', roles: ['TEACHER', 'SCHOOL_MANAGER'] }, // SCR-94 UC-144 (AI-assisted comments)
       { to: '/grades/structure', label: 'Cấu trúc điểm', icon: 'tune', roles: ['SCHOOL_MANAGER'] }, // SCR-25 UC-81, UC-82
       { to: '/grades/control', label: 'Quản lý sổ điểm', icon: 'fact_check', roles: ['SCHOOL_MANAGER'] }, // SCR-68 UC-86, UC-87
     ],

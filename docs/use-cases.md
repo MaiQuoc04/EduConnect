@@ -1,4 +1,4 @@
-# Use cases (UC-01..UC-142, UC-89 removed) – numbering after the 20/10/2026 database review
+# Use cases (UC-01..UC-145, UC-89 removed) – numbering after the 20/10/2026 database review
 
 UC-117..UC-128 (added 18/11/2026 by the lead): features already built in the code that had no use case yet; each is
 listed under its feature below. UC-129..UC-131 (added 20/11/2026 by the lead): the group feed comment likes and
@@ -7,11 +7,13 @@ hide a 1-1 chat or a team from one's own conversation list (FE-06; business rule
 lead): the School Manager settings page merged on 24/11/2026 (FE-10, Dung; screen SCR-86). UC-134..UC-139 (added
 25/11/2026, FE-08 Anh): community standards – automatic content check, message reports, violation statistics, unhide
 and rules (business rules §17; screens SCR-87..SCR-93); listed under FE-08 with the sub-feature "Community Standards".
-UC-141 (added 10/12/2026 by the lead, FE-12 Quoc; UC-140 is FE-02's Record / Undo Student Leaving, used in the code
-since 30/11/2026, its row still owed): email chosen students and their parents the attendance of a
-period with their semester figures (business rules §12; on the existing sheets SCR-52, SCR-56, SCR-57).
-UC-142 (added 10/12/2026 by the lead, FE-09 Quoc): the class event reminder and the four extracurricular activity
-notifications are also emailed to the students and parents who receive them (business rules §9; no screen).
+UC-140 (FE-02 Anh, used in the code since 30/11/2026; row added 10/12/2026 by the lead): record / undo a student
+leaving (business rules §4). UC-141 (added 10/12/2026 by the lead, FE-12 Quoc): email chosen students and their
+parents the attendance of a period with their semester figures (business rules §12; on the existing sheets SCR-52,
+SCR-56, SCR-57). UC-142 (added 10/12/2026 by the lead, FE-09 Quoc): the class event reminder and the four
+extracurricular activity notifications are also emailed to the students and parents who receive them (business
+rules §9; no screen). UC-143..UC-145 (added 10/12/2026 by the lead): AI-assisted teacher comments merged on
+08/12/2026 (FE-11, built by Khanh; business rules §11 "AI-assisted comments"; screens SCR-44, SCR-47, SCR-94).
 
 Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account. "Homeroom Teacher" is not a role: it is a Teacher who is `classes.homeroom_teacher_id` of that class.
 
@@ -42,6 +44,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-12 | View Student's Parents | School Manager | Parent Linking | View the parents linked to a student. |
 | UC-13 | Link / Unlink Parent–Student | School Manager | Parent Linking | Link or unlink a parent and a student (at most 2 parents per student), from the student or the parent side. |
 | UC-14 | Import Parent–Student Links | School Manager | Parent Linking | Link parents and students in bulk from a file (student code, parent phone, relationship), with a preview; valid rows are saved, invalid ones listed (same pattern as UC-96). |
+| UC-140 | Record / Undo Student Leaving | School Manager | Enrollment Changes | Record that a student stops studying (“Nghỉ học”, reason optional, kept in the activity log): the enrollment of that school year becomes `DROPPED` at once, the student leaves the class groups and teams, the parents leave the general and parent groups, the student is off the attendance list from that day; the account is not locked. Done from the student detail (“Ghi nhận nghỉ học”, SCR-08) or as the “Nghỉ học” choice of a promotion (UC-11, SCR-11). Undo (“Huỷ ghi nhận nghỉ học”) reopens the enrollment and the class group memberships (not teams), refused while the student studies in another class of that year. A graduated student's grade-12 row cannot be recorded as leaving (business rules §4; used in the code since 30/11/2026, row added 10/12/2026). |
 
 ## FE-03 Teacher Management
 
@@ -68,7 +71,7 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-25 | Update Subject | School Manager | Academic Year & Subject Setup | Update a subject. |
 | UC-26 | Manage Class Types | School Manager | Academic Year & Subject Setup | Define class types (each for one grade, at least one grade required) and, for each school year, their subjects and periods per week; subjects lock once grades exist. Every subject weight is 1 (not shown). |
 | UC-27 | Import Class List | School Manager | Class Groups | Import classes and their students (accounts must exist; only students not studying in a class of the previous school year); automatically creates the general, student and parent groups of each class. |
-| UC-28 | Create Class Group | School Manager | Class Groups | Create a class manually (its three groups are created too) and add students not studying in a class of the previous school year nor this year, also to an existing class (max 45 studying students). |
+| UC-28 | Create Class Group | School Manager | Class Groups | Create a class manually (its three groups are created too) and add students not studying in a class of the previous school year nor this year, also to an existing class (class size: above the recommended size – default 45 – only after a confirmation, never above the hard cap – default 55; both School Manager settings, UC-133, business rules §4, 27/11/2026). |
 | UC-29 | View Group List | Teacher, Student, Parent, School Manager | Class Groups | View the groups the user belongs to (School Manager: all class groups, without their feeds or chats). |
 | UC-30 | View Group Detail | Teacher, Student, Parent, School Manager | Class Groups | View a group's information. |
 | UC-31 | View Group Members | Teacher, Student, Parent, School Manager | Class Groups | View the members of a group. |
@@ -192,6 +195,9 @@ Source: Report 3 section 4.2 (draft v1.3). Actor "User" = any signed-in account.
 | UC-88 | View Grades | Teacher, Student, Parent, School Manager | Academic Results | View grades, semester / year subject averages and the academic level (Tốt / Khá / Đạt / Chưa đạt, Circular 22, since 23/11/2026) within the role's scope (student / parent: finalized grade books only). |
 | UC-89 | View Class Ranking | Teacher, Student, Parent, School Manager | Academic Results | **Removed 23/11/2026** (Circular 22: no overall average, students are not compared); replaced by the academic level in UC-88. |
 | UC-128 | Export Grade Book | Teacher, School Manager | Academic Results | Export a grade book (class × subject × semester) to Excel, finalized or not: each score, the semester average, the book status and a note (added 18/11/2026). |
+| UC-143 | Write Subject Comments | Teacher | AI-assisted Comments | From the grade entry screen (SCR-44, “Nhận xét môn học”), write one comment per student for an assigned class, subject and semester (at most 500 characters); “Gợi ý” asks the AI (or the built-in template) for a suggestion once the student has every score of the semester, the teacher edits it and saves; a suggestion is never saved by itself; read only once the grade book is finalized; the class's other teachers and the School Manager read them (business rules §11; merged 08/12/2026, added 10/12/2026). |
+| UC-144 | Prepare and Send Semester Comments | Homeroom Teacher | AI-assisted Comments | On “Nhận xét học kỳ” (SCR-94), once every grade book of the semester is finalized, generate draft comments for the whole class (strengths, points to improve, advice; in the background with progress) or write them by hand, edit, approve and send them; sending notifies the student and the linked parents; a sent comment edited later goes back to draft and must be sent again; a comment is flagged when the results changed after it was written. The School Manager reads every class's comments (business rules §11; merged 08/12/2026, added 10/12/2026). |
+| UC-145 | View Semester Comments | Student, Parent | AI-assisted Comments | View the semester comments sent to one's own or the selected child's family under the academic results (SCR-47), with the homeroom teacher's name and a note when they were written with the help of the AI; only sent comments are shown (business rules §11; merged 08/12/2026, added 10/12/2026). |
 
 ## FE-12 Attendance Management
 

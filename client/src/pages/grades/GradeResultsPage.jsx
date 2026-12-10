@@ -115,7 +115,7 @@ function OwnView() {
         </div>
       )}
       {studentId && yearId && <StudentReportCard studentId={studentId} schoolYearId={yearId} />}
-      {/* AI-assisted comments proposal (08/12/2026): the homeroom teacher's semester comments that were sent */}
+      {/* UC-145 (AI-assisted comments, 08/12/2026): the homeroom teacher's semester comments that were sent */}
       {studentId && yearId && <SemesterCommentCard studentId={studentId} schoolYearId={yearId} />}
     </>
   );

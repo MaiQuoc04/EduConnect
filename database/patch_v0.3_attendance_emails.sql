@@ -1,6 +1,7 @@
 -- patch_v0.3_attendance_emails.sql – FE-12 attendance email to the student and parents (UC-141, business rules §12,
--- last bullet; agreed by the lead 10/12/2026, Quoc). PROPOSED – not run on the shared DB yet: run it on a throw-away
--- local database (scripts/dev-local-db.js) until the lead approves.
+-- last bullet; agreed by the lead 10/12/2026, Quoc). Approved by the lead; RUN on the shared DB 10/12/2026 (the first
+-- run did not take effect; run again the same day after the merge 6581ee9: table, RLS, indexes and CHECKs checked).
+-- Only for a database created before 10/12/2026: a new database gets the table from educonnect_schema_v0.3.sql.
 --
 -- On an attendance sheet the person saving ticks "Gửi email" on chosen students; on saving, the student and every
 -- linked parent with an active account get one email each (status of that period, the teacher's note, semester

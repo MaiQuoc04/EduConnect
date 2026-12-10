@@ -3,8 +3,8 @@ import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import * as semester from './semesterComments.service.js';
 import * as subject from './subjectComments.service.js';
 
-// AI-assisted teacher comments (proposal 08/12/2026, Khanh – AI_semester_comment_plan.md; UC numbers to be given by
-// the lead). Mounted at /grades next to FE-11 (whose routes are untouched). Permissions on the ACTIVE role, data scope
+// AI-assisted teacher comments (Khanh, merged 08/12/2026; FE-11 UC-143 subject comments, UC-144 semester comments,
+// UC-145 view – numbered by the lead 10/12/2026; business-rules §11). Mounted at /grades next to FE-11 (whose routes are untouched). Permissions on the ACTIVE role, data scope
 // checked in the services. System Admin never reaches these routes (no content for System Admin, business-rules §1).
 const router = Router();
 const TEACHER = requireRole('TEACHER');

@@ -1,22 +1,25 @@
-# Screen list (SCR-1..SCR-93, SCR-48 removed)
+# Screen list (SCR-1..SCR-95, SCR-48 removed)
 
 Source: Report 3 section 5.1 (draft v1.3). Screen numbers here are Report 3's; the numbering in `Screen_List_Report3_v1.2` (ordered by FE) differs. Besides desktop, 8 screens also need a mobile layout (decided 18/10): Login Page, Group Feed, Group Post Detail, Chat Room, School Feed, Timetable View, Academic Results, Child Attendance. No dashboard screen.
 
 SCR-74..SCR-83 (added 18/11/2026 by the lead): pages already running in the code that had no screen number. Existing
-numbers are never changed (code comments refer to them). Screens marked "(planned)" belong to FE-09 / FE-12, still being
-built in Iteration 3. SCR-84 (added 20/11/2026): the group comment report queue merged on 19/11/2026 (FE-05).
+numbers are never changed (code comments refer to them). The FE-09 / FE-12 screens (SCR-4, SCR-51..SCR-56) were marked
+"(planned)" until they were merged on 18/11/2026 (mark removed 10/12/2026). SCR-84 (added 20/11/2026): the group comment report queue merged on 19/11/2026 (FE-05).
 SCR-85 (added 23/11/2026, FE-13, already in Report 3): contact details of an account changed by the School Manager.
 SCR-86 (added 24/11/2026 by the lead): the School Manager settings page merged on 24/11/2026 (FE-10, UC-133).
 SCR-87..SCR-93 (added 25/11/2026, FE-08 Anh): community standards – the School Manager's page “Quy chuẩn cộng đồng” and its
 tabs, one person's violation history, the review of a reported message and the report dialog in the chat (UC-135..UC-139,
 business rules §17). Tables and filters only, no dashboard.
+SCR-94 (added 10/12/2026 by the lead): the homeroom teacher's semester comments page merged on 08/12/2026 (FE-11,
+AI-assisted comments, UC-144). SCR-95 (added 10/12/2026 by the lead): the teacher's sent notifications page (FE-09,
+UC-68), running since 18/11/2026 without a number.
 
 | # | Screen | Feature | Description |
 |---|---|---|---|
 | 1 | Login Page | FE-01 | Allows User to authenticate using the school-issued account |
 | 2 | School Feed | FE-08 | Displays school-wide posts and provides access to school feed management. |
 | 3 | User Profile | FE-01 | Displays the User's profile information; a Parent also opens each linked child's profile from it (UC-109). |
-| 4 | Notifications | FE-09 | Displays notifications and reminders relevant to User. (planned) |
+| 4 | Notifications | FE-09 | Displays notifications and reminders relevant to User. |
 | 5 | School Post Detail | FE-08 | Displays details of a school announcement or news post. |
 | 6 | Update School Post | FE-08 | Allows School Manager to update an existing school announcement or news post. |
 | 7 | Student List | FE-02 | Displays students managed by the school. A studying student of a year not started yet / ended is labelled “Đã xếp lớp” / “Đã hoàn thành” (27/11/2026). Graduated students (business rules §4, 07/12/2026, decided by Anh): “Đã ra trường” + “12D1 · 2026–2027” instead of “Chưa xếp lớp”, listed after the students with a class; one more choice “Đã ra trường” in the placement filter; “Chưa xếp lớp” no longer lists them. |
@@ -56,19 +59,19 @@ business rules §17). Tables and filters only, no dashboard.
 | 41 | Calendar Event Detail | FE-10 | Displays detailed information about a selected calendar event. |
 | 42 | Update Calendar Event | FE-10 | Allows an authorized Teacher to update an existing calendar event. |
 | 43 | Group Chat | FE-06 | Allows members to communicate within a class group chat. |
-| 44 | Grade Entry | FE-11 | Allows Teacher to enter or update student grades, import them from Excel, finalize the grade book and export it to Excel. |
+| 44 | Grade Entry | FE-11 | Allows Teacher to enter or update student grades, import them from Excel, finalize the grade book and export it to Excel. Since 08/12/2026 the dialog “Nhận xét môn học” writes one comment per student, with “Gợi ý” (AI or template) (UC-143). |
 | 45 | Timetable View | FE-10 | Displays the class timetable or teaching schedule relevant to the User. |
 | 46 | Time Table Detail | FE-10 | Displays detailed information about a selected timetable entry. |
-| 47 | Academic Results | FE-11 | Displays academic results according to the User's permissions. |
+| 47 | Academic Results | FE-11 | Displays academic results according to the User's permissions. Since 08/12/2026 a student or parent also sees the semester comments sent by the homeroom teacher under the report card (UC-145). |
 | 48 | Class Ranking | FE-11 | Removed 23/11/2026 (Circular 22 does not compare students): the academic level of each student is shown on SCR-47. |
 | 49 | Conversation List | FE-06 | Displays conversations available to the current User; "⋯" on a 1-1 chat or a team hides it (UC-132, 20/11/2026). |
 | 50 | Chat Room | FE-06 | Displays a selected conversation and allows Users to exchange messages. |
-| 51 | Attendance Statistics | FE-12 | Displays attendance statistics according to the current user's role and scope. (planned) |
-| 52 | Attendance Correction | FE-12 | Allows School Manager to review and correct attendance records when necessary. Since 10/12/2026 also the "Gửi email" checkbox per student and the email results (UC-141). (planned) |
-| 53 | Select Child | FE-12 | Allows a Parent linked to multiple students to select the child whose information will be viewed or managed. (planned) |
-| 54 | Child Attendance | FE-12 | Displays attendance information of the child selected by the Parent. (planned) |
-| 55 | Personal Attendance | FE-12 | Displays the Student's personal attendance record. (planned) |
-| 56 | Class Attendance | FE-12 | Allows Teacher to view and manage attendance records for an authorized class. Since 10/12/2026 each student row has a "Gửi email" checkbox (sent on saving) and "Đã gửi email lúc HH:mm" opening the results per recipient (UC-141). (planned) |
+| 51 | Attendance Statistics | FE-12 | Displays attendance statistics according to the current user's role and scope. |
+| 52 | Attendance Correction | FE-12 | Allows School Manager to review and correct attendance records when necessary. Since 10/12/2026 also the "Gửi email" checkbox per student and the email results (UC-141). |
+| 53 | Select Child | FE-12 | Allows a Parent linked to multiple students to select the child whose information will be viewed or managed. |
+| 54 | Child Attendance | FE-12 | Displays attendance information of the child selected by the Parent. |
+| 55 | Personal Attendance | FE-12 | Displays the Student's personal attendance record. |
+| 56 | Class Attendance | FE-12 | Allows Teacher to view and manage attendance records for an authorized class. Since 10/12/2026 each student row has a "Gửi email" checkbox (sent on saving) and "Đã gửi email lúc HH:mm" opening the results per recipient (UC-141). |
 | 57 | Teaching Schedule | FE-10 | Displays the teaching schedule assigned to the Teacher. |
 | 58 | Teaching Schedule Detail | FE-10 | Displays detailed information about a selected teaching schedule entry. |
 | 59 | Account List | FE-13 | Displays user accounts managed at the system administration level. Since 23/11/2026 one page per account type under the menu group "Quản lý tài khoản" (Học sinh, Giáo viên, Phụ huynh, Quản lý nhà trường, Quản trị hệ thống): the list with the role fixed, plus "Thêm" (SCR-61) and "Nhập từ file" (SCR-76) except for System Admin accounts. The list of every account ("Tài khoản người dùng") was removed. |
@@ -106,3 +109,5 @@ business rules §17). Tables and filters only, no dashboard.
 | 91 | Community Standards – Message Reports | FE-08 | Tab “Báo cáo tin nhắn” (the tab “Báo cáo bình luận” after it is SCR-83, 27/11/2026): the queue of reported chat messages, waiting / handled, “Cần được hỗ trợ” first and highlighted; a handled report shows its “Hành vi xử lý”: the decision, who and when, the “Kết quả hỗ trợ” if any, and every “Xem hội thoại xung quanh” (who, when, reason) or “Không xem hội thoại xung quanh”; the menu entry shows how many wait – message and comment reports since 27/11/2026 – highlighted when one is “Cần được hỗ trợ” (UC-136). |
 | 92 | Review Message Report | FE-08 | Opened from SCR-91: only the reported message (content, sender, time and its files: pictures as thumbnails opening large, videos in a player, other files with name, size and “Mở”; 29/11/2026); “Xem hội thoại xung quanh” after giving a reason shows a read-only window of 6 messages before and after it, the reported one highlighted with its files as above, the others with file name, size and “Mở” only, and is logged with the reason. File links last 10 minutes; opening the item again gives new ones. No view of the whole chat (27/11/2026). Decision “Ẩn tin nhắn” / “Giữ nguyên”, or only “Ghi nhận”, with a required “Kết quả hỗ trợ” for “Cần được hỗ trợ” (UC-136). |
 | 93 | Report Message | FE-08 | Dialog opened from a message of someone else in the Chat Room (SCR-50): a reason, an optional note (required for “Lý do khác”); choosing “Cần được hỗ trợ” shows where to get help at once (UC-135). Needs a mobile layout (Chat Room). |
+| 94 | Semester Comments | FE-11 | Page “Nhận xét học kỳ” (route /grades/semester-comments, menu for Teacher and School Manager): the homeroom teacher picks a class and semester, generates draft comments for the whole class with the AI once every grade book is finalized (progress shown; “Theo mẫu” when the built-in template wrote it), writes or edits each student's strengths, points to improve and advice, approves and sends them; a comment whose results changed is flagged. The School Manager reads every class, read only (UC-144). |
+| 95 | Sent Notifications | FE-09 | Page “Thông báo đã gửi” (route /notifications/sent, Teacher): the notifications about class events and extracurricular activities the teacher created, with read / total and the people who have not read, unread first (UC-68). |

@@ -17,8 +17,8 @@ import { payloadHash, semesterPayload } from './payload.js';
 import { SEMESTER_KEYS } from './prompts.js';
 import { wakeWorker } from './worker.js';
 
-// AI-assisted comments, level 2 – the homeroom teacher's semester comment per student (SCR-47 Academic Results,
-// "Nhận xét học kỳ"; proposal, plan §4 endpoints 3–8; UC numbers to be given by the lead).
+// AI-assisted comments, level 2 – the homeroom teacher's semester comment per student (SCR-94 "Nhận xét học kỳ",
+// UC-144; the family's view on SCR-47 is UC-145; business-rules §11).
 // Who: the CURRENT homeroom teacher of the class (classes.homeroom_teacher_id) writes, generates, approves and sends;
 // the School Manager reads; students / parents read only what was SENT (PUBLISHED). System Admin: never (routes).
 // Generation needs every grade book of the semester finalized: the comment then states the same results the family

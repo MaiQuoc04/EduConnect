@@ -19,7 +19,7 @@ import useGradeOptions from './useGradeOptions.js';
 import './aiComments.css';
 import './grades.css';
 
-// SCR-47 Academic Results › "Nhận xét học kỳ" (AI-assisted comments proposal 08/12/2026, level 2): the homeroom
+// SCR-94 "Nhận xét học kỳ" – UC-144 (AI-assisted comments, merged 08/12/2026, level 2): the homeroom
 // teacher generates a draft comment for every student (AI, or the built-in template), edits, approves and sends them
 // to the students and parents. The School Manager reads. Generation needs every grade book of the semester finalized.
 
