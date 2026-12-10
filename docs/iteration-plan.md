@@ -30,7 +30,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
 ## Current status (read first; update after every merge, schema patch or new decision)
 
 - **Repo docs aligned with the running code (10/12/2026, lead, docs, schema file and code comments only – no logic,
-  API or shared DB change; not committed yet):** after a check of `develop` `dfef637` against the docs, so that the
+  API or shared DB change; branch `docs/align-docs-with-code`, commit `c0c9721`, merged into `develop` 10/12/2026 by
+  the lead, merge commit `c688ab3`, pushed):** after a check of `develop` `dfef637` against the docs, so that the
   repo docs can be the reference for the R1–R7 fixes.
   - **New numbers (lead):** UC-140 Record / Undo Student Leaving (FE-02, code since 30/11) now has its row;
     AI-assisted comments (FE-11, merged 08/12) = **UC-143** Write Subject Comments, **UC-144** Prepare and Send
