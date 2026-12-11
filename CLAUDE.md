@@ -1,7 +1,8 @@
 # EduConnect – guide for AI coding agents
 
-EduConnect is a school communication and academic management web app for **one Vietnamese high school**
-(capstone project SEP490-G39). Team: Quoc (lead), Anh, Dung, Khanh, Linh. **UI text is Vietnamese** (full
+EduConnect is a web app for **one Vietnamese high school** (capstone project SEP490-G39). Official project title
+(use it verbatim on slides, reports and diagrams, never a paraphrase): **"EduConnect – A Web-based Community and
+Communication Platform for High Schools"**. Team: Quoc (lead), Anh, Dung, Khanh, Linh. **UI text is Vietnamese** (full
 diacritics, calm tone, no exclamation marks – see the Stitch "Ink & Paper" design). Code, comments and API messages
 stay in English; the client maps each API error `code` to Vietnamese in `client/src/messages.js`.
 
