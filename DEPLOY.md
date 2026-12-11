@@ -297,23 +297,33 @@ awk -F= '/^[A-Z]/ {
 
 Nhóm lỗi "chạy ở máy mình mà hỏng trên server", vì mỗi thứ sai một nửa ở một phía.
 
-### 3.1. `trust proxy` ↔ Nginx — PHẢI SỬA CODE
+### 3.1. `trust proxy` ↔ Nginx — code đã sửa, còn phải khớp số hop
 
-`server/src/app.js` hiện là:
+Đã sửa 23/11 (`a4e3256`). `server/src/app.js:13` hiện là:
 
 ```js
-app.set('trust proxy', true);
+app.set('trust proxy', 1);
 ```
 
-- [ ] Đổi thành `app.set('trust proxy', 1);`
-
-> `true` nghĩa là tin **toàn bộ** chuỗi `X-Forwarded-For`, nên bất kỳ ai cũng gửi được header giả và
-> `req.ip` thành địa chỉ họ bịa. EduConnect dùng `req.ip` để ghi `activity_logs` (business-rules §13)
-> cho các hành động nhạy cảm: đặt lại mật khẩu, khoá tài khoản, đổi cài đặt hệ thống. Nhật ký truy
-> vết với IP giả còn tệ hơn không có nhật ký.
+> Giá trị cũ `true` nghĩa là tin **toàn bộ** chuỗi `X-Forwarded-For`, nên bất kỳ ai cũng gửi được
+> header giả và `req.ip` thành địa chỉ họ bịa. EduConnect dùng `req.ip` để ghi `activity_logs`
+> (business-rules §13) cho các hành động nhạy cảm: đặt lại mật khẩu, khoá tài khoản, đổi cài đặt hệ
+> thống. Nhật ký truy vết với IP giả còn tệ hơn không có nhật ký.
 >
-> Sau nginx đúng một hop, nên giá trị đúng là `1`. Đặt **thiếu** (bỏ hẳn) thì mọi người dùng đều
-> thành `127.0.0.1`; đặt **thừa** (`true`) thì khách tự bịa. Chỗ này không có mặc định an toàn.
+> Đặt **thiếu** (bỏ hẳn) thì mọi người dùng đều thành `127.0.0.1`; đặt **thừa** (`true`) thì khách
+> tự bịa. Chỗ này không có mặc định an toàn.
+
+Con số `1` đúng với **đúng một** proxy đứng trước Node, nên nó vẫn phải khớp với phía máy chủ:
+
+- [ ] Nginx ở mục 2.6 là proxy duy nhất trước Node. Khối `location /api/` của nó đã có
+      `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` — và đó là khối duy nhất cần:
+      `req.ip` chỉ được dùng trong các controller HTTP dưới `/api/`, socket handler không dùng IP và
+      `/uploads/` là file tĩnh. Đừng thêm header đó vào hai khối kia cho "đủ bộ".
+- [ ] **Nếu sau này đặt Cloudflare hay CDN nào trước Nginx thì `1` thành sai**: lúc đó `req.ip` là
+      IP của Nginx chứ không phải của khách, và phải đổi thành `2`. Đây là lý do con số này nằm ở
+      mục "phải khớp nhau giữa hai nơi" chứ không phải việc sửa code một lần cho xong.
+- [ ] Kiểm sau khi deploy: đăng nhập bằng 4G trên điện thoại, rồi xem dòng mới nhất trong
+      `activity_logs` — cột IP phải là IP nhà mạng, không phải `127.0.0.1` và cũng không phải IP VPS.
 
 ### 3.2. `CLIENT_ORIGIN` ↔ tên miền Vercel
 
@@ -323,33 +333,38 @@ app.set('trust proxy', true);
 Socket.io cùng bị chặn. Preview deployment của Vercel nằm ở subdomain ngẫu nhiên và sẽ bị chặn — đó
 là chủ đích.
 
-### 3.3. `VITE_*` được nhúng **lúc build** — PHẢI SỬA CODE
+### 3.3. `VITE_*` được nhúng **lúc build** — code đã sửa, còn phải đặt biến trên Vercel
 
-Client đang dựa vào proxy của Vite, thứ chỉ tồn tại khi `npm run dev`:
+Đã sửa 23/11 (`2608eab`, và `ddb718d` thêm file mẫu). Hiện tại:
 
 ```js
-// client/src/api/client.js:12
-export const api = axios.create({ baseURL: '/api/v1' });
+// client/src/api/client.js:14
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api/v1' });
 
-// client/src/context/SocketContext.jsx:25
-const s = io({ auth: { token }, transports: ['websocket', 'polling'] });
+// client/src/context/SocketContext.jsx:26
+const url = import.meta.env.VITE_SOCKET_URL;
+const opts = { auth: { token }, transports: ['websocket', 'polling'] };
+const s = url ? io(url, opts) : io(opts);
 ```
 
-Lên Vercel thì `/api/v1` trỏ vào chính Vercel và không có gì ở đó.
+Trước đó client dựa vào proxy của Vite, thứ chỉ tồn tại khi `npm run dev`, nên lên Vercel thì
+`/api/v1` trỏ vào chính Vercel và không có gì ở đó.
 
-- [ ] `client.js`: `baseURL: import.meta.env.VITE_API_URL || '/api/v1'`
-      Dùng `||`, **không dùng `??`**: `??` chỉ bắt `undefined`, nên một dòng `VITE_API_URL=`
-      bỏ trống trong `.env` sẽ cho `baseURL` rỗng và mọi lời gọi API hỏng với lỗi 404 khó đoán.
-- [ ] `SocketContext.jsx`: `io(import.meta.env.VITE_SOCKET_URL || undefined, { ... })`
-- [ ] Tạo `client/.env.example` ghi hai biến này (hiện chưa có file đó).
-- [ ] Trên Vercel đặt `VITE_API_URL=https://api.<ten-mien>/api/v1` và
-      `VITE_SOCKET_URL=https://api.<ten-mien>`
+Cả hai chỗ coi **chuỗi rỗng như chưa đặt** (`||`, và `url ? :`), **không dùng `??`**: `??` chỉ bắt
+`undefined`, nên một dòng `VITE_API_URL=` bỏ trống sẽ cho `baseURL` rỗng và mọi lời gọi API hỏng với
+lỗi 404 khó đoán. Nhờ vậy chép `client/.env.example` thành `.env` rồi để trống vẫn chạy được ở máy
+dev, và `npm run dev` vẫn đi qua proxy trong `vite.config.js` như cũ — không ai phải tạo `.env` để
+code chạy. `client/.env.example` đã có và tự giải thích hai biến này.
 
-> Giữ fallback `'/api/v1'` để `npm run dev` ở máy vẫn chạy qua proxy như cũ, không ai phải tạo
-> `.env` để code chạy.
->
-> **Đổi biến này trên Vercel phải build lại**, restart không ăn thua: Vite thay giá trị vào mã nguồn
-> lúc build.
+Còn lại là việc trên Vercel, Settings > Environment Variables:
+
+- [ ] `VITE_API_URL=https://api.<ten-mien>/api/v1` — **có** `/api/v1` ở cuối.
+- [ ] `VITE_SOCKET_URL=https://api.<ten-mien>` — **không** có đường dẫn ở cuối. Hai biến khác dạng
+      nhau: một cái là base URL của REST, một cái là origin của Socket.io.
+- [ ] **Đổi biến rồi phải build lại**, restart không ăn thua: Vite thay giá trị vào mã nguồn lúc
+      build. Trên Vercel là Deployments > dấu ba chấm của bản deploy > Redeploy.
+- [ ] Kiểm sau khi deploy: mở tab Network của trình duyệt, các lời gọi phải đi tới `api.<ten-mien>`
+      chứ không phải tên miền Vercel.
 
 ### 3.4. `TZ`
 
@@ -362,7 +377,7 @@ VPS mặc định chạy UTC — mọi chỗ JavaScript tự tính giờ sẽ l�
 
 ## 4. Vercel
 
-- [ ] **SPA rewrite về `index.html`.** Tạo `client/vercel.json`:
+`client/vercel.json` đã có từ 23/11 (`ddb718d`):
 
 ```json
 {
@@ -370,14 +385,15 @@ VPS mặc định chạy UTC — mọi chỗ JavaScript tự tính giờ sẽ l�
 }
 ```
 
-> Thiếu thì mở thẳng `/students/12` hay `/school-feed?post=5` trả 404; chỉ bấm từ trang chủ mới chạy.
-> EduConnect dùng React Router và có nhiều đường dẫn sâu, kể cả link chia sẻ một bài đăng.
->
-> **Kiểm bằng cách gõ thẳng một URL sâu vào thanh địa chỉ**, không phải bấm từ trang chủ. Đây là lỗi
-> hay lọt nhất vì bấm trong app thì không bao giờ thấy.
+> Thiếu rewrite thì mở thẳng `/students/12` hay `/school-feed?post=5` trả 404; chỉ bấm từ trang chủ
+> mới chạy. EduConnect dùng React Router và có nhiều đường dẫn sâu, kể cả link chia sẻ một bài đăng.
 
-- [ ] Root Directory của project Vercel trỏ vào `client/`.
+- [ ] **Root Directory của project Vercel trỏ vào `client/`.** Ô này quyết định luôn cả rewrite:
+      `vercel.json` nằm trong `client/`, nên để Root Directory ở gốc repo thì Vercel không đọc thấy
+      file và lỗi 404 đường dẫn sâu quay lại. Hai thứ không độc lập với nhau.
 - [ ] Build command `npm run build`, output `dist`.
+- [ ] **Kiểm bằng cách gõ thẳng một URL sâu vào thanh địa chỉ**, không phải bấm từ trang chủ. Đây là
+      lỗi hay lọt nhất, vì bấm trong app thì không bao giờ thấy.
 
 ---
 
