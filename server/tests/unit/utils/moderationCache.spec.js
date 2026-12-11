@@ -1,9 +1,11 @@
 // Unit tests for the in-memory moderation rules (moderation phase 4, step 0): nothing a request does may wait for a
-// load of the rules. Run: npm test (node --test). The loader is injected; no database.
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { buildRuleIndex } from './moderation.js';
-import { createModerationCache } from './moderationCache.js';
+// load of the rules. FE-08 School Feed, AnhNT. Converted from src/utils/moderationCache.test.js (node:test) on
+// 11/12/2026, same 7 cases and the same expected results (docs/testing-guide.md, sections 5-7 and 10).
+// Not part of any Report 5.1 sheet (docs/PROMPTS-test-5.1.md, section 0), so the test names are kept as they were
+// instead of UTC ids. The loader is injected and the clock is a parameter: no database, no fake timers.
+import { describe, expect, test } from 'vitest';
+import { buildRuleIndex } from '@src/utils/moderation.js';
+import { createModerationCache } from '@src/utils/moderationCache.js';
 
 const RULES = [
   { ruleId: 1, pattern: 'giết mày', matchType: 'PHRASE', accentInsensitive: false, category: 'VIOLENCE', isActive: true },
@@ -43,40 +45,40 @@ const quietLogger = () => {
 const flush = () => new Promise((resolve) => setImmediate(resolve)); // let settled promises run their callbacks
 
 describe('moderation cache – never waits for a load', () => {
-  it('answers at once while the very first load hangs: the check is off, logged once, one load only', async () => {
+  test('answers at once while the very first load hangs: the check is off, logged once, one load only', async () => {
     const hanging = deferred();
     const { load, calls } = scriptedLoader([hanging]);
     const { lines, logger } = quietLogger();
     const cache = createModerationCache({ load, logger });
     for (let i = 0; i < 5; i += 1) {
       const result = cache.moderate('tao giết mày'); // synchronous: it cannot be waiting for anything
-      assert.deepEqual(result, NOT_HIDDEN);
+      expect(result).toEqual(NOT_HIDDEN);
     }
-    assert.deepEqual(cache.get(), { enabled: false, index: null });
+    expect(cache.get()).toEqual({ enabled: false, index: null });
     await flush();
-    assert.equal(calls.length, 1, 'one load at a time');
-    assert.equal(lines.warn.length, 1, 'the "not loaded yet" line is written once');
+    expect(calls.length, 'one load at a time').toBe(1);
+    expect(lines.warn.length, 'the "not loaded yet" line is written once').toBe(1);
   });
 
-  it('keeps checking with the old copy while a reload of an expired copy hangs', async () => {
+  test('keeps checking with the old copy while a reload of an expired copy hangs', async () => {
     let clock = 0;
     const hanging = deferred();
     const { load, calls } = scriptedLoader([COPY, hanging]);
     const cache = createModerationCache({ load, now: () => clock, maxAgeMs: 1000, logger: quietLogger().logger });
     cache.start();
     await flush();
-    assert.equal(cache.moderate('tao giết mày').hidden, true);
+    expect(cache.moderate('tao giết mày').hidden).toBe(true);
     clock = 5000; // the copy is now too old: a reload starts in the background and hangs
     const started = performance.now();
     for (let i = 0; i < 20; i += 1) {
-      assert.deepEqual(cache.moderate('tao giết mày'), { hidden: true, category: 'VIOLENCE', ruleIds: [1] });
+      expect(cache.moderate('tao giết mày')).toEqual({ hidden: true, category: 'VIOLENCE', ruleIds: [1] });
     }
-    assert.ok(performance.now() - started < 50, 'twenty checks did not wait for the hanging load');
+    expect(performance.now() - started < 50, 'twenty checks did not wait for the hanging load').toBe(true);
     await flush();
-    assert.equal(calls.length, 2, 'the expired copy started exactly one background load');
+    expect(calls.length, 'the expired copy started exactly one background load').toBe(2);
   });
 
-  it('a hanging load does not block several requests sent together (like comments in their transactions)', async () => {
+  test('a hanging load does not block several requests sent together (like comments in their transactions)', async () => {
     const { load } = scriptedLoader([COPY, deferred()]);
     const cache = createModerationCache({ load, logger: quietLogger().logger });
     cache.start();
@@ -86,46 +88,46 @@ describe('moderation cache – never waits for a load', () => {
       Promise.all(['vcl', 'giết mày nhé', 'chào cả lớp'].map(async (t) => cache.moderate(t))),
       new Promise((resolve) => setTimeout(() => resolve('timeout'), 200)),
     ]);
-    assert.notEqual(outcome, 'timeout');
-    assert.deepEqual(outcome.map((r) => r.hidden), [true, true, false]);
+    expect(outcome).not.toBe('timeout');
+    expect(outcome.map((r) => r.hidden)).toEqual([true, true, false]);
   });
 });
 
 describe('moderation cache – invalidate', () => {
-  it('keeps serving the current copy until the new one has arrived, then uses the new one', async () => {
+  test('keeps serving the current copy until the new one has arrived, then uses the new one', async () => {
     const next = deferred();
     const { load } = scriptedLoader([COPY, next]);
     const cache = createModerationCache({ load, logger: quietLogger().logger });
     cache.start();
     await flush();
     cache.invalidate();
-    assert.equal(cache.moderate('vcl').hidden, true, 'old copy still serves');
+    expect(cache.moderate('vcl').hidden, 'old copy still serves').toBe(true);
     next.resolve({ enabled: true, index: buildRuleIndex([]) }); // the School Manager removed every rule
     await flush();
     await flush();
-    assert.equal(cache.moderate('vcl').hidden, false, 'new copy in use');
+    expect(cache.moderate('vcl').hidden, 'new copy in use').toBe(false);
   });
 
-  it('a load started before invalidate never replaces the newer one, and a fresh load follows it', async () => {
+  test('a load started before invalidate never replaces the newer one, and a fresh load follows it', async () => {
     const old = deferred();
     const { load, calls } = scriptedLoader([old, { enabled: false, index: buildRuleIndex([]) }]);
     const cache = createModerationCache({ load, logger: quietLogger().logger });
     cache.start(); // load #1 hangs for now
     cache.invalidate(); // a rule changed while #1 runs: #1 is from before the change
     await flush();
-    assert.equal(calls.length, 1, 'still one load at a time');
+    expect(calls.length, 'still one load at a time').toBe(1);
     old.resolve(COPY); // #1 answers late with the old rules
     await flush();
     await flush();
     await flush();
-    assert.equal(calls.length, 2, 'a new load started once #1 ended');
-    assert.deepEqual(cache.get(), { enabled: false, index: cache.get().index }, 'the newer answer (#2) is in use');
-    assert.equal(cache.moderate('vcl').hidden, false);
+    expect(calls.length, 'a new load started once #1 ended').toBe(2);
+    expect(cache.get(), 'the newer answer (#2) is in use').toEqual({ enabled: false, index: cache.get().index });
+    expect(cache.moderate('vcl').hidden).toBe(false);
   });
 });
 
 describe('moderation cache – failures', () => {
-  it('keeps the copy after a failed reload and tries again only after retryMs', async () => {
+  test('keeps the copy after a failed reload and tries again only after retryMs', async () => {
     let clock = 0;
     const { load, calls } = scriptedLoader([COPY, new Error('database down'), COPY]);
     const { lines, logger } = quietLogger();
@@ -136,27 +138,27 @@ describe('moderation cache – failures', () => {
     cache.get(); // expired: reload #2 fails
     await flush();
     await flush();
-    assert.equal(lines.error.length, 1);
-    assert.equal(cache.moderate('vcl').hidden, true, 'the previous copy stays in use');
+    expect(lines.error.length).toBe(1);
+    expect(cache.moderate('vcl').hidden, 'the previous copy stays in use').toBe(true);
     clock = 30000;
     cache.get();
     await flush();
-    assert.equal(calls.length, 2, 'no new attempt before retryMs');
+    expect(calls.length, 'no new attempt before retryMs').toBe(2);
     clock = 62001;
     cache.get();
     await flush();
-    assert.equal(calls.length, 3, 'tried again after retryMs');
+    expect(calls.length, 'tried again after retryMs').toBe(3);
   });
 
-  it('never throws when the check itself fails', () => {
+  test('never throws when the check itself fails', () => {
     const broken = { get exact() { throw new Error('broken index'); }, folded: {} };
     const { lines, logger } = quietLogger();
     const cache = createModerationCache({ load: async () => ({ enabled: true, index: broken }), logger });
     return (async () => {
       cache.start();
       await flush();
-      assert.deepEqual(cache.moderate('vcl'), NOT_HIDDEN);
-      assert.equal(lines.error.length, 1);
+      expect(cache.moderate('vcl')).toEqual(NOT_HIDDEN);
+      expect(lines.error.length).toBe(1);
     })();
   });
 });
