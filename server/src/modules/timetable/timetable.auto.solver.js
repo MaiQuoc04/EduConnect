@@ -417,7 +417,9 @@ export function solveTimetable({ days, classes, assignments, teachers, options }
     iter += 1;
     if (iter % 500 === 0) {
       if (failedOpen().length) {
-        for (const f of failedOpen()) if (!tryPlace(f.i)) repair(f.i);
+        // A pinned lesson (Chào cờ / Sinh hoạt lớp) only ever goes to its fixed cell: when that cell is not possible it
+        // stays unplaced as FIXED_SLOT instead of being moved to another cell (found by Report 5.1 UTC006, 11/12/2026).
+        for (const f of failedOpen()) if (!lessons[f.i].fixed && !tryPlace(f.i)) repair(f.i);
         const obj = objective();
         if (obj < best.obj) { best = { at: [...at], obj }; sinceBest = 0; }
       }
