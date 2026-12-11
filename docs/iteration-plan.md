@@ -56,8 +56,21 @@ reactions, attachments) is merged into one place after both are on `develop`.
     0 fail (269 = 124 + 38 moved + 107 new); `node --test` 116 pass, 4 fail only because the worktree had no
     `server/.env` (`Missing environment variable DB_HOST`, other members' old files). The 120 DB cases not run by the
     lead (dev-local-db needs an ASCII path).
-  - **Not merged yet:** `test/vitest-linhnm` (Linh, 3 commits: her old `node:test` files moved to Vitest on seed-full,
-    R5.1 grades UTC001-032 / UTC071-080); merges into `develop` without conflicts (checked 11/12); not reviewed yet.
+- **Linh's Vitest move and R5.1 grade tests merged into `develop` (11/12/2026, lead, merge commit `be5228d`):**
+  `test/vitest-linhnm` (Linh, 3 commits `e93cd7d`, `6a143c9`, `3d72db2`; no conflicts; test files only – nothing in
+  `src/` outside the deleted tests, no schema, API, docs or business-rule change).
+  - Her 9 old `node:test` files moved to `tests/unit/` on seed-full accounts (`sa.huynq`, `sm.binhnv`,
+    `tientdhs000421`, 10A1 of 2026-2027…) with the same number of cases – accountImport 18, accounts.input 10, addRole
+    19, roleLock 9, gradeImport 2, gradebook 37, grades.calc 32, structure 5, username 12 – and the old files deleted:
+    Linh's part of testing-guide section 10 is done (18 old files left in `src/`: Quoc 2, Anh 14, Khanh 2).
+  - New `grades.calc.unit.spec.js`: 42 pure R5.1 grade cases (UTC001-032, UTC071-080); `planUsernames` renumbered
+    UTC033-044.
+  - Database suites import `tests/helpers/localDb.js` before `config/db.js` (127.0.0.1:55433 only, rolled back,
+    skipped without the full local DB); `accounts.input.spec.js` is pure and imports the helper only for the
+    environment.
+  - Checked by the lead before the merge (temporary worktree, no local DB): the branch alone 149 pass, 179 skipped,
+    0 fail; merged with `develop` (not committed) 250 pass, 223 skipped, 0 fail (473 tests). The DB cases not run by
+    the lead (dev-local-db needs an ASCII path).
 
 - **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** three swimlane activity
   diagrams drawn in draw.io, vertical lanes, flow top to bottom, decisions taken from the business rules (not error
