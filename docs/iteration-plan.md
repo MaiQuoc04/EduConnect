@@ -47,7 +47,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
     UTC006). Consistent with the construction step, the swap search and `repair`, which never move a pinned lesson.
   - `d0fde9f`: Dung's 3 old `node:test` files moved to Vitest with the same cases (`calendar.slots` 20,
     `timetable.auto.solver` 7, `timetable.quota` 11) and the old files deleted – Dung's part of testing-guide
-    section 10 is done (the guide's list not updated yet).
+    section 10 is done (guide's list updated 11/12; 27 old files left in `src/`).
   - `16b509b`: 107 R5.1 Vitest cases on seed-full – teacher UTC001-020, extracurricular UTC001-025, timetable
     UTC001-044, calendar UTC001-018. Database suites only through `tests/helpers/localDb.js` (127.0.0.1:55433,
     rolled back, skipped without the full local DB); the reminder test empties the 10A1 emails in its transaction so
