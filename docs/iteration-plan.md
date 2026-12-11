@@ -39,12 +39,25 @@ reactions, attachments) is merged into one place after both are on `develop`.
   check result and error list stay dimmed while re-checking (screen-reader "Đang kiểm tra lại…", `aria-busy`), swap hint
   keeps its line, so the grid no longer jumps. Checked before the merge: client `npm run build` passes on the branch;
   not clicked through in a browser.
-  - **Not merged yet:** `test/vitest-dungtd` (Dung, 3 commits: `57305ab` fix – auto scheduling keeps a pinned Chào cờ /
-    Sinh hoạt lớp lesson on its fixed cell, unplaced `FIXED_SLOT` instead of moved, R5.1 UTC006, in
-    `timetable.auto.solver.js`; `d0fde9f` moves calendar.slots / timetable.auto.solver / timetable.quota tests to
-    Vitest; `16b509b` 107 R5.1 Vitest cases for FE-03, FE-07, FE-10) and `test/vitest-linhnm` (Linh, 3 commits: her
-    old `node:test` files moved to Vitest on seed-full, R5.1 grades UTC001-032 / UTC071-080). Both merge into
-    `develop` without conflicts (checked 11/12); not reviewed yet.
+- **Dung's Vitest tests and pinned-lesson fix merged into `develop` (11/12/2026, lead, merge commit `99df253`):**
+  `test/vitest-dungtd` (Dung, 3 commits; no conflicts; no schema, API or business-rule change).
+  - `57305ab` defect fix in `timetable.auto.solver.js`: the every-500-iterations retry of unplaced lessons
+    (`tryPlace` / `repair`, which try every cell) now skips pinned lessons, so a Chào cờ / Sinh hoạt lớp lesson that
+    cannot take its fixed cell stays unplaced as `FIXED_SLOT` instead of being moved to another cell (found by R5.1
+    UTC006). Consistent with the construction step, the swap search and `repair`, which never move a pinned lesson.
+  - `d0fde9f`: Dung's 3 old `node:test` files moved to Vitest with the same cases (`calendar.slots` 20,
+    `timetable.auto.solver` 7, `timetable.quota` 11) and the old files deleted – Dung's part of testing-guide
+    section 10 is done (the guide's list not updated yet).
+  - `16b509b`: 107 R5.1 Vitest cases on seed-full – teacher UTC001-020, extracurricular UTC001-025, timetable
+    UTC001-044, calendar UTC001-018. Database suites only through `tests/helpers/localDb.js` (127.0.0.1:55433,
+    rolled back, skipped without the full local DB); the reminder test empties the 10A1 emails in its transaction so
+    UC-142 sends nothing.
+  - Checked by the lead before the merge (temporary worktree, no local DB): Vitest 149 pass, 120 skipped (DB suites),
+    0 fail (269 = 124 + 38 moved + 107 new); `node --test` 116 pass, 4 fail only because the worktree had no
+    `server/.env` (`Missing environment variable DB_HOST`, other members' old files). The 120 DB cases not run by the
+    lead (dev-local-db needs an ASCII path).
+  - **Not merged yet:** `test/vitest-linhnm` (Linh, 3 commits: her old `node:test` files moved to Vitest on seed-full,
+    R5.1 grades UTC001-032 / UTC071-080); merges into `develop` without conflicts (checked 11/12); not reviewed yet.
 
 - **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** three swimlane activity
   diagrams drawn in draw.io, vertical lanes, flow top to bottom, decisions taken from the business rules (not error
