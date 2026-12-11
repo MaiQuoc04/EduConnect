@@ -195,7 +195,7 @@ function Grid({ grid, cells, fixed, empty = '', onCell, onSwap, selected, swapFr
                     onDragEnd={() => setDragFrom(null)}
                     onDragOver={(e) => { if (dragFrom && dragFrom !== k && !f) e.preventDefault(); }}
                     onDrop={(e) => { e.preventDefault(); if (dragFrom && dragFrom !== k) onSwap(dragFrom, k); setDragFrom(null); }}>
-                    <button type="button" className="ta-cell-btn" onClick={() => onCell(k)}
+                    <button type="button" className="ta-cell-btn" onClick={() => onCell(k)} title={c ? `${c.title} – ${f ? `${f} · ` : ''}${c.sub}` : undefined}
                       aria-label={`${WEEKDAY_LONG[w - 1]} tiết ${p}: ${c ? c.title : 'trống'}${mark === 'error' ? ' – có lỗi' : ''}`}>{body}</button>
                   </td>
                 );
@@ -867,20 +867,23 @@ export default function TimetableAutoPage() {
                   </div>
                   <div className={`ta-edit-bar${review && !review.ok ? ' has-errors' : ''}`} role="status">
                     <Icon name={checking ? 'hourglass_top' : review && !review.ok ? 'error_outline' : 'edit_note'} size="sm" />
-                    <p>
+                    {/* While the draft is checked again the last result stays (dimmed, hourglass icon) instead of a
+                        shorter "checking" text, so the bar keeps its height and the grid below does not jump. */}
+                    <p className={checking ? 'is-checking' : undefined} aria-busy={checking}>
                       {edited ? <><strong>Đã chỉnh tay {history.length} thao tác.</strong> </> : 'Có thể chỉnh bản nháp trước khi áp dụng: bấm vào một ô để đổi môn, kéo một tiết thả vào ô khác để đổi chỗ, đổi giáo viên ở tab "Phân công". '}
-                      {checking ? 'Đang kiểm tra lại…'
-                        : checkError ? <span className="tt-red">{checkError}</span>
-                          : review ? (review.ok ? <span className="ta-ok">Hợp lệ với mọi quy tắc bắt buộc.</span> : <span className="tt-red">{review.errors.length} lỗi phải sửa.</span>) : null}
-                      {review && review.warnings.length > 0 && !checking && <> {review.warnings.length} điểm chưa đẹp (không bắt buộc, chỉ cộng điểm phạt – xem tab "Cần chú ý").</>}
+                      {checking && <span className="sr-only">Đang kiểm tra lại… </span>}
+                      {checkError ? <span className="tt-red">{checkError}</span>
+                        : review ? (review.ok ? <span className="ta-ok">Hợp lệ với mọi quy tắc bắt buộc.</span> : <span className="tt-red">{review.errors.length} lỗi phải sửa.</span>) : checking ? 'Đang kiểm tra lại…' : null}
+                      {review && review.warnings.length > 0 && <> {review.warnings.length} điểm chưa đẹp (không bắt buộc, chỉ cộng điểm phạt – xem tab "Cần chú ý").</>}
                     </p>
                     {edited && <div className="ta-edit-actions">
                       <button type="button" className="btn btn-secondary btn-sm" onClick={undo}><Icon name="undo" size="sm" /> Hoàn tác</button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={resetDraft}>Về bản gốc</button>
                     </div>}
                   </div>
-                  {review && !review.ok && !checking && (
-                    <div className="ta-fix-box" role="alert">
+                  {/* Kept on screen while the edited draft is checked again (dimmed), so the grid below does not jump. */}
+                  {review && !review.ok && (
+                    <div className={`ta-fix-box${checking ? ' is-checking' : ''}`} role="alert" aria-busy={checking}>
                       <strong>Phải sửa {review.errors.length} lỗi dưới đây trước khi áp dụng:</strong>
                       <ul className="ta-fix-list">
                         {review.errors.slice(0, 6).map((v, i) => (
@@ -910,7 +913,10 @@ export default function TimetableAutoPage() {
                           return <option key={id} value={id}>Lớp {className(id)}{n ? ` – ${n} lỗi` : ''}</option>;
                         })}
                       </select>
-                      {swapFrom && <p className="caption ta-swap-hint"><Icon name="swap_horiz" size="sm" /> Chọn ô cần đổi chỗ với {WEEKDAY_LONG[cellOf(swapFrom)[0] - 1]} tiết {cellOf(swapFrom)[1]}. <button type="button" className="tt-link" onClick={() => setSwapFrom(null)}>Huỷ</button></p>}
+                      {/* The hint line keeps its place when empty, so choosing a cell to swap does not push the grid down. */}
+                      <p className={`caption ta-swap-hint${swapFrom ? '' : ' is-empty'}`} aria-hidden={!swapFrom}>
+                        {swapFrom ? <><Icon name="swap_horiz" size="sm" /> Chọn ô cần đổi chỗ với {WEEKDAY_LONG[cellOf(swapFrom)[0] - 1]} tiết {cellOf(swapFrom)[1]}. <button type="button" className="tt-link" onClick={() => setSwapFrom(null)}>Huỷ</button></> : '\u00a0'}
+                      </p>
                       <Grid grid={resultGrid} cells={classCells(pickClass)} fixed={fixedLabels} marks={marksFor(ofClass(pickClass))}
                         onCell={onClassCell} onSwap={(a, b) => swapCells(pickClass, a, b)} selected={selCell} swapFrom={swapFrom} />
                       {selCell && (() => {
