@@ -93,8 +93,10 @@ export async function getPeriodTimes() {
   return data;
 }
 
-export async function savePeriodTimes({ sessionStarts, duration, stamp }) {
-  const { data } = await api.put('/timetables/period-times', { sessionStarts, duration, stamp });
+// breaks: { [period]: minutes } – the "Nghỉ sau tiết" column (29/11/2026); it was dropped here before 11/12/2026
+// (R5.2 FE-10 ITC001, IT-D15), so a changed break was shown in the preview but never saved.
+export async function savePeriodTimes({ sessionStarts, duration, breaks, stamp }) {
+  const { data } = await api.put('/timetables/period-times', { sessionStarts, duration, breaks, stamp });
   return data;
 }
 

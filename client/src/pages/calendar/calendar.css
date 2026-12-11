@@ -249,3 +249,11 @@
 .cal-school-note { display: flex; gap: 8px; padding: 10px 12px; border-radius: 6px; background: #fff8e1; outline: 1px solid #f0d78c; font-size: 13px; color: var(--graphite-800, #2b2b2b); }
 .cal-school-note ul { margin: 4px 0; padding-left: 18px; }
 .cal-school-note .cal-small { color: var(--graphite-600); }
+
+/* Thicker frames (11/12/2026, DungTD): the week bar, the day buttons, the day blocks, the event cards and the side
+   boxes get a 2px line so each part of the class calendar stands apart. */
+.cal-weekbar, .cal-card, .cal-box, .cal-day-empty, .cal-empty, .cal-panel { outline: 2px solid var(--graphite-300); }
+.cal-weekbar-top { border-bottom: 2px solid var(--graphite-300); }
+.cal-day { border: 2px solid var(--graphite-300); padding: 9px 3px; }
+.cal-day.is-on { border: 3px solid var(--ink-600); padding: 8px 2px; }
+.cal-dayblock-head { padding-bottom: 6px; border-bottom: 2px solid var(--graphite-300); }
