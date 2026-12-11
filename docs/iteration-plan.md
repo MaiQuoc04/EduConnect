@@ -29,6 +29,48 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **FE-10 timetable grid UI merged into `develop` (11/12/2026, lead, merge commit `6132001`):**
+  `fix/fe-10-timetable-grid-ui` (Dung, 2 commits; no conflicts; client only – no server, API, schema or business-rule
+  change). `268da12` defect fix: `client/src/api/timetables.js` `savePeriodTimes()` now sends `breaks`, so a changed
+  "Nghỉ sau tiết" on the period times screen is saved (before, the preview showed it but the server kept the old
+  break; the server already accepted `breaks`; found by R5.2 FE-10 ITC001, IT-D15). `18d003e` UI: thicker grid lines on
+  the week timetable, teaching schedule, editors and auto draft grid, thicker frames on the class calendar; auto draft
+  grid: full frame on the selected / swap cell, equal cell heights (subject 2 lines, teacher 1 line, tooltip), last
+  check result and error list stay dimmed while re-checking (screen-reader "Đang kiểm tra lại…", `aria-busy`), swap hint
+  keeps its line, so the grid no longer jumps. Checked before the merge: client `npm run build` passes on the branch;
+  not clicked through in a browser.
+  - **Not merged yet:** `test/vitest-dungtd` (Dung, 3 commits: `57305ab` fix – auto scheduling keeps a pinned Chào cờ /
+    Sinh hoạt lớp lesson on its fixed cell, unplaced `FIXED_SLOT` instead of moved, R5.1 UTC006, in
+    `timetable.auto.solver.js`; `d0fde9f` moves calendar.slots / timetable.auto.solver / timetable.quota tests to
+    Vitest; `16b509b` 107 R5.1 Vitest cases for FE-03, FE-07, FE-10) and `test/vitest-linhnm` (Linh, 3 commits: her
+    old `node:test` files moved to Vitest on seed-full, R5.1 grades UTC001-032 / UTC071-080). Both merge into
+    `develop` without conflicts (checked 11/12); not reviewed yet.
+
+- **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** three swimlane activity
+  diagrams drawn in draw.io, vertical lanes, flow top to bottom, decisions taken from the business rules (not error
+  paths), one English copy for the slides and one Vietnamese copy, each `.drawio` + `.png` in `docs/`:
+  **W1 Start the school year** (`W1 Start the school year EN` / `W1 Khoi tao nam hoc v2 VI`: new users? → accounts;
+  year set-up; fork: in a class last year? → promote / place, auto-schedule? → draft OK? loop / manual assignment +
+  timetable, grade structure; Teacher, Student, Parent lanes sign in, first sign-in? → change password),
+  **W2 Moderate community content** (`W2 Moderate community content EN` / `W2 Kiem duyet noi dung v2 VI`: rules → post or
+  chat; post: breaks a rule? → edit loop, approval on? → homeroom approves or rejects → edit; comment and message share
+  the automatic check: hidden → School Manager unhides a wrong hit; reports: message → School Manager hide / keep,
+  class comment → homeroom teacher delete / keep; only the author is notified, never the reporter; Student and Parent
+  share one lane), **W3 One semester** (`W3 One semester EN` / `W3 Vong doi mot hoc ky v2 VI`: fork into grades
+  (every score entered? → finalize → correction? → School Manager unlocks → edit again), attendance (absent or late? →
+  notice → family gave a reason? → homeroom marks excused); join when every grade book is finalized → draft
+  comments → draft OK? → approve and send → family reads), **W4 Life in the class
+  groups** (`W4 Life in the class groups EN` / `W4 Hoat dong trong nhom lop VI`, draft for review; 4 lanes Manager |
+  Subject Teacher | Student / Parent | Homeroom Teacher, one fork after "join the class groups", no cross-actor
+  decisions: chat: group or team / one person → share a class? no → old chat read only; post: approval on? →
+  homeroom reviews → approve? (no → author edits or deletes) → members notified, comment; extracurricular: homeroom
+  posts an activity → notice + deadline reminder → guard [student] view only / [parent] → register the child? →
+  still open? → register → homeroom cancels (parents notified) or exports the sign-up list; class event: subject
+  teacher creates → notice + reminder a day before → everyone read? → remind those who have not (UC-68); end:
+  School Manager transfers or promotes → leave the old class groups, old chats readable. 12 flow finals + 1 activity
+  final; generator script kept outside the repo). Earlier drafts (Claude
+  Desktop handoff `docs/EduConnect workflow handoff.md`, `wf.py`, the old `W1/W2/W3 … VI.png`) are superseded.
+
 - **Vitest data = shared DB data (11/12/2026, lead; merged into `develop` 11/12/2026: branch `chore/vitest-full-data` (`9c9df9b`, `98939b9`), merge commit `8c524df`, pushed; on `develop` `npm test` 429/429 old + 124/124 Vitest pass with both local DBs running):** `node scripts/dev-local-db.js --full` starts a second throw-away local PostgreSQL on **port 55433** with the full sample data: schema v0.3 + small seed, then the tables seed-full keeps are set from `server/scripts/seed-full/kept-shared.json` (roles, grade levels, event categories, period times, system/school settings, 97 moderation rules, 63 school events, 4 school years – a READ-ONLY export of the shared DB by the new `scripts/seed-full/export-kept.js`), then `seed-full/backup.js` + `run.js --confirm` run in child processes whose DB_* point at 127.0.0.1:55433 (hard guard; uploads go to a temp folder). Default mode (55432, small seed) unchanged for the old `node:test` files. `tests/helpers/localDb.js` now uses 55433 and skips unless `sa.huynq` exists. Compared with the shared DB (read only, 11/12): the 1444 seed-full users, teachers, parents, semesters, 10A1 teaching assignments and system settings are identical; the shared DB also holds team test data added after the 30/11 seed (63 imported students, school year 2028-2029, class 10D2 deleted, subject CDTOAN, a few transfers/drops, 10A1 students already enrolled in 11A1 of 2027-2028), which the tests do not rely on. Quoc's 124 R5.1 specs rewritten on seed-full accounts (sa.huynq, sm.binhnv, tientdhs000421, lydths000430, ducnkhs000426, vuhtgv000015, vutngv000006, ph.minhnq, ph.trungtk1, ph.nampd, 10A1 teachers tudkgv000010 / dungpngv000005); signIn UTC008/009 follow the shared lock settings (3 attempts, 4 minutes). 124/124 pass on 11/12; the Excel draft's Pre-conditions / Input / Expected and Round 1 (11/12/2026) updated. Guide section 3 and 7 (data rule), new section 11 (step-by-step conversion of an old small-seed test: mapping table small seed → seed-full, SQL, AI-agent prompt) and CLAUDE.md updated: members switch to seed-full accounts when they move their old tests. New read-only `scripts/seed-full/check-accounts.js <usernames>` compares accounts on the shared DB with the local full data. The small seed stays until every old `node:test` file is moved (18 old files still use it via `src/testing/localDb.js`).
 - **Unit tests move to Vitest (10/12/2026, lead; step 1 merged into `develop` 10/12/2026 by the lead: branch `chore/vitest-setup` (`096c5b4`, `e279c14`), merge commit `2c5622f`, pushed; on `develop` `npm test` 429/429 old + 124/124 Vitest pass):** rules and plan in `docs/testing-guide.md`. Tool: Vitest 4.1.12 + `@vitest/ui` + `@vitest/coverage-v8` 4.1.12 + `vite` 7.3.8 (exact versions, devDependencies, MIT; Node >= 20.19 in `engines`). `server/.npmrc` sets `legacy-peer-deps=true` (without it npm 10.9 crashes with "reading 'edgesOut'" on the optional peers of Vite). New tests live in `server/tests/unit/<same path as src>/*.spec.js`, helper `server/tests/helpers/localDb.js`, alias `@src`, files run one after the other (one local DB). `npm test` = `node --test` (the 30 old files in `src/`, 429 tests) then `vitest run`; also `test:unit`, `test:legacy`, `test:watch`, `test:ui`, `test:coverage`, `test:report` (junit.xml). Quoc's 7 R5.1 files (124 cases) are the reference specs. Checked 10/12 on the local DB: 429/429 + 124/124 pass; with the DB stopped 48 pass and 76 skip; junit and coverage reports written (`server/coverage/`, `server/test-results/` git-ignored). README and CLAUDE.md point to the guide. **Owed after the merge:** each owner moves their own old `node:test` files to `tests/unit/` (same name, `.spec.js`, same cases) and deletes the old ones (list per owner in guide section 10); then `npm test` becomes Vitest only. Note: `npm install` removes the `--no-save` `embedded-postgres`; run `npm install --no-save embedded-postgres@17.2.0-beta.15` again.
 - **Repo docs aligned with the running code (10/12/2026, lead, docs, schema file and code comments only – no logic,
