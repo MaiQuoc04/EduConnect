@@ -71,6 +71,24 @@ reactions, attachments) is merged into one place after both are on `develop`.
   - Checked by the lead before the merge (temporary worktree, no local DB): the branch alone 149 pass, 179 skipped,
     0 fail; merged with `develop` (not committed) 250 pass, 223 skipped, 0 fail (473 tests). The DB cases not run by
     the lead (dev-local-db needs an ASCII path).
+- **Anh's Vitest move merged into `develop` (12/12/2026, Anh, PR #43 `4acab3c` from `test/vitest-anhnt`; merged on
+  GitHub, not reviewed by the lead before the merge; tests and docs only – no code in `src/` outside the deleted tests,
+  no schema, API or business-rule change):**
+  - Her 14 old `node:test` files moved to `tests/unit/` on seed-full accounts, same cases, old files deleted (one
+    commit per file group, each with its account mapping and the fixtures built inside the test transaction):
+    `moderation.service` 18, `rules.service` 11, `violations.service` 5, `schoolposts` 16, `uploads` 14, `linkParent`
+    9, `promoteStudents` 11, `transferStudent` 13, `enrollmentDrop` 29, `moderationViolations` 6, and the pure utils
+    `moderation` 27, `moderationCache` 7, `nameSort` 9, `occupation` 5. Anh's run (11/12, both local DBs):
+    `npm test` 249 `node:test` + 304 Vitest, 0 failed.
+  - Docs: `docs/PROMPTS-test-5.1.md` rewritten for Vitest and seed-full (testing-guide section 10 step 5 done; its
+    count "16 files left" predates the Dung / Linh merges), `docs/testcases-5.1-phan-cua-Anh.md` aligned with the
+    seed-full data (135 rows of AnhNT, Round 3 = Passed 11/12/2026), `DEPLOY.md` sections 3.1, 3.3, 4 rewritten as
+    done (remaining items are VPS / Vercel settings only).
+  - Testing-guide section 10: Anh's part done; **4 old files left in `src/`**: Quoc `attendanceEmails`,
+    `notificationEmails`; Khanh `aiComments`, `classSize`. When they move, `test:legacy` goes and `npm test` becomes
+    Vitest only.
+  - **Lead to decide:** `moderation.spec.js`, `moderationCache.spec.js` and `occupation.spec.js` (FE-08 / FE-14) have
+    no row in Report 5.1; adding rows changes its Number of TCs.
 
 - **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** three swimlane activity
   diagrams drawn in draw.io, vertical lanes, flow top to bottom, decisions taken from the business rules (not error
