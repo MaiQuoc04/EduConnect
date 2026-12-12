@@ -72,7 +72,6 @@ Source: Report 3 section 4.4 (draft v1.3). Full = all records; Restricted (n) = 
 | School calendar | Create / update / delete (UC-126) | No | Full | No | No | No | No |
 | School calendar | View (UC-127) | No | Full | Full | Full | Restricted (21) | Restricted (21) |
 | Teaching schedule | View | No | No | Restricted (9) | Restricted (9) | No | No |
-| Any teacher's teaching schedule | Look up (UC-125) | No | Full | No | No | No | No |
 | Class calendar event | Create / update / delete | No | No | Restricted (10) | Restricted (10) | No | No |
 | Class calendar event | View | No | No | Restricted (8) | Restricted (8) | Restricted (8) | Restricted (8) |
 | Grade structure | Configure / copy | No | Full | No | No | No | No |
@@ -83,7 +82,7 @@ Source: Report 3 section 4.4 (draft v1.3). Full = all records; Restricted (n) = 
 | Subject comment (UC-143) | Write, ask a suggestion | No | No | Restricted (11) | Restricted (11) | No | No |
 | Subject comment (UC-143) | View | No | Full | Restricted (12) | Restricted (12) | No | No |
 | Semester comment (UC-144) | Generate / write / approve / send | No | No | Restricted (34) | No | No | No |
-| Semester comment (UC-144, UC-145) | View | No | Full | Restricted (34) | No | Restricted (35) | Restricted (35) |
+| Semester comment (UC-144, UC-145) | View | No | Full | Restricted (34) | Restricted (12) | Restricted (35) | Restricted (35) |
 | Attendance | Take / edit same day | No | No | Restricted (13) | Restricted (13) | No | No |
 | Attendance | Edit after the day | No | Full | Restricted (14) | No | No | No |
 | Attendance | View | No | Full | Restricted (12) | Restricted (12) | Restricted (7) | Restricted (7) |
@@ -130,8 +129,8 @@ Notes:
     `npm run seed:admin`) and edits only the fields of the import file (UC-99). School business data (classes, parent
     links, subjects, assignments) stays School Manager only.
 25. Teacher or Parent only, added to a teacher or parent account that does not have the School Manager role
-    (24/11/2026, business rules §1). System Admin also adds School Manager. Student and System Admin accounts take no
-    other role; roles are never removed.
+    (24/11/2026, business rules §1). Since 29/11/2026 only Teacher and Parent combine, for the System Admin too (no
+    longer School Manager). Student, System Admin and School Manager accounts take no other role; roles are never removed.
 26. Someone else's message in a chat the user is an active member of (notes 4 and 6); not a system line, a message
     deleted for everyone or hidden; once per person; the sender never learns who reported (business rules §17).
 27. Every message report. Reads the reported message alone (not logged), and the 6 messages before and after it only
@@ -162,4 +161,5 @@ Notes:
 34. The class they are the current homeroom teacher of (`classes.homeroom_teacher_id`), only once every grade book of
     the semester is finalized (10/12/2026, business rules §11, AI-assisted comments). The School Manager reads every
     class, read only.
-35. Own data, or the selected child's data (note 7): only comments that were sent.
+35. Own data, or the selected child's data (note 7): only comments that were sent. Teachers of the student's class (note 12) also see the sent comments on the student's academic results
+    (`studentComments`, corrected 10/12/2026).

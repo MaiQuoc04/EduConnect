@@ -29,6 +29,25 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Branch `docs/r3-alignment` merged into `develop` (13/12/2026, lead; 2 commits `2d39c54`, `9d4e7c7` of 10/12,
+  pushed then but not merged until 13/12; docs + removal of one orphan client file – no server, API or schema change).
+  Only conflict: this file (both sides added entries here); the two entries below are the branch's, now marked merged.**
+- **UC-125 Look Up Teacher Schedule removed (10/12/2026, lead decision; merged 13/12/2026 with `docs/r3-alignment`,
+  commit `9d4e7c7`):** the lookup was taken
+  out of the code on 24/11 (PR #18) because it duplicated the weekly schedule on Teacher Detail (UC-16). Docs:
+  `docs/use-cases.md` row marked removed (like UC-89), `docs/permissions.md` row dropped, business rules §10 and
+  CLAUDE.md updated. Code clean-up: the orphan `client/src/pages/timetable/TeacherScheduleLookup.jsx` (imported
+  nowhere, called the removed `getTeacherWeek`) deleted with its `.tsl*` CSS in `timetable.css`; client build OK, JS
+  bundle unchanged (the file was never bundled). Still owed: Report 2 / Report 3 (UC-125 in the lists and the School Manager use case diagram).
+- **Five more doc rows aligned with the code (10/12/2026, lead, docs only – found while checking Report 3; merged
+  13/12/2026 with `docs/r3-alignment`, commit `2d39c54`):** `docs/use-cases.md` UC-35 (only the team leader adds and removes members, since 17/11 – the row
+  still said nobody does), UC-78 (class event rules per category approved 30/11, no longer "proposed"), UC-97 (one
+  account page per type), UC-99 renamed **Update Account Information** (the Report 3 name), UC-101 + business rules §1
+  (locking ONE role of a Teacher + Parent account, merged 29/11 in `aea2ce8`, was missing from the docs). Also permissions + UC-145: teachers of the
+  class see sent semester comments on the student's results (`studentComments`). Report 3
+  follows the repo numbering UC-141..UC-145 (lead, 10/12). Also business rules §1 / UC-99: since 29/11 only Teacher and Parent combine (School Manager stands alone). The HĐTN-to-homeroom exception of business rules §4
+  (Dung, 29/11, merged in PR #32) was approved by the lead on 10/12 and is no longer "proposed".
+
 - **FE-10 timetable grid UI merged into `develop` (11/12/2026, lead, merge commit `6132001`):**
   `fix/fe-10-timetable-grid-ui` (Dung, 2 commits; no conflicts; client only – no server, API, schema or business-rule
   change). `268da12` defect fix: `client/src/api/timetables.js` `savePeriodTimes()` now sends `breaks`, so a changed
@@ -913,8 +932,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
   extracurricular form and registration list, teacher list, teaching assignment); duplicates removed: the teacher
   schedule lookup on SCR-19 (same as the weekly schedule on Teacher Detail, UC-16; endpoint
   `GET /timetables/teachers/:teacherId/week` removed) and the version list inside the timetable editor (the history page
-  UC-124 stays, linked from the editor). No schema change. **Open (lead):** remove UC-125 from use-cases.md /
-  permissions.md and the R3 SRS, or keep it pointing to Teacher Detail.
+  UC-124 stays, linked from the editor). No schema change. **Closed 10/12/2026 (lead):** UC-125 marked removed in use-cases.md, its
+  permissions.md row dropped; R2 / R3 to follow.
 - **FE-10 automatic scheduling fix (25/11/2026, Dung, `fix/fe-10-auto-fixed-busy`, merged into `develop` 25/11, merge
   `e464504`; also removes the "Thông báo tự động" note from the class event form, SCR-40/42):** the HĐTN of the fixed cells
   (Chào cờ, Sinh hoạt lớp) no longer goes to a teacher who teaches a class outside the run at a fixed cell (found when
