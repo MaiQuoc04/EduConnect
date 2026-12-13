@@ -324,7 +324,7 @@ Checklist trước khi tạo PR có test:
 
 Lúc bắt đầu (10/12), `develop` có 30 file test `node:test` trong `src/` (429 test); sau khi DungTD chuyển xong (11/12,
 `99df253`) còn 27 file; sau khi LinhNM chuyển xong (11/12, `be5228d`) còn 18 file (QuocMDB 2, AnhNT 14, KhanhND 2); sau khi AnhNT chuyển xong (12/12, PR #43 `4acab3c`) còn 4 file
-(QuocMDB 2, KhanhND 2). `node --test` chỉ nhận file `*.test.js`, còn Vitest
+(QuocMDB 2, KhanhND 2); sau khi KhanhND chuyển xong (13/12, `8c438d9`) còn 2 file (QuocMDB 2). `node --test` chỉ nhận file `*.test.js`, còn Vitest
 chỉ nhận `tests/**/*.spec.js`, nên trong lúc chuyển hai bộ chạy cạnh nhau mà không lẫn: không ai phải chờ ai.
 
 | Bước | Việc | Người | Xong khi |
@@ -344,7 +344,7 @@ File cũ cần chuyển ở bước 4 (theo người phụ trách module):
 | QuocMDB | `modules/attendance/attendanceEmails.test.js`, `modules/notifications/notificationEmails.test.js` (7 file R5.1 mới của Quoc chuyển luôn ở bước 1) |
 | AnhNT | **Xong, merge vào `develop` 12/12 (PR #43 `4acab3c`), cùng số case, dữ liệu seed-full, file cũ đã xoá:** `modules/moderation/moderation.service.test.js`, `modules/moderation/rules.service.test.js`, `modules/moderation/violations.service.test.js`, `modules/schoolposts/schoolposts.test.js`, `modules/students/enrollmentDrop.test.js`, `modules/students/linkParent.test.js`, `modules/students/promoteStudents.test.js`, `modules/students/transferStudent.test.js`, `modules/uploads/uploads.test.js`, `utils/moderation.test.js`, `utils/moderationCache.test.js`, `utils/moderationViolations.test.js`, `utils/nameSort.test.js`, `utils/occupation.test.js` |
 | DungTD | **Xong, merge vào `develop` 11/12 (`99df253`):** `modules/calendar/calendar.slots.test.js`, `modules/timetable/timetable.auto.solver.test.js`, `modules/timetable/timetable.quota.test.js` đã chuyển sang `tests/unit/` (cùng các case: 20 + 7 + 11) và xoá file cũ |
-| KhanhND | `modules/ai-comments/aiComments.test.js`, `modules/classes/classSize.test.js` |
+| KhanhND | **Xong, merge vào `develop` 13/12 (`8c438d9`):** `modules/ai-comments/aiComments.test.js`, `modules/classes/classSize.test.js` đã chuyển sang `tests/unit/` (cùng số case: 13 + 11, dữ liệu seed-full) và xoá file cũ |
 | LinhNM | **Xong, merge vào `develop` 11/12 (`be5228d`):** `modules/admin/accountImport.test.js`, `modules/admin/accounts.input.test.js`, `modules/admin/addRole.test.js`, `modules/admin/roleLock.test.js`, `modules/grades/gradeImport.test.js`, `modules/grades/gradebook.test.js`, `modules/grades/grades.calc.test.js`, `modules/grades/structure.test.js`, `utils/username.test.js` đã chuyển sang `tests/unit/` (cùng số case, dữ liệu seed-full) và xoá file cũ |
 
 Chuyển một file cũ sang Vitest (bước 4):
