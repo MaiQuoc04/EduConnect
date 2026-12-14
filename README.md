@@ -6,7 +6,7 @@ Code base chung của nhóm: **React (Vite)** + **Node.js/Express** + **Socket.i
 educonnect/
 ├── CLAUDE.md   hướng dẫn cho AI agent (Claude Code tự đọc file này)
 ├── docs/       quy tắc nghiệp vụ đã chốt, 109 UC, phân quyền, 71 màn
-├── database/   educonnect_schema_v0.3.sql (47 bảng, PostgreSQL) + educonnect_seed_small_v0.3.sql (dữ liệu mẫu)
+├── database/   educonnect_schema_v0.3.sql (47 bảng, PostgreSQL); dữ liệu mẫu duy nhất: server/scripts/seed-full
 ├── server/     API Express – http://localhost:5000/api/v1
 └── client/     Web React – http://localhost:5173
 ```
@@ -42,10 +42,10 @@ cd client && npm run dev     # Web, mở http://localhost:5173
 "Việc cần làm sau khi pull". Test mới nằm trong `server/tests/unit/` (đuôi `.spec.js`); chạy `npm test` trong `server/`.
 
 ## 3. Tài khoản đầu tiên
-DB chung đã có dữ liệu mẫu (`educonnect_seed_small_v0.3.sql`): 3 tài khoản mỗi vai trò (kể cả System Admin), 2 lớp, mật khẩu chung `Educonnect@2026`. Danh sách tài khoản ở đầu file seed.
-File seed sinh bằng `npm run seed:generate:small` (không sửa tay; muốn đổi dữ liệu thì sửa `server/scripts/generate-seed-small.js`). Chỉ nạp vào DB vừa tạo từ file schema.
+DB chung và DB local dùng **cùng một bộ dữ liệu mẫu đầy đủ** (seed-full: 1444 tài khoản, 36 lớp), mật khẩu chung `Educonnect@2026`. Ví dụ: `sa.huynq` (System Admin), `sm.binhnv` (School Manager), `vuhtgv000015` (GVCN 10A1), `tientdhs000421` (học sinh 10A1), `ph.trungtk1` (phụ huynh).
+Seed nhỏ cũ (`lannt`, `baopg`, `huynq`…) đã bị xoá, không dùng lại. Gặp tên cũ trong tài liệu thì tra bảng ở `docs/testing-guide.md` mục 11.2.
 
-Cần thêm một System Admin (vd DB local chưa nạp seed):
+Cần thêm một System Admin (vd DB mới chỉ có schema):
 ```bash
 cd server
 npm run seed:admin -- sa.admin "System Admin" "<mật khẩu>"
@@ -65,7 +65,7 @@ npm run seed:admin -- sa.admin "System Admin" "<mật khẩu>"
 - **Không commit** `.env`, `*.pem`, `node_modules` (đã có trong `.gitignore`).
 
 ## 6. Database dùng chung
-- DB chung trên Supabase (PostgreSQL 17, gói Free): ai sửa/xoá dữ liệu thì cả nhóm thấy → dữ liệu thử nghiệm nên tạo trên PostgreSQL local (đổi `.env`: `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_USER=postgres`, `DB_NAME=educonnect`, `DB_SSL=false`, rồi chạy file schema và seed).
+- DB chung trên Supabase (PostgreSQL 17, gói Free): ai sửa/xoá dữ liệu thì cả nhóm thấy → dữ liệu thử nghiệm nên tạo trên DB local dùng một lần: `node scripts/dev-local-db.js` trong `server/` (cổng 55433, dữ liệu đầy đủ; cách cài và cách chạy khi đường dẫn có dấu: `docs/testing-guide.md` mục 3).
 - Xem dữ liệu: supabase.com/dashboard → project EduConnect → **Table Editor** hoặc **SQL Editor**.
 - Đổi cấu trúc bảng: báo nhóm trưởng, sửa file trong `database/` rồi mới chạy trên Supabase (SQL Editor).
 - Gói Free giới hạn số kết nối: mỗi máy để `DB_POOL_MAX=3`. Gặp lỗi "max clients reached" thì đổi `DB_PORT=6543`.

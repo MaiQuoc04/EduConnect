@@ -1,3 +1,5 @@
+-- OBSOLETE (15/12/2026): written for the old small seed, which was deleted. Do not run it on the full sample data
+-- (server/scripts/seed-full), which already has these classes, teachers and activities.
 -- FE-07 sample activities (Dung, 12/11/2026) – demo data for the "Ngoại khoá" screens, one activity per state.
 -- Run AFTER patch_v0.3_activity_title.sql, on a database that has the small seed (classes 10A1, 11D1 of 2026-2027).
 -- On the shared DB only with the lead's OK (CLAUDE.md). Safe to run again: an activity whose title already exists in

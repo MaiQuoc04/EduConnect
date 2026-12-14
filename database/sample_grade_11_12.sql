@@ -1,3 +1,5 @@
+-- OBSOLETE (15/12/2026): written for the old small seed, which was deleted. Do not run it on the full sample data
+-- (server/scripts/seed-full), which already has these classes, teachers and activities.
 -- Sample data for grades 11 and 12 of 2026-2027 (Dung, 17/11/2026), so the "Xếp tự động" screen and the timetable
 -- screens can be shown on three grades. Adds 20 teachers (GV0113–GV0132) and 9 classes:
 --   * grade 11: 11A1, 11A2, 11B1, 11C1 (with 11D1 of the small seed) WITH teaching assignments for the whole year

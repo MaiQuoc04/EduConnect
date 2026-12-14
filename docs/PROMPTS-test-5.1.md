@@ -2,6 +2,8 @@
 
 Cập nhật **11/12/2026 (AnhNT)** — bước 5 của kế hoạch trong `docs/testing-guide.md` mục 10.
 
+> **15/12/2026 (QuocMDB):** seed nhỏ và cổng 55432 đã bị xoá. Chỉ còn một DB local, dữ liệu đầy đủ, cổng 55433.
+
 File này trước đây là bộ prompt để **sinh 5 file test còn thiếu** bằng `node:test`. Việc đó xong rồi: 14 file test
 của phần Anh đã chuyển hết sang **Vitest** trong `server/tests/unit/`, chạy trên **seed-full**, và `src/` không còn
 file `*.test.js` nào của Anh. Nên các prompt sinh code cũ không còn dùng được — xem lại trong lịch sử git nếu cần
@@ -16,8 +18,8 @@ prompt và kinh nghiệm thực tế.
 
 ## 1. Hiện trạng — chạy thật 07:26 ngày 11/12/2026
 
-`npm test` từ `server/`: **249 test `node:test` cũ + 304 test Vitest, 0 fail.** Hai DB local đều bật
-(`node scripts/dev-local-db.js --full` cổng 55433 cho Vitest, `node scripts/dev-local-db.js` cổng 55432 cho test cũ).
+`npm test` từ `server/`: **249 test `node:test` cũ + 304 test Vitest, 0 fail.** Nay chỉ còn một DB
+local: `node scripts/dev-local-db.js` (cổng 55433, dữ liệu đầy đủ).
 
 14 file của phần Anh, 180 test, số test giữ **đúng bằng** file `node:test` cũ:
 
@@ -108,7 +110,7 @@ CÔ LẬP VÀ TÍNH LẶP LẠI:
 - Không hardcode id. Tra bằng student_code / username / class_name + year_name.
 
 SAU KHI VIẾT XONG, tự chạy và báo lại:
-  1) node scripts/dev-local-db.js --full    (giữ chạy, terminal riêng, từ server/, ~1 phút)
+  1) node scripts/dev-local-db.js    (giữ chạy, terminal riêng, từ server/, ~1 phút)
   2) npx vitest run <file spec vừa tạo>
   3) npx vitest run <file spec> -t "UTCxxx"   (vài case lẻ, để chứng minh không phụ thuộc nhau)
 Báo lại: số test pass/fail, và nếu có fail thì mã UTC nào fail và lý do — KHÔNG sửa code cho pass.
@@ -122,7 +124,7 @@ Dùng khi chủ module chuyển file của mình (bảng phân công ở `docs/t
 mục 11.4 của hướng dẫn, thêm những gì đã học được khi chuyển 14 file.
 
 ```text
-Chuyển file test cũ server/src/<đường dẫn>/<tên>.test.js (node:test, chạy trên seed nhỏ cổng 55432)
+Chuyển file test cũ server/src/<đường dẫn>/<tên>.test.js (node:test)
 sang Vitest theo docs/testing-guide.md (mục 5–7 và mục 11).
 File mới: server/tests/unit/<cùng đường dẫn>/<tên>.spec.js
 

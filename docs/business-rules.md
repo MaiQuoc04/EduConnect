@@ -102,7 +102,7 @@ Boundaries that are easy to get wrong:
   - Several roles: Student > Teacher > School Manager > Parent. Adding or removing a role later does not rename.
   - Allowed characters for every username: `a–z`, `0–9`, `.` and `_`, 3–50 characters, not all digits, no `@`.
   - Only SA changes email / phone / username; an edited username only has to meet the character rule and be
-    unique, not the generated format. Existing usernames (sample data: `huynq`, `lannt`…) are kept.
+    unique, not the generated format. Existing usernames are kept.
 - **Own profile** (agreed 28/10/2026, occupation added 29/10/2026): users change only these profile fields
   themselves, besides the avatar (UC-06) and the password (UC-05): the address (`users.address`, max 500 characters,
   every user, UC-107) and, for a parent, the occupation (`parents.occupation`, max 100 characters, with the Parent role
@@ -936,9 +936,7 @@ Boundaries that are easy to get wrong:
   - Algorithm (Node, no external service): step A greedy with balancing + pairwise improvement; step B constraint
     satisfaction – hardest lessons first, least-penalty cell, one-step repair, then local search (swaps) until the
     time limit (default 5 s). Same data + seed = same draft; "Xếp lại" changes the seed.
-  - Sample data: `database/sample_auto_schedule.sql` (grade 10: 6 classes, 12 more teachers) and
-    `database/sample_grade_11_12.sql` (grades 11 and 12: 9 more classes, 20 more teachers; grade 11 already assigned
-    for "Chỉ xếp tiết", grade 12 not assigned for "Phân công + xếp tiết"). Both only add rows.
+  - Sample data: seed-full (`server/scripts/seed-full`), 4 classes per grade in each school year.
 
 ## 11. Grades (FE-11)
 - SM configures the grade structure per **subject × grade level × semester**: components with a weight and a number

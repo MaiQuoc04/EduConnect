@@ -15,8 +15,7 @@
     "test:coverage": "vitest run --coverage",
     "test:report": "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml",
     "db:check": "node scripts/check-db.js",
-    "seed:admin": "node scripts/seed-admin.js",
-    "seed:generate:small": "node scripts/generate-seed-small.js"
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "engines": {
     "node": ">=20.19"

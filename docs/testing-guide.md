@@ -4,8 +4,11 @@
 unit test cho server đều làm theo tài liệu này, để mọi file test cùng một khuôn và chạy được trên máy của bất kỳ ai sau khi pull.
 
 Trạng thái: **Bước 1 (mục 10) đã merge vào `develop` ngày 10/12/2026.** Các mục 1–9 áp dụng cho mọi test từ nay.
-**11/12/2026:** test Vitest chạy trên DB local có **dữ liệu đầy đủ (seed-full, giống DB chung)**, cổng 55433
-(`node scripts/dev-local-db.js --full`, mục 3); dữ liệu test lấy theo tài khoản seed-full (mục 7).
+
+> **Chỉ có MỘT bộ dữ liệu mẫu (lead chốt 15/12/2026, áp dụng vĩnh viễn):** dữ liệu đầy đủ **seed-full**, giống DB chung.
+> DB local chỉ có một lệnh `node scripts/dev-local-db.js` và một cổng **55433** (mục 3). Seed nhỏ cũ và cổng 55432 **đã
+> bị xoá**: không tạo lại, không dùng các tài khoản của nó (`lannt`, `longhv`, `maitt`, `baopg`, `khanglm`, `toanpv`,
+> `huynq`, `binhnv`…) trong test, báo cáo, ví dụ hay prompt. Gặp tên cũ trong tài liệu cũ thì đổi theo bảng **mục 11.2**.
 
 **Nguyên tắc chính:** mọi unit test viết bằng Vitest, nằm trong thư mục riêng `server/tests/`. Mỗi người tạo file test
 cho module mình phụ trách trong thư mục con tương ứng, và **tự chuyển** các file `node:test` cũ của mình trong
@@ -17,17 +20,14 @@ Khi lead báo Bước 1 đã merge vào `develop`, mỗi thành viên làm lần
 
 1. `git checkout develop && git pull`, rồi `cd server && npm install` (cài Vitest) và
    `npm install --no-save embedded-postgres@17.2.0-beta.15` (mục 3).
-2. Bật hai DB local (mục 3): `node scripts/dev-local-db.js --full` (cổng 55433, cho Vitest) và
-   `node scripts/dev-local-db.js` (cổng 55432, seed nhỏ, cho test `node:test` cũ). Chạy `npm test`: phải xanh trước khi làm tiếp.
+2. Bật DB local (mục 3): `node scripts/dev-local-db.js` (cổng 55433, dữ liệu đầy đủ). Chạy `npm test`: phải xanh trước khi làm tiếp.
 3. Cài extension **Vitest** cho VS Code / Antigravity; mở file mẫu `tests/unit/modules/attendance/attendance.unit.spec.js`.
 4. Tạo nhánh `test/vitest-<tên viết tắt>` từ `develop` (ví dụ `test/vitest-anhnt`).
 5. Chuyển **từng file test cũ của mình** trong bảng ở mục 10 (Bước 4) sang Vitest, theo bảng chuyển đổi cùng mục:
    - file mới đặt ở `tests/unit/<cùng đường dẫn như trong src>/`, **cùng tên file cũ**, đổi đuôi `.test.js` thành
      `.spec.js` (ví dụ `src/modules/students/enrollmentDrop.test.js` → `tests/unit/modules/students/enrollmentDrop.spec.js`);
-   - giữ nguyên các case và kết quả mong đợi, đổi cú pháp sang Vitest; **dữ liệu đổi sang tài khoản seed-full**: test
-     cũ dùng tài khoản seed nhỏ (`baopg`, `lannt`, `gvph1`…) thì thay bằng tài khoản seed-full cùng đặc điểm, vì Vitest
-     chạy trên DB dữ liệu đầy đủ. **Làm đúng quy trình mục 11** (các bước, bảng đổi tài khoản, SQL tra cứu, script kiểm
-     `check-accounts.js`, lời nhắc cho AI agent);
+   - giữ nguyên các case và kết quả mong đợi, đổi cú pháp sang Vitest; dữ liệu test chỉ dùng
+     tài khoản seed-full (mục 7 và mục 11);
    - chạy `npx vitest run <file mới>`: số test và kết quả phải **giống hệt** file cũ (xem số test của file cũ bằng
      `node --test <file cũ>` trước khi chuyển);
    - giống rồi mới **xoá file cũ** trong `src/`, trong cùng commit.
@@ -114,22 +114,22 @@ npm install --no-save embedded-postgres@17.2.0-beta.15   # PostgreSQL nhúng cho
 **sau mỗi lần `npm install` phải chạy lại dòng thứ hai**, nếu không `dev-local-db.js` báo thiếu `embedded-postgres`.
 Tắt DB local trước khi chạy `npm install`.
 
-Test có dùng database cần **DB local tạm** (PostgreSQL nhúng, xoá khi tắt). Có hai loại, chạy được cùng lúc, mỗi loại
-một terminal riêng để chạy liên tục:
+Test có dùng database cần **DB local tạm** (PostgreSQL nhúng, xoá khi tắt), bật ở một terminal riêng và để chạy liên tục:
 
 | Lệnh (từ `server/`) | Cổng | Dữ liệu | Dùng cho |
 | --- | --- | --- | --- |
-| `node scripts/dev-local-db.js --full` | 55433 | **Dữ liệu đầy đủ seed-full** (1444 tài khoản, 36 lớp, TKB, điểm, điểm danh…), giống DB chung | **Test Vitest** (`npm run test:unit`) |
-| `node scripts/dev-local-db.js` | 55432 | Seed nhỏ + fixtures (3 tài khoản mỗi vai trò) | Test `node:test` cũ (`npm run test:legacy`) cho tới khi chuyển xong |
+| `node scripts/dev-local-db.js` | 55433 | **Dữ liệu đầy đủ seed-full** (1444 tài khoản, 36 lớp, TKB, điểm, điểm danh…), giống DB chung | Test Vitest và mọi lần thử tay có ghi dữ liệu |
 
-`--full` mất khoảng 1 phút: nạp schema, đưa các bảng cấu hình về giống DB chung (file
+Đây là chế độ duy nhất. Tuỳ chọn `--full` trong tài liệu cũ vẫn chạy được nhưng không có tác dụng gì thêm; tuỳ chọn khác bị từ chối.
+
+Lệnh mất khoảng 1 phút: nạp schema, đưa các bảng cấu hình về giống DB chung (file
 `scripts/seed-full/kept-shared.json`: luật kiểm duyệt, lịch trường, cài đặt hệ thống), rồi chạy
 `scripts/seed-full/run.js` vào chính DB local đó. Chờ dòng `READY: local PostgreSQL on 127.0.0.1:55433`.
 Mật khẩu mọi tài khoản: `Educonnect@2026`.
 
 Không bật DB thì các suite cần DB báo **skipped**, không báo fail (DB ở 55433 không có dữ liệu đầy đủ cũng skipped, kèm lý do).
 Test **không bao giờ** chạm vào DB chung trên Supabase: `tests/helpers/localDb.js` ghi đè cấu hình DB trước khi `.env`
-được đọc; `--full` chạy seed-full với DB_* trỏ vào 127.0.0.1:55433 và tự dừng nếu địa chỉ khác.
+được đọc; `dev-local-db.js` chạy seed-full với DB_* trỏ vào 127.0.0.1:55433 và tự dừng nếu địa chỉ khác.
 
 Lead đổi cấu hình trên DB chung (luật kiểm duyệt, lịch trường, cài đặt) thì chạy lại `node scripts/seed-full/export-kept.js`
 (chỉ đọc DB chung) và commit `kept-shared.json` mới.
@@ -139,7 +139,7 @@ Lead đổi cấu hình trên DB chung (luật kiểm duyệt, lịch trường,
 > ```powershell
 > New-Item -ItemType Junction -Path C:\ec -Target "E:\Đồ án FA26\PROJECT\educonnect"
 > cd C:\ec\server
-> node --preserve-symlinks --preserve-symlinks-main scripts/dev-local-db.js --full
+> node --preserve-symlinks --preserve-symlinks-main scripts/dev-local-db.js
 > ```
 
 **IDE:** cài extension **Vitest** (`vitest.explorer`) trong VS Code / Antigravity. Tab *Testing* hiện cây
@@ -172,7 +172,7 @@ Chạy từ `server/`:
 
 ```js
 // Report 5.1, sheet "attendance" (FE-12, QuocMDB): saveSheet() – attendance.service.js, UTC001..UTC016.
-// Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled
+// Needs the local test database with the full sample data (node scripts/dev-local-db.js); every test is rolled
 // back. Seed-full data: class 10A1 (homeroom vuhtgv000015), tudkgv000010 (Tiếng Anh), tientdhs000421 + ph.trungtk1.
 import { beforeEach, describe, expect, test } from 'vitest';
 import { actorOf, rollbackEachTest, skipReason } from '../../../helpers/localDb.js'; // ALWAYS first
@@ -245,13 +245,13 @@ Quy tắc của khuôn:
 
 **Dữ liệu test (bắt buộc): theo DB chung, tức bộ dữ liệu seed-full.**
 
-- Tài khoản, lớp, môn, phân công, TKB dùng trong test phải là dữ liệu **có thật trong seed-full** (DB local `--full`
-  giống DB chung). Không dùng tài khoản seed nhỏ (`baopg`, `lannt`, `huynq`, `gvph1`…): chúng không có trên DB chung.
+- Tài khoản, lớp, môn, phân công, TKB dùng trong test phải là dữ liệu **có thật trong seed-full** (DB local
+  giống DB chung). Các tài khoản của seed nhỏ cũ (`baopg`, `lannt`, `huynq`, `gvph1`…) không còn tồn tại ở đâu cả.
 - Chọn tài khoản theo **đặc điểm case cần** (có / không email, có số điện thoại, LOCKED, phải đổi mật khẩu, Teacher +
-  Parent, phụ huynh hai con…), tra trên DB local `--full` bằng SQL, rồi kiểm lại trên DB chung **chỉ đọc**
+  Parent, phụ huynh hai con…), tra trên DB local bằng SQL, rồi kiểm lại trên DB chung **chỉ đọc**
   (`BEGIN READ ONLY`) rằng tài khoản đó không bị ai sửa. Ghi username và đặc điểm vào comment đầu file và cột
   Pre-conditions của Excel.
-- Chuyển test cũ từ seed nhỏ: quy trình, bảng đổi tài khoản và script kiểm ở **mục 11**.
+- Bảng đổi tên tài khoản cũ → tài khoản thật, SQL tra cứu và script kiểm ở **mục 11**.
 - Ví dụ đang dùng (QuocMDB): `sa.huynq` (System Admin), `sm.binhnv` (School Manager), `tientdhs000421` (học sinh 10A1,
   có email, không SĐT), `lydths000430` (không email), `ducnkhs000426` (mật khẩu tạm), `vuhtgv000015` (GVCN 10A1, SĐT
   0912120015), `vutngv000006` (Teacher + Parent), `ph.minhnq` (phụ huynh LOCKED), `ph.nampd` (phụ huynh hai con).
@@ -333,7 +333,7 @@ chỉ nhận `tests/**/*.spec.js`, nên trong lúc chuyển hai bộ chạy cạ
 | 1 | **Xong, merge vào `develop` 10/12 (`2c5622f`); 11/12 chuyển sang DB dữ liệu đầy đủ `--full` (55433).** Nhánh `chore/vitest-setup` từ `develop`: thêm 4 gói + `server/.npmrc` (ghim phiên bản), `vitest.config.js`, scripts, `.gitignore` gốc; tạo `tests/helpers/localDb.js`; chuyển 7 file R5.1 của QuocMDB (124 case, chưa commit) sang `tests/unit/` bằng Vitest làm **file mẫu**; thêm dòng trỏ tới tài liệu này trong `CLAUDE.md` và `README.md`; ghi `docs/iteration-plan.md`; báo cả nhóm | QuocMDB | `npm test` = 429 test cũ pass + 124 test Vitest pass |
 | 2 | Làm theo "Việc cần làm sau khi pull" ở đầu tài liệu | Từng người | Máy mỗi người chạy xanh |
 | 3 | Test mới từ nay chỉ viết bằng Vitest trong `tests/unit/` của module mình. Không thêm file `node:test` mới vào `src/` | Từng người | – |
-| 4 | **Bắt buộc:** chủ module chuyển các file `node:test` cũ **của mình** (danh sách dưới) sang `tests/unit/`, cùng tên, đuôi `.spec.js`, rồi xoá file cũ trong cùng PR (mục "Việc cần làm sau khi pull") | Chủ module | `src/` không còn file `*.test.js`; lead bỏ `test:legacy`, `npm test` = `vitest run`, xoá `src/testing/localDb.js` |
+| 4 | **Bắt buộc:** chủ module chuyển các file `node:test` cũ **của mình** (danh sách dưới) sang `tests/unit/`, cùng tên, đuôi `.spec.js`, rồi xoá file cũ trong cùng PR (mục "Việc cần làm sau khi pull") | Chủ module | `src/` không còn file `*.test.js`; lead bỏ `test:legacy`, `npm test` = `vitest run` (`src/testing/localDb.js` đã xoá 15/12) |
 | 5 | **Xong, merge vào `develop` 12/12 (PR #43 `4acab3c`).** `docs/PROMPTS-test-5.1.md` (AnhNT) cập nhật theo Vitest và thư mục `tests/` | AnhNT | – |
 | 6 | Report 5.2 (integration test): khuôn cho `tests/integration/`, bổ sung vào tài liệu này | QuocMDB | – |
 
@@ -403,7 +403,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.js'],
-      exclude: ['src/**/*.test.js', 'src/testing/**'],
+      exclude: ['src/**/*.test.js'],
       reporter: ['text', 'html'],
       reportsDirectory: 'coverage',
     },
@@ -413,57 +413,37 @@ export default defineConfig({
 
 `.gitignore` (thư mục gốc): thêm `server/coverage/` và `server/test-results/`.
 
-`src/testing/localDb.js` (bản `node:test`) giữ nguyên cho test cũ (DB seed nhỏ, cổng 55432); `tests/helpers/localDb.js`
-là bản cho Vitest: cùng các helper, tự lấy hook từ `vitest`, và trỏ tới DB dữ liệu đầy đủ (cổng 55433).
+`tests/helpers/localDb.js` là helper DB duy nhất (cổng 55433). Bản `node:test` ở `src/testing/` đã xoá ngày 15/12/2026; hai
+file cũ còn lại trong `src/` không dùng database.
 
 ---
 
-## 11. Chuyển test cũ (seed nhỏ) sang Vitest trên seed-full – quy trình chi tiết
-
-Áp dụng khi chuyển file `node:test` cũ của mình (bảng ở mục 10) và khi viết lại test Report 5.1 đang dùng dữ liệu seed
-nhỏ. **Đầu vào:** file test cũ + dữ liệu seed nhỏ nó dùng. **Đầu ra:** file `.spec.js` Vitest, **cùng các case và cùng
-kết quả mong đợi**, nhưng chạy trên **dữ liệu seed-full** (giống DB chung). Mẫu đã làm xong: 7 file của QuocMDB trong
-`tests/unit/` (so với bản cũ trong lịch sử git để thấy cách đổi).
+## 11. Chọn dữ liệu test từ seed-full
 
 ### 11.1 Các bước
 
-1. **Bật cả hai DB** (mục 3): `dev-local-db.js` (55432, seed nhỏ) và `dev-local-db.js --full` (55433, seed-full).
-   Chạy file cũ `node --test src/.../<file>.test.js`, ghi lại **số test** và tất cả đều pass.
-2. **Liệt kê dữ liệu file cũ dùng:** mọi username, `student_code`, tên lớp, môn, và mọi dữ liệu lấy từ phần FIXTURES
-   của chế độ seed nhỏ trong `scripts/dev-local-db.js` (lớp thêm 10A2 / 10A3, học sinh `hs3`..`hs17`, `gvph1`..`gvph6`,
-   `phthu1`..`phthu3`, `phtt`, bài trường `[SP1]`..`[SP10]`…). Với mỗi thứ, ghi **đặc điểm mà case cần** (vai trò, có
-   email / SĐT không, LOCKED, phải đổi mật khẩu, chủ nhiệm lớp nào, dạy môn gì ở lớp nào, có mấy con, đang học lớp nào…).
-   Muốn xem đặc điểm thì tra trên DB 55432.
-3. **Chọn dữ liệu seed-full cùng đặc điểm:** xem bảng 11.2 trước; không có thì tra trên DB 55433 bằng SQL (11.3).
-   Chỉ chọn theo đặc điểm case cần, không cần trùng tên.
-4. **Kiểm trên DB chung** (chỉ đọc): `node scripts/seed-full/check-accounts.js <username> ...` (từ `server/`).
+1. **Ghi đặc điểm case cần:** vai trò, có email / SĐT không, LOCKED, phải đổi mật khẩu, chủ nhiệm lớp nào, dạy môn gì ở lớp
+   nào, có mấy con, đang học lớp nào…
+2. **Chọn tài khoản có đúng đặc điểm đó:** xem bảng 11.2 trước; không có thì tra trên DB 55433 bằng SQL (11.3).
+3. **Kiểm trên DB chung** (chỉ đọc): `node scripts/seed-full/check-accounts.js <username> ...` (từ `server/`).
    - `SAME`: dùng được.
    - `DIFFERENT`: xem dòng khác biệt. Nếu chỉ là dữ liệu nhóm thử thêm mà case không dựa vào (ví dụ đã được xếp lớp
      năm 2027-2028) thì vẫn dùng được; nếu đụng đặc điểm case cần thì chọn tài khoản khác.
-   - `NOT in the local full data`: tài khoản seed nhỏ, không được dùng.
-5. **Tình huống seed-full không có sẵn** (thêm vai trò, khoá một vai trò, một tiết hôm nay, n thông báo, một bài trường
-   có 3 bình luận…) thì **dựng trong `beforeEach` hoặc trong test**, trên tài khoản / lớp seed-full thật (transaction được
-   rollback). Phần FIXTURES của seed nhỏ không có trong seed-full: case nào cần thì chép câu INSERT tương ứng vào test,
-   đổi username / tên lớp sang seed-full.
-6. **Viết file Vitest** theo khuôn mục 5–7: cùng số `test`, cùng tên UTC (nếu có), cùng expected. Đổi trong code:
-   - username, tên lớp, `student_code` trong code và **trong tên test**;
-   - comment đầu file: liệt kê tài khoản seed-full đã dùng + đặc điểm (xem mẫu `auth.unit.spec.js`);
-   - **expected phụ thuộc số lượng** (sĩ số lớp, số thông báo, số học sinh…): tính từ DB trong test (ví dụ
-     `roll.length`) hoặc đặt số mới theo seed-full; không giữ số của seed nhỏ;
-   - **cài đặt hệ thống** lấy theo DB chung (ví dụ khoá sau 3 lần sai, 4 phút): case phụ thuộc cài đặt thì đổi dữ liệu
-     theo cài đặt đó và kiểm giá trị cài đặt ngay trong test (mẫu: `auth.unit.spec.js` UTC008).
-7. **Chạy** `npx vitest run tests/unit/<...>/<file>.spec.js`: số test = số test file cũ, tất cả pass. Chạy riêng vài
-   case bằng `-t "UTCxxx"` cũng phải pass.
-8. **Excel Report 5.1 của mình** (nếu file đó có sheet): sửa cột Pre-conditions / Input / Expected theo dữ liệu mới,
-   ghi Round 1 = ngày chạy thật mới (mục 9).
-9. Xoá file cũ trong `src/` cùng commit, PR ghi: file đã chuyển, số test trước / sau, tài khoản seed-full đã dùng.
+   - `NOT in the local full data`: tài khoản không có thật (thường là tên của seed nhỏ cũ), không được dùng.
+4. **Tình huống seed-full không có sẵn** (thêm vai trò, khoá một vai trò, một tiết hôm nay, n thông báo…) thì **dựng trong
+   `beforeEach` hoặc trong test**, trên tài khoản / lớp thật (transaction được rollback).
+5. **Expected phụ thuộc số lượng** (sĩ số lớp, số thông báo…): tính từ DB trong test (ví dụ `roll.length`).
+   **Cài đặt hệ thống** lấy theo DB chung (khoá sau 3 lần sai, 4 phút): kiểm giá trị cài đặt ngay trong test (mẫu:
+   `auth.unit.spec.js` UTC008).
+6. Ghi tài khoản đã dùng và đặc điểm vào comment đầu file và cột Pre-conditions của Excel Report 5.1.
 
-### 11.2 Bảng đổi tài khoản thường gặp (seed nhỏ → seed-full)
+### 11.2 Bảng đổi tên cũ → tài khoản thật
 
-Đây là **gợi ý theo đặc điểm**, vẫn phải xem đặc điểm có khớp case của mình không (bước 2–4). Mật khẩu mọi tài khoản
+Cột đầu là tên của seed nhỏ **đã bị xoá**, chỉ để tra khi gặp trong tài liệu hay báo cáo cũ; không được dùng. Đây là gợi ý
+theo đặc điểm, vẫn phải xem có khớp case của mình không. Mật khẩu mọi tài khoản
 seed-full: `Educonnect@2026`.
 
-| Seed nhỏ | Đặc điểm | Seed-full |
+| Tên cũ (đã xoá) | Đặc điểm | Tài khoản thật (seed-full) |
 | --- | --- | --- |
 | `huynq`, `honglt`, `ductm` | System Admin | `sa.huynq`, `sa.honglt` (seed-full chỉ có 2 SA) |
 | `binhnv`, `haltt`, `vinhpq` | School Manager | `sm.binhnv`, `sm.haltt` (chỉ có 2 SM) |
@@ -481,7 +461,7 @@ seed-full: `Educonnect@2026`.
 | `hanttn`, `gvph4` | Phụ huynh 2 con | `ph.nampd` (con sinh đôi `sonpdhs000561`, `dieppkhs000562`, cùng 10A1) |
 | `oanhntk` | Phụ huynh LOCKED | `ph.minhnq` (con đã tốt nghiệp). Cần phụ huynh LOCKED của học sinh đang học thì khoá một phụ huynh trong transaction (mẫu: `attendance.unit.spec.js`, `ph.hangtq`) |
 | `phthu1`..`phthu3` | Phụ huynh chưa có con | seed-full không có: dựng trong transaction (xoá `student_parents` của một phụ huynh, hoặc tạo user + `parents`) |
-| Lớp 10A2, 10A3 | Lớp thêm của FIXTURES | seed-full không có: dùng 10B1, 10C1, 10D1… (mỗi năm học có 10A1..12D1) |
+| Lớp 10A2, 10A3 | Lớp thêm để test | seed-full không có: dùng 10B1, 10C1, 10D1… (mỗi năm học có 10A1..12D1) |
 
 ### 11.3 Tra dữ liệu seed-full bằng SQL
 
@@ -513,16 +493,12 @@ JOIN school_years sy ON sy.school_year_id = c.school_year_id
 WHERE sy.year_name = '2026-2027' AND c.class_name = '10A1' AND ta.deleted_at IS NULL ORDER BY 1;
 ```
 
-### 11.4 Lời nhắc cho AI agent (chép vào khi nhờ agent chuyển một file)
+### 11.4 Lời nhắc cho AI agent (chép vào khi nhờ agent viết test)
 
 ```text
-Chuyển file test cũ server/src/<đường dẫn>/<tên>.test.js (node:test, chạy trên seed nhỏ, cổng 55432) sang Vitest theo
-docs/testing-guide.md (mục 5–7 và mục 11). File mới: server/tests/unit/<cùng đường dẫn>/<tên>.spec.js.
-- Giữ nguyên các case và kết quả mong đợi; số test phải bằng file cũ.
-- Dữ liệu đổi sang seed-full (DB local `node scripts/dev-local-db.js --full`, cổng 55433): liệt kê mọi tài khoản / lớp /
-  fixture file cũ dùng kèm đặc điểm, chọn dữ liệu seed-full cùng đặc điểm (bảng 11.2, tra SQL 11.3), kiểm bằng
-  `node scripts/seed-full/check-accounts.js ...`. Không dùng tài khoản seed nhỏ. Thứ seed-full không có thì dựng trong
-  transaction của test.
-- Báo lại: bảng "dữ liệu cũ → dữ liệu mới + đặc điểm", số test trước / sau, kết quả chạy thật. Không xoá file cũ khi
-  chưa pass đủ. Không sửa test, seed, hay code của module khác.
+Viết test theo docs/testing-guide.md (mục 5–7 và mục 11). Dữ liệu: chỉ dùng seed-full trên DB local
+`node scripts/dev-local-db.js` (cổng 55433); chọn tài khoản theo đặc điểm case cần (bảng 11.2, SQL 11.3) và kiểm bằng
+`node scripts/seed-full/check-accounts.js ...`. Không còn bộ dữ liệu mẫu nào khác: tên như lannt, baopg, huynq là của seed
+cũ đã xoá, không được dùng. Thứ seed-full không có thì dựng trong transaction của test.
+Báo lại: tài khoản đã dùng + đặc điểm, số test, kết quả chạy thật. Không sửa test, seed, hay code của module khác.
 ```
