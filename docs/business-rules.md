@@ -421,7 +421,7 @@ Boundaries that are easy to get wrong:
     personal notification that names nobody. **Bỏ qua** keeps it and closes the reports. A comment deleted from the
     thread (author, post author, moderator) closes its pending reports too – except "Cần được hỗ trợ" reports, which
     stay open (§17). Tabs: waiting, deleted, dismissed. **Notification to the moderator (Anh 29/11/2026 – reverses the
-    decision of commit 5f1e3db; to be confirmed by the lead):** a new report on a class feed comment gives the class's
+    decision of commit 5f1e3db; confirmed by the lead 14/12/2026):** a new report on a class feed comment gives the class's
     current homeroom teacher (role TEACHER) one bell notification "Có báo cáo mới" per round of reports (only for the
     first pending report of the comment; more reports while it waits send nothing; reported again after it was handled
     = a new round), plus one "Có báo cáo cần được hỗ trợ" for the first "Cần được hỗ trợ" report of the round (only
@@ -1304,7 +1304,7 @@ and videos are not checked.
      hide), and it is **never** a violation. Its handler gets a notification "Có báo cáo cần được hỗ trợ" at once (no
      content, no reporter) and a real-time signal, once per round of reports: every School Manager for a message, a
      school post comment or a teacher group comment, the homeroom teacher for a class group comment (§5).
-  **Bell for every new report (Anh 29/11/2026, to be confirmed by the lead):** the handler – every School Manager for
+  **Bell for every new report (Anh 29/11/2026, confirmed by the lead 14/12/2026):** the handler – every School Manager for
   messages (opens "Quy chuẩn cộng đồng" › Báo cáo tin nhắn), school post comments and teacher group comments (› Báo
   cáo bình luận, school / teacher source); the homeroom teacher for class feed comments (§5) – gets ONE "Có báo cáo
   mới" per round of reports (the first pending report of the content; when that first report is "Cần được hỗ trợ",

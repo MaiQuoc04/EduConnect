@@ -384,8 +384,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
   **Khanh:** small additions in `posts.service.js` `reportComment` (notification after COMMIT, teacher group only) and
   `GroupCommentReportsPage.jsx` (`announceModerationChange()` after a decision). **Quốc:** `LINK_SQL` gains
   `TEACHER_COMMENT_REPORT` → `/moderation?tab=comments&source=teacher`; `notificationShared.js` KIND gains `CHAT`.
-  Same branch, third change (Anh 29/11/2026, no DB change, no new endpoint, **reverses 5f1e3db – the lead must
-  confirm**): a bell notification for whoever handles a new report – every School Manager (messages, school post and
+  Same branch, third change (Anh 29/11/2026, no DB change, no new endpoint, **reverses 5f1e3db –
+  confirmed by the lead 14/12/2026**): a bell notification for whoever handles a new report – every School Manager (messages, school post and
   teacher group comments), the class's homeroom teacher (class feed comments) – one "Có báo cáo mới" per round of
   reports and one "Có báo cáo cần được hỗ trợ" (`moderationNotify.notifyNewReport`, replaces `notifySupportRequest`);
   marked read for everyone (never deleted) once nothing is pending (`markReportNotificationsRead`, in
