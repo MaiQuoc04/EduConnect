@@ -377,9 +377,12 @@ Boundaries that are easy to get wrong:
   homeroom teacher can no longer add or remove. To take a teacher out, end the assignment.
 - **Class group membership follows the class** (agreed 03/11/2026), in the same transaction as the change that
   causes it:
-  - Transfer (UC-10) / promotion (UC-11): the student leaves every group and team of the old class and joins GENERAL
-    + STUDENT of the new class; each linked parent leaves GENERAL + PARENT of the old class (unless another of their
-    children still studies there) and joins GENERAL + PARENT of the new class.
+  - Transfer (UC-10): the student leaves every group and team of the old class and joins GENERAL + STUDENT of the new
+    class; each linked parent leaves GENERAL + PARENT of the old class (unless another of their children still studies
+    there) and joins GENERAL + PARENT of the new class. Who left can no longer read the old groups.
+  - Promotion (UC-11, next grade or same grade): the student joins GENERAL + STUDENT and each linked parent GENERAL +
+    PARENT of the new class. Both **stay in the groups of the old class**, which turn read only the day after its
+    school year ends: the old posts and messages can still be read.
   - Homeroom change (UC-19) and teaching assignment change (UC-18): teachers are kept in line with §4 – the
     homeroom teacher is in all three groups, a subject teacher (current or future assignment) in GENERAL. A teacher
     who no longer has a reason to be in a group leaves it (`left_at`): the previous homeroom teacher leaves STUDENT

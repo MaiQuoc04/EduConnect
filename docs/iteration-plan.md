@@ -123,29 +123,38 @@ reactions, attachments) is merged into one place after both are on `develop`.
   - **2 old files left in `src/`**, both Quoc's: `attendanceEmails`, `notificationEmails`. When they move,
     `test:legacy` goes, `npm test` becomes Vitest only and `src/testing/localDb.js` is deleted.
 
-- **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** three swimlane activity
+- **Main workflows for the presentation (11/12/2026, lead; docs only, not committed yet):** four swimlane activity
   diagrams drawn in draw.io, vertical lanes, flow top to bottom, decisions taken from the business rules (not error
   paths), one English copy for the slides and one Vietnamese copy, each `.drawio` + `.png` in `docs/`:
-  **W1 Start the school year** (`W1 Start the school year EN` / `W1 Khoi tao nam hoc v2 VI`: new users? → accounts;
-  year set-up; fork: in a class last year? → promote / place, auto-schedule? → draft OK? loop / manual assignment +
-  timetable, grade structure; Teacher, Student, Parent lanes sign in, first sign-in? → change password),
-  **W2 Moderate community content** (`W2 Moderate community content EN` / `W2 Kiem duyet noi dung v2 VI`: rules → post or
-  chat; post: breaks a rule? → edit loop, approval on? → homeroom approves or rejects → edit; comment and message share
-  the automatic check: hidden → School Manager unhides a wrong hit; reports: message → School Manager hide / keep,
-  class comment → homeroom teacher delete / keep; only the author is notified, never the reporter; Student and Parent
-  share one lane), **W3 One semester** (`W3 One semester EN` / `W3 Vong doi mot hoc ky v2 VI`: fork into grades
-  (every score entered? → finalize → correction? → School Manager unlocks → edit again), attendance (absent or late? →
-  notice → family gave a reason? → homeroom marks excused); join when every grade book is finalized → draft
-  comments → draft OK? → approve and send → family reads), **W4 Life in the class
-  groups** (`W4 Life in the class groups EN` / `W4 Hoat dong trong nhom lop VI`, draft for review; 4 lanes Manager |
-  Subject Teacher | Student / Parent | Homeroom Teacher, one fork after "join the class groups", no cross-actor
-  decisions: chat: group or team / one person → share a class? no → old chat read only; post: approval on? →
-  homeroom reviews → approve? (no → author edits or deletes) → members notified, comment; extracurricular: homeroom
-  posts an activity → notice + deadline reminder → guard [student] view only / [parent] → register the child? →
-  still open? → register → homeroom cancels (parents notified) or exports the sign-up list; class event: subject
-  teacher creates → notice + reminder a day before → everyone read? → remind those who have not (UC-68); end:
-  School Manager transfers or promotes → leave the old class groups, old chats readable. 12 flow finals + 1 activity
-  final; generator script kept outside the repo). Earlier drafts (Claude
+  **W1 Start the school year** (`W1 Start the school year EN` / `W1 Khoi tao nam hoc v2 VI`; **redrawn 14/12/2026 after
+  the review `docs/Nhận xét luồng chính.txt`**, waiting for the lead's OK: fork at the start: school year → class types
+  with subjects and periods → classes ‖ new users? → accounts, link / unlink parents?; join → homeroom teachers; fork:
+  place students, looped (promote a class or keep back / add one or many / move one to another class) ‖ auto-schedule? → settings → system draft →
+  review → edit by hand or run again → apply, else assign teachers → enter the weekly timetable → limits and clash
+  check → save ‖ grade structure; sign-in starts as soon as the accounts exist, only "see class / timetable" waits for
+  the join),
+  **W2 Moderate community content** (`W2 Moderate community content EN` / `W2 Kiem duyet noi dung v2 VI`; **redrawn 14/12/2026 after the same review**,
+  waiting for the lead's OK: rules → what to send? → three paths; post: breaks a rule? → the author edits or deletes (a held post never
+  goes to the teacher), approval on? → homeroom approves or rejects → edit or delete, shown on the feed; comment and message share
+  the check: auto-hide → School Manager unhides a wrong hit; else reported by another member? → message: School Manager
+  hide / keep, comment: homeroom teacher delete / keep; Student and Parent share one lane), **W3 One semester** (`W3 One semester EN` / `W3 Vong doi mot hoc ky v2 VI`; **redrawn 14/12/2026 after the same review**, waiting for the
+  lead's OK: fork into grades (enter → every score entered? → finalize → correction? → School Manager unlocks → enter
+  again; asking for the unlock is outside the system, so not drawn) and attendance, looped over every period of the
+  semester (filled from an earlier period? → check / take → save, the system fills the later periods of the same session
+  → email the family? → student and parents → absent or late? → notice → family gave a reason? → homeroom marks
+  excused); join → automatic draft comments → draft OK? → approve and send → family reads), **W4 Life in the class
+  groups** (`W4 Life in the class groups EN` / `W4 Hoat dong trong nhom lop VI`, **redrawn 14/12/2026 after the same
+  review**, waiting for the lead's OK; 4 lanes School Manager | Subject Teacher | Student / Parent | Homeroom Teacher,
+  one fork after "join the class groups": chat: group or team / one person → share a class?; post: approval on? →
+  homeroom reviews → approve? → members notified, comment; extracurricular: homeroom posts an activity → notice →
+  student or parent? → student views it / parent: deadline reminder if not registered → register the child? → still
+  open? → register → cancel the registration? (before the deadline) → homeroom cancels the activity → registered
+  parents get a cancel notice, or exports the sign-up list; class event: subject teacher creates → notice + reminder a
+  day before → everyone read? → see who has not read (UC-68, no reminder button); end: School Manager promotes at year
+  end → year over, the old class groups turn read only (students and parents stay in them and can still read; code kept,
+  `business-rules.md` §4 split into transfer = leaves / promotion = stays – lead, 14/12/2026). No transfer in W4 (lead, 14/12/2026; it is in W1).
+  **Owed:** R5.3 cases SYS-W4-014/015 (transfer) move to W1, W4 needs a year-end promotion case. Generators of W1–W4
+  and the old versions are local only, in `docs/final/drafts/`). Earlier drafts (Claude
   Desktop handoff `docs/EduConnect workflow handoff.md`, `wf.py`, the old `W1/W2/W3 … VI.png`) are superseded.
 - **R5.3 System Test v2.0 run through the API (13/12/2026, lead with Claude):** the 74 workflow cases (W1 25, W2 17,
   W3 17, W4 15) run on `develop` 7501f92 against a throw-away full-data DB, checked on the API answers and the
