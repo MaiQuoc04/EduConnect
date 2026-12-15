@@ -14,6 +14,28 @@ Storage, nên VPS chỉ chạy một tiến trình Node. Bỏ qua mọi hướng
 
 ---
 
+## Cấu hình production hiện tại (cập nhật 15/12/2026)
+
+Tên miền `educonnectt.io.vn` (hai chữ `t`), đăng ký ở HOSTVN, nameserver `a.ns.hostvn.net` /
+`b.ns.hostvn.net`, đã xác thực eKYC. Tên miền cũ `educonnect.info.vn` đã bỏ (xem mục 7 "Đổi tên miền").
+
+| Thành phần | Địa chỉ / giá trị | Ở đâu |
+|---|---|---|
+| Frontend | `https://educonnectt.io.vn` — project `edu-connect`, team EXE201, production branch `develop` | Vercel |
+| `www` | `https://www.educonnectt.io.vn` → chuyển hướng 308 về tên miền gốc | Vercel |
+| Backend | `https://api.educonnectt.io.vn` → nginx + pm2 `educonnect-api`, mã nguồn ở `/opt/educonnect` | VPS |
+| Chứng chỉ TLS backend | Let's Encrypt cho `api.educonnectt.io.vn`, tự gia hạn (certbot) | VPS |
+| DNS `A @` | IP Vercel: `216.198.79.1` (Vercel khuyến nghị; `76.76.21.21` vẫn chạy) | HOSTVN |
+| DNS `CNAME www` | Giá trị riêng của project mà Vercel đưa ra ở trang Domains | HOSTVN |
+| DNS `A api` | `<IP VPS>` – xem bản ghi A `api` ở HOSTVN | HOSTVN |
+| TTL các bản ghi | 300 | HOSTVN |
+| `CLIENT_ORIGIN` | `https://educonnectt.io.vn` | VPS, `server/.env` |
+| `MAIL_FROM` | `EduConnect <no-reply@educonnectt.io.vn>` | VPS, `server/.env` |
+| `VITE_API_URL` (Production) | `https://api.educonnectt.io.vn/api/v1` | Vercel |
+| `VITE_SOCKET_URL` (Production) | `https://api.educonnectt.io.vn` | Vercel |
+
+---
+
 ## 0. Hai thứ quyết định trước, sửa sau rất đắt
 
 **Supabase Free dừng project sau 7 ngày ít hoạt động.** Không phải cảnh báo, là hành vi mặc định.
@@ -31,9 +53,11 @@ khôi phục thủ công. Mục 7 có cách giữ cho nó thức.
 ## 1. Giai đoạn 0 — làm sớm vì có thời gian chờ
 
 - [ ] **Mua tên miền, trỏ bản ghi A về IP của VPS**, bản ghi cho frontend về Vercel. Chờ DNS lan truyền.
-      Trang DNS của Vietnix dùng **tên đầy đủ** ở cột NAME (`api.educonnect.info.vn`), không nhận `@`
-      lẫn ô trống. Vercel yêu cầu **A record** cho tên miền gốc, không cho CNAME.
-      Tên miền `.vn` cần giấy tờ cá nhân và thủ tục; `.com` mua là dùng.
+      Cột tên tuỳ nhà đăng ký: HOSTVN nhận `@` và `api`; một số nhà đăng ký khác đòi **tên đầy đủ**
+      (`api.<ten-mien>`) và không nhận `@` lẫn ô trống. Vercel yêu cầu **A record** cho tên miền gốc,
+      không cho CNAME.
+      Tên miền `.vn` cần giấy tờ cá nhân và thủ tục, và phải **xác thực eKYC chủ thể** trước khi dùng
+      lâu dài; `.com` mua là dùng.
 - [ ] **Bật xác thực 2 bước cho Gmail**, tạo App Password tại `myaccount.google.com/apppasswords`.
       Chưa bật 2FA thì mục đó không hiện. Mã hiện ra dạng 4 nhóm 4 ký tự — **xoá hết dấu cách**.
 - [ ] **Sinh `JWT_SECRET` mới cho production.** Không dùng lại chuỗi đang có trong `.env` của máy dev:
@@ -327,7 +351,8 @@ Con số `1` đúng với **đúng một** proxy đứng trước Node, nên nó
 
 ### 3.2. `CLIENT_ORIGIN` ↔ tên miền Vercel
 
-- [ ] `CLIENT_ORIGIN` bằng **đúng** tên miền production của Vercel.
+- [ ] `CLIENT_ORIGIN` bằng **đúng** tên miền production của Vercel. Tên miền chính là tên miền gốc
+      **không có `www`**; `www` chỉ chuyển hướng 308 về đó.
 
 `app.js` và `sockets/index.js` đều đọc `env.clientOrigin` cho CORS, nên sai một ký tự là cả API lẫn
 Socket.io cùng bị chặn. Preview deployment của Vercel nằm ở subdomain ngẫu nhiên và sẽ bị chặn — đó
@@ -494,6 +519,135 @@ không nằm ở đó.
 - [ ] Kiểm `logrotate` đã quản lý nginx access log
 - [ ] Cân nhắc đổi `morgan('dev')` sang `morgan('combined')` ở production — `dev` có mã màu ANSI,
       đọc trong file log rất khó chịu.
+
+### Đổi tên miền
+
+Thứ tự đã làm khi chuyển sang `educonnectt.io.vn` (15/12/2026). `<ten-mien-cu>` / `<ten-mien-moi>` là
+tên miền gốc, không có `www` hay `api.`.
+
+> **Đổi `CLIENT_ORIGIN` (bước c) là lúc tên miền cũ hỏng API ngay**: CORS chỉ nhận một origin, nên
+> từ giây đó trang ở tên miền cũ không gọi được API lẫn Socket.io. Làm vào lúc không ai dùng, và
+> làm liền một mạch từ c đến e.
+
+- [ ] **a. DNS** ở nhà đăng ký tên miền mới, TTL 300:
+
+| Loại | Tên | Giá trị |
+|---|---|---|
+| A | `@` | IP Vercel đưa ra ở trang Domains |
+| CNAME | `www` | Giá trị riêng của project mà Vercel đưa ra |
+| A | `api` | IP VPS (giống bản ghi `api` của tên miền cũ) |
+
+```bash
+nslookup <ten-mien-moi> 8.8.8.8
+nslookup www.<ten-mien-moi> 8.8.8.8
+nslookup api.<ten-mien-moi> 8.8.8.8
+```
+
+  Hỏi thẳng `8.8.8.8` để khỏi dính bộ nhớ đệm DNS của máy mình. Cả ba ra đúng giá trị mới sang bước b.
+
+- [ ] **b. Nginx + chứng chỉ trên VPS.** Chỉ đổi dòng `server_name`, **không** thay cả file:
+
+```bash
+F=/etc/nginx/sites-available/educonnect
+cp "$F" /root/educonnect.nginx.bak-$(date +%F)
+# vế tìm: viết dấu chấm thành \.   (vd. api\.ten-mien-cu\.vn)
+sed -i '/server_name/s/api\.<ten-mien-cu>/api.<ten-mien-moi>/g' "$F"
+nginx -t
+certbot --nginx -d api.<ten-mien-moi>
+```
+
+  > Thay tên miền trên **toàn file** sẽ đổi luôn đường dẫn `ssl_certificate` sang
+  > `/etc/letsencrypt/live/api.<ten-mien-moi>/`, thư mục chưa tồn tại vì certbot chưa chạy, và
+  > `nginx -t` hỏng. Đổi riêng `server_name` thì nginx vẫn dùng chứng chỉ cũ cho tới khi certbot tự
+  > thay đường dẫn.
+
+  Certbot lần đầu để lại một khối chuyển hướng HTTP → HTTPS có dòng `if ($host = api.<ten-mien-cu>)`.
+  Dòng đó không chứa `server_name` nên `sed` trên không đụng tới; sửa riêng rồi kiểm lại:
+
+```bash
+sed -i 's/if (\$host = api\.<ten-mien-cu>)/if ($host = api.<ten-mien-moi>)/' "$F"
+grep -n "<ten-mien-cu>" "$F"           # không in gì mới đúng
+nginx -t && systemctl reload nginx
+```
+
+- [ ] **c. `.env` trên VPS** — đổi `CLIENT_ORIGIN` và `MAIL_FROM`. Dùng `sed` được ở đây vì chỉ đụng hai
+      dòng không bí mật (lý do không dùng `sed` cho bí mật: mục 2.7).
+
+```bash
+cd /opt/educonnect/server
+sed -i -e '/^CLIENT_ORIGIN=/s/<ten-mien-cu>/<ten-mien-moi>/' \
+       -e '/^MAIL_FROM=/s/<ten-mien-cu>/<ten-mien-moi>/' .env
+grep -c "<ten-mien-cu>" .env                    # phải ra 0
+grep -n "<ten-mien-moi>" .env | cut -d= -f1     # chỉ in số dòng và tên biến, không in giá trị
+pm2 restart educonnect-api --update-env
+```
+
+  `CLIENT_ORIGIN` còn là gốc của đường link trong email thông báo, nên link trong email cũng đổi theo.
+  **Nếu có tạo bản sao `.env` để phòng hờ thì xoá ngay sau khi xong** — nó chứa khoá.
+
+- [ ] **d. Vercel** (project › Settings):
+  - Domains › Add › `<ten-mien-moi>`. **Bỏ tick** "Redirect apex domains to www" và "Include apex and
+    www variants": `CLIENT_ORIGIN` chỉ nhận một origin, và origin đó là tên miền gốc không có `www`.
+  - Add riêng `www.<ten-mien-moi>` › chọn Redirect to Another Domain › `308` › `<ten-mien-moi>`.
+  - Environment Variables (Production): **Edit** hai biến có sẵn, đừng Add biến mới trùng tên.
+    - `VITE_API_URL=https://api.<ten-mien-moi>/api/v1`
+    - `VITE_SOCKET_URL=https://api.<ten-mien-moi>`
+  - Deployments › dấu ba chấm của bản production mới nhất › Redeploy › **bỏ chọn** "Use existing Build
+    Cache". Biến `VITE_*` nhúng lúc build (mục 3.3), dùng lại cache thì bản build vẫn mang địa chỉ cũ.
+
+- [ ] **e. Kiểm 6 tầng**, theo thứ tự — tầng dưới hỏng thì tầng trên chắc chắn hỏng:
+
+  1. **DNS**: ba lệnh `nslookup` ở bước a.
+  2. **HTTPS và chuyển hướng**:
+
+```bash
+curl -sI https://<ten-mien-moi>             # 200
+curl -sI https://www.<ten-mien-moi>         # 308, location: https://<ten-mien-moi>/
+curl -sI http://<ten-mien-moi>              # 308 sang https
+curl -sI https://<ten-mien-moi>/login       # 200 (rewrite của mục 4)
+curl -sI https://api.<ten-mien-moi>/api/v1/health   # 200
+```
+
+  3. **Bản build mang tên miền mới** (PowerShell trên máy cá nhân):
+
+```powershell
+$site = 'https://<ten-mien-moi>'
+$html = curl.exe -s $site | Out-String
+$js   = [regex]::Match($html, '/assets/index-[^"]+\.js').Value
+$body = curl.exe -s "$site$js" | Out-String
+$body | Select-String -SimpleMatch 'api.<ten-mien-moi>' -Quiet   # True
+$body | Select-String -SimpleMatch '<ten-mien-cu>' -Quiet        # False
+```
+
+  4. **CORS preflight**:
+
+```bash
+curl -si -X OPTIONS https://api.<ten-mien-moi>/api/v1/health \
+     -H "Origin: https://<ten-mien-moi>" \
+     -H "Access-Control-Request-Method: GET" | grep -i '^access-control-allow-origin'
+# access-control-allow-origin: https://<ten-mien-moi>
+```
+
+     > `cors` được cấu hình bằng một origin cố định, nên header này **luôn** là `CLIENT_ORIGIN`, kể
+     > cả khi gửi `Origin` của tên miền cũ. Thấy tên miền mới trong lệnh thử với origin cũ không có
+     > nghĩa là tên miền cũ còn chạy: trình duyệt so header với origin của trang và sẽ chặn.
+
+  5. **DevTools** › Network trên `https://<ten-mien-moi>`: các XHR tới `api.<ten-mien-moi>` trả
+     `200`/`304`; lọc `WS`, phải có `101 Switching Protocols` tới `wss://api.<ten-mien-moi>`.
+  6. **Chức năng** (mục 6): realtime với hai cửa sổ, tải một ảnh lên, quên mật khẩu nhận OTP.
+
+- [ ] **f. Sau khi cả 6 tầng đạt**: gỡ `<ten-mien-cu>` (và `www` của nó) khỏi Vercel › Domains. Giữ
+      bản ghi DNS của tên miền cũ tới lúc đó, để không có khoảng nào trang chết giữa chừng.
+  - Trên VPS, sau khi gỡ tên miền cũ: xoá chứng chỉ cũ, nếu không certbot vẫn cố gia hạn nó, lỗi vì
+    DNS cũ không còn, và gửi email cảnh báo. **Chỉ chạy `certbot delete` khi `grep` không còn dòng
+    nào** — còn dòng trỏ tới chứng chỉ cũ mà xoá thì `nginx -t` hỏng.
+
+```bash
+certbot certificates                       # xem tên chứng chỉ cũ
+grep -n "<ten-mien-cu>" /etc/nginx/sites-enabled/* || echo "nginx khong con dung cert cu"
+certbot delete --cert-name api.<ten-mien-cu>
+nginx -t && systemctl reload nginx
+```
 
 ---
 
