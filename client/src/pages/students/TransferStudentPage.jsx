@@ -272,10 +272,7 @@ function ConfirmDialog({ open, student, fromClassName, toName, busy, overWarning
           <Icon name="arrow_forward" size="sm" />
           <span className="chip ink">{toName}</span>
         </p>
-        <div className="notice amber">
-          <Icon name="warning" size="sm" />
-          
-        </div>
+        
         {overWarning && (
           <div className="notice amber" role="alert">
             <Icon name="groups" size="sm" />
