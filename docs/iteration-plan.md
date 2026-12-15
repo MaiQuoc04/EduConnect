@@ -29,6 +29,8 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Production moved to a new domain (15/12/2026, Anh):** frontend `https://educonnectt.io.vn` (Vercel), backend
+  `https://api.educonnectt.io.vn` (VPS); the old domain `educonnect.info.vn` is dropped. See DEPLOY.md "Đổi tên miền".
 - **Branch `docs/r3-alignment` merged into `develop` (13/12/2026, lead; 2 commits `2d39c54`, `9d4e7c7` of 10/12,
   pushed then but not merged until 13/12; docs + removal of one orphan client file – no server, API or schema change).
   Only conflict: this file (both sides added entries here); the two entries below are the branch's, now marked merged.**
