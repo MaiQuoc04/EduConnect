@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   academicLevel,
+  completeSemesterAverage,
   missingSlots,
   parseResult,
   parseScore,
@@ -54,6 +55,36 @@ describe('semesterAverage', () => {
 
   test('counts a score of 0', () => {
     expect(semesterAverage(C22, [score(1, 1, '0'), score(1, 2, '10')])).toBe(5);
+  });
+});
+
+// The average that is shown: only once every score slot is entered (lead, 15/12/2026).
+describe('completeSemesterAverage', () => {
+  const full = [score(1, 1, '8'), score(1, 2, '7'), score(1, 3, '9'), score(1, 4, '6'), score(2, 1, '7.5'), score(3, 1, '8')];
+
+  test('equals semesterAverage when every score is entered', () => {
+    expect(completeSemesterAverage(C22, full)).toBe(69 / 9);
+  });
+
+  test('is null while the final exam score is missing', () => {
+    const noFinal = full.filter((s) => s.componentId !== 3);
+    expect(semesterAverage(C22, noFinal)).not.toBeNull(); // the raw formula still has a value…
+    expect(completeSemesterAverage(C22, noFinal)).toBeNull(); // …but nothing is shown
+  });
+
+  test('is null while one regular test is missing or cleared', () => {
+    expect(completeSemesterAverage(C22, full.filter((s) => !(s.componentId === 1 && s.attemptNo === 4)))).toBeNull();
+    expect(completeSemesterAverage(C22, full.map((s) => (s.componentId === 2 ? { ...s, score: null } : s)))).toBeNull();
+  });
+
+  test('counts a score of 0 as entered', () => {
+    const zeros = full.map((s) => ({ ...s, score: '0' }));
+    expect(completeSemesterAverage(C22, zeros)).toBe(0);
+  });
+
+  test('is null without a structure or without scores', () => {
+    expect(completeSemesterAverage([], full)).toBeNull();
+    expect(completeSemesterAverage(C22, [])).toBeNull();
   });
 });
 

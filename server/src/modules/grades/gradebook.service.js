@@ -1,6 +1,6 @@
 import { pool, withTransaction } from '../../config/db.js';
 import { badRequest, forbidden } from '../../utils/AppError.js';
-import { missingSlots, parseResult, parseScore, roundScore, semesterAverage, semesterResult } from './grades.calc.js';
+import { completeSemesterAverage, missingSlots, parseResult, parseScore, roundScore, semesterResult } from './grades.calc.js';
 import {
   assertCanViewClass,
   assessmentTypeOf,
@@ -93,8 +93,9 @@ export async function getBook(params, user) {
         score: s.score === null ? null : Number(s.score),
         result: s.result ?? null,
       })),
-      // SCORE: the semester average; COMMENT: the semester result PASS / FAIL (null while not decided).
-      average: comment ? null : roundScore(semesterAverage(components, own)),
+      // SCORE: the semester average, only once every score is entered (15/12/2026); COMMENT: the semester result
+      // PASS / FAIL (null while not decided).
+      average: comment ? null : roundScore(completeSemesterAverage(components, own)),
       result: comment ? semesterResult(components, own) : null,
       missing: e.status === 'STUDYING' ? missingSlots(components, own).length : 0,
     };

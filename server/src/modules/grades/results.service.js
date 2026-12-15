@@ -2,8 +2,8 @@ import { pool } from '../../config/db.js';
 import { badRequest, notFound } from '../../utils/AppError.js';
 import {
   academicLevel,
+  completeSemesterAverage,
   roundScore,
-  semesterAverage,
   semesterResult,
   toNumber,
   yearAverage,
@@ -209,7 +209,8 @@ export async function computeClass(db, cls, { finalizedOnly = false } = {}) {
               slotValue(scores.find((s) => String(s.componentId) === String(c.componentId) && s.attemptNo === i + 1)),
             ),
           })),
-          average: comps.length && !comment ? roundScore(semesterAverage(comps, scores)) : null, // rounded (Circular 22)
+          // Rounded (Circular 22); only once every score of the semester is entered (lead, 15/12/2026).
+          average: comps.length && !comment ? roundScore(completeSemesterAverage(comps, scores)) : null,
           result: comment ? semesterResult(comps, scores) : null, // Đạt / Chưa đạt of a COMMENT subject
         };
       });

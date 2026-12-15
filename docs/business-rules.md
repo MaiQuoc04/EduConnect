@@ -955,7 +955,12 @@ Boundaries that are easy to get wrong:
     each an independent copy that replaces the target's components. If any target already has grades the whole copy
     is refused and nothing changes (14/11/2026).
 - Each individual score is its own `grades` row (`attempt_no`); averages are **not stored**, they are computed:
-  subject semester average = weighted average of the scores present; subject year average = (S1 + 2 × S2) / 3.
+  subject semester average = weighted average of the scores; subject year average = (S1 + 2 × S2) / 3.
+  **A subject semester average exists only once every score slot of the structure is entered** (every attempt of
+  every component, the same check as Finalize; lead, 15/12/2026 – before that it was computed from the scores present).
+  While a score is missing the average is empty ("–") everywhere: grade book, export, results, report card and the
+  facts given to AI comments; so are the year average and the academic level that need it (`grades.calc.js`
+  `completeSemesterAverage`).
   Subjects counted = every subject of the class type for that year (`track_subjects`), with or without a grade
   structure (27/11/2026); when the type has no subjects set, those with a grade structure for the class's grade that
   year.
@@ -1014,7 +1019,8 @@ Boundaries that are easy to get wrong:
 - **Students and parents see only finalized grade books (14/11/2026).** A book never finalized is "not published":
   its scores are left out of every average and level. A book unlocked by SM for a correction keeps showing the scores
   **as finalized** (rebuilt from `grade_histories`) until the teacher finalizes it again. For teachers and SM an
-  average or level is provisional while a subject's book of the period is not finalized.
+  average or level is provisional while a subject's book of the period is not finalized (every score entered but
+  scores may still change; with a score missing there is no average at all, see above).
 - **AI-assisted comments (UC-143..UC-145; built by Khanh, merged 08/12/2026 `7bf738b`, every decision approved by the
   lead; written here 10/12/2026 from `server/src/modules/ai-comments/`).** Two levels; the AI only drafts, a teacher
   always reads, edits and saves.

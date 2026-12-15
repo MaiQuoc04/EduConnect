@@ -45,6 +45,20 @@ export function semesterAverage(components, scores) {
   return weightSum ? sum / weightSum : null;
 }
 
+/**
+ * The semester average that is SHOWN (grade book, export, results, report card, AI comment facts): only once every
+ * score slot of the structure is filled (components × scoreCount, the same check as finalizing – missingSlots), null
+ * before. Decided by the team lead on 15/12/2026: without e.g. the final exam score there is no subject average yet,
+ * not even a provisional one. A null semester average also leaves the year average and the academic level empty.
+ * @param {{componentId, weight, scoreCount}[]} components
+ * @param {{componentId, attemptNo, score}[]} scores one student's scores
+ * @returns {number|null} unrounded average, or null while a score is missing
+ */
+export function completeSemesterAverage(components, scores) {
+  if (!components.length || missingSlots(components, scores).length) return null;
+  return semesterAverage(components, scores);
+}
+
 /** Subject year average = (S1 + 2 × S2) / 3; null unless both semesters have an average. */
 export function yearAverage(semester1, semester2) {
   const s1 = toNumber(semester1);
