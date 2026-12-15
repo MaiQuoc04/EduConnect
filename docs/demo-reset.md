@@ -4,11 +4,18 @@ Mục đích: demo xong 4 main workflow (W1–W4, thư mục "Main workflow" tr�
 thái trước khi demo: không đối tượng nào đổi trạng thái, không dòng nào bị thêm hay xoá, id mới sinh ra ở lần sau trùng
 lần trước. Nhờ vậy chạy lại cùng kịch bản sẽ ra cùng kết quả.
 
-**Điểm xuất phát hiện tại:** bản chụp DB chung lúc **15/12/2026 21:45** (trưởng nhóm chọn). Gồm 2 file đi cùng nhau,
-nhận từ trưởng nhóm qua kênh riêng:
+**Điểm xuất phát hiện tại:** chụp DB chung lúc **15/12/2026 23:20**, do trưởng nhóm chọn. Đó là bản 21:45 cộng thêm phần
+chuẩn bị demo cho lớp 10A1 năm học 2026-2027:
 
-- `educonnect_baseline_2026-12-15_2145.sql` (khoảng 30 MB)
-- `educonnect_baseline_2026-12-15_2145.fingerprint.json`
+- Học kỳ 2 và cả năm chưa có gì: không có điểm, không khóa sổ, không có nhận xét.
+- Môn Toán HK1: 37 bạn đang học chưa có điểm Cuối kỳ, sổ chưa chốt. Dùng để demo import Excel điểm, chốt sổ, rồi nhận xét.
+- Chưa có nhận xét học kỳ 1 nào cho lớp.
+- Học sinh Bùi Bảo Anh (`anhbbhs000440`) có email `quockinhcan2004@gmail.com`, để nhận email thật khi demo.
+
+Gồm 2 file đi cùng nhau, nhận từ trưởng nhóm qua kênh riêng:
+
+- `educonnect_baseline_2026-12-15_2325_demo10A1.sql` (khoảng 30 MB)
+- `educonnect_baseline_2026-12-15_2325_demo10A1.fingerprint.json`
 
 Để 2 file trong cùng một thư mục, **ngoài repo**. File có password hash và dữ liệu cá nhân mẫu: **không commit, không
 gửi lên nhóm chat công khai**. Mọi tài khoản mẫu dùng mật khẩu `Educonnect@2026`.
@@ -20,7 +27,7 @@ Chạy trong thư mục `server/`. Không cần sửa `.env`.
 ```bash
 npm install --no-save embedded-postgres@17.2.0-beta.15     # một lần (lại sau mỗi lần npm install thường)
 node scripts/baseline/local-db.js start                    # tạo (lần đầu) và bật DB local, cổng 55450
-node scripts/baseline/reset.js --local --baseline <đường dẫn>/educonnect_baseline_2026-12-15_2145.sql
+node scripts/baseline/reset.js --local --baseline <đường dẫn>/educonnect_baseline_2026-12-15_2325_demo10A1.sql
 node scripts/baseline/local-db.js server                   # chạy server (cổng 5000) trên DB local
 # terminal khác: cd client && npm run dev                  # mở http://localhost:5173 như mọi khi
 ```
