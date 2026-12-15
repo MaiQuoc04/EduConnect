@@ -274,9 +274,7 @@ function ConfirmDialog({ open, student, fromClassName, toName, busy, overWarning
         </p>
         <div className="notice amber">
           <Icon name="warning" size="sm" />
-          <p>
-            Điểm và điểm danh ở lớp cũ vẫn được giữ nguyên.
-          </p>
+          
         </div>
         {overWarning && (
           <div className="notice amber" role="alert">
