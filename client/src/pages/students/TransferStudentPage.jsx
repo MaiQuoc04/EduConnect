@@ -230,7 +230,6 @@ function Rules() {
       </h2>
       <ul className="caption">
         <li>Chỉ chuyển giữa các lớp cùng khối trong cùng năm học. Lên khối trên hoặc sang năm học mới thì dùng chức năng lên lớp.</li>
-        <li>Không thể chuyển học sinh về lại một lớp đã từng học.</li>
         <li>Điểm và điểm danh ở lớp cũ được giữ nguyên; lớp cũ ghi nhận học sinh đã chuyển đi.</li>
         <li>Học sinh và phụ huynh rời nhóm của lớp cũ và được thêm vào nhóm của lớp mới.</li>
       </ul>
@@ -276,8 +275,7 @@ function ConfirmDialog({ open, student, fromClassName, toName, busy, overWarning
         <div className="notice amber">
           <Icon name="warning" size="sm" />
           <p>
-            Sau khi chuyển, không thể chuyển học sinh này quay lại lớp {fromClassName}. Điểm và điểm danh ở lớp cũ vẫn được
-            giữ nguyên.
+            Điểm và điểm danh ở lớp cũ vẫn được giữ nguyên.
           </p>
         </div>
         {overWarning && (

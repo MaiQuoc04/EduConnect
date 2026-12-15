@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const FULL = process.argv.includes('--full');
-const PORT = FULL ? 55433 : 55432;
+const PORT = Number(process.env.DEV_DB_PORT) || (FULL ? 55433 : 55432);
 const PASSWORD = 'localtest';
 const DATABASE = 'educonnect';
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -318,7 +318,7 @@ function seedFull() {
     JWT_SECRET: process.env.JWT_SECRET || 'local-seed-only',
   };
   // Guard: seed-full empties the database it is given – never anything but this local instance.
-  if (childEnv.DB_HOST !== '127.0.0.1' || childEnv.DB_PORT !== '55433') throw new Error('seed-full may only run on 127.0.0.1:55433');
+  if (childEnv.DB_HOST !== '127.0.0.1' || childEnv.DB_PORT !== String(PORT)) throw new Error(`seed-full may only run on 127.0.0.1:${PORT}, the throw-away instance this script just started`);
   const run = (script, args) => {
     const r = spawnSync(process.execPath, [path.join(scriptsDir, 'seed-full', script), ...args], {
       cwd: path.resolve(scriptsDir, '..'), env: childEnv, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
