@@ -46,7 +46,10 @@ const BY_FIELD = {
   },
   studentCode: { INVALID: 'Mã học sinh gồm HS và 6 chữ số, ví dụ HS000001.', DUPLICATE: 'Mã học sinh này đã tồn tại.' },
   teacherCode: { INVALID: 'Mã giáo viên gồm GV và 6 chữ số, ví dụ GV000001.', DUPLICATE: 'Mã giáo viên này đã tồn tại.' },
-  dob: { INVALID: 'Ngày sinh không hợp lệ (dạng dd/mm/yyyy, không sau hôm nay).' },
+  dob: {
+    INVALID: 'Ngày sinh không hợp lệ (dạng dd/mm/yyyy).',
+    OUT_OF_RANGE: 'Học sinh phải từ 15 tuổi trở lên.',
+  },
   gender: { INVALID: 'Giới tính ghi Nam, Nữ hoặc Khác.' },
   department: {
     NOT_IN_LIST: 'Tổ chuyên môn không có trong danh sách của trường. Xem các tổ ở trang Hướng dẫn của file mẫu.',
@@ -59,3 +62,13 @@ export function fieldText(field, code, duplicateRow) {
   if (code === 'DUPLICATE_IN_FILE' && duplicateRow) return `Trùng với dòng ${duplicateRow} trong file.`;
   return BY_FIELD[field]?.[code] ?? GENERIC[code] ?? GENERIC.INVALID;
 }
+
+// Business-rules §4 "Students" (16/12/2026): the date of birth gives an age of at least 15 today, no upper limit.
+// The latest allowed date, for the date picker and the quick check before saving (YYYY-MM-DD strings, compared as
+// text); the server checks again in SQL.
+export function latestStudentDob() {
+  const today = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD in local time
+  return `${Number(today.slice(0, 4)) - 15}${today.slice(4)}`;
+}
+
+export const dobOutOfRange = (dob) => Boolean(dob) && dob > latestStudentDob();

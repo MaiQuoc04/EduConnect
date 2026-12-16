@@ -4,7 +4,7 @@ import { AppError, badRequest } from '../../utils/AppError.js';
 import { logActivity } from '../../utils/activityLog.js';
 import { cellText, loadTemplateSheet, templateHeaderKey as headerKey, workbookBuffer, XLSX_MIME } from '../../utils/excel.js';
 import { planUsernames } from '../../utils/username.js';
-import { prepareCredentials, readAccountInput } from './accounts.service.js';
+import { checkStudentDobs, prepareCredentials, readAccountInput } from './accounts.service.js';
 import { applyDepartment, listDepartments } from './departments.js';
 import { joinSchoolGroup, needsSchoolGroup } from './schoolGroup.js';
 import { assertSchoolScope } from './scope.js';
@@ -185,6 +185,7 @@ async function analyse(file, type, actor = null) {
     if (values.gender && !GENDER_WORDS[genderWord]) errors.gender = 'INVALID';
     return { row, input, errors, duplicateOf: {} };
   });
+  if (type === 'STUDENT') await checkStudentDobs(checked);
 
   // Teachers: the department must be one of FE-03's list (accents and case ignored); the list's spelling is stored.
   if (type === 'TEACHER' && checked.some((r) => r.input.teacher?.department)) {

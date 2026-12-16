@@ -10,6 +10,7 @@ import { foldVietnamese } from '../../utils/teacherValidation.js';
 import { DeleteDialog } from './CalendarEventPage.jsx';
 import { dmy, hm, isoDate, longDate, styleOf } from './calendarUtils.js';
 import './calendar.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-40 Create Calendar Event / SCR-42 Update Calendar Event – UC-78 / UC-79 (FE-10, Teacher), Stitch design.
 // Business rules §10: own subject (assignment on the event's day); general event = homeroom teacher only; audience
@@ -493,7 +494,7 @@ export default function CalendarEventFormPage() {
           <div className={`cal-form-row${isTest ? '' : ' is-three'}`}>
             <div className="cal-field">
               <label htmlFor="ev-date">Ngày diễn ra <span className="cal-req">*</span></label>
-              <input id="ev-date" type="date" className="cal-input" value={form.date} min={cls?.yearStart > now.slice(0, 10) ? cls.yearStart : now.slice(0, 10)} max={cls?.yearEnd}
+              <DateInput id="ev-date" className="cal-input" value={form.date} min={cls?.yearStart > now.slice(0, 10) ? cls.yearStart : now.slice(0, 10)} max={cls?.yearEnd}
                 onChange={(e) => set({ date: e.target.value, ...(isTest || isMeeting ? { start: '', end: '' } : {}) })} />
             </div>
             {!isTest && (

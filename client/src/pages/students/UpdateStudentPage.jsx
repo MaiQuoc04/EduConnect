@@ -18,7 +18,7 @@ const SA_ONLY = 'Chỉ Quản trị hệ thống thay đổi được.';
 // FE-13 (23/11/2026): School Manager edits email and phone from "Tài khoản đăng nhập" on the detail page.
 const CONTACT_HELP = 'Sửa ở thẻ Tài khoản đăng nhập của trang chi tiết.';
 // Shown when the server rejects a value with a code messages.js does not have yet (MSG_INVALID_PARAM is waiting for
-// approval). The age range is the server's to decide, so it is not repeated here.
+// approval). The age rule (at least 15) is also checked in validate(), but the server decides.
 const SERVER_FIELD_ERRORS = {
   fullName: 'Họ và tên chỉ gồm chữ cái, khoảng trắng và dấu \' - . (ít nhất 2 chữ cái).',
   dob: 'Ngày sinh không hợp lệ hoặc nằm ngoài độ tuổi học sinh cho phép.',
@@ -37,6 +37,14 @@ const normalizeAddress = (value) => normalizeName(value) || null;
 function todayIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+// Business-rules §4 (16/12/2026): a student is at least 15 years old today – the latest allowed date of birth.
+// The server checks again in SQL.
+const MIN_STUDENT_AGE_YEARS = 15;
+function latestDobIso() {
+  const today = todayIso();
+  return `${Number(today.slice(0, 4)) - MIN_STUDENT_AGE_YEARS}${today.slice(4)}`;
 }
 
 // "14/5/2010", "14-05-2010" or "14.05.2010" -> "2010-05-14"; undefined when it is not a real date.
@@ -61,7 +69,7 @@ function validate(form, student) {
   if (nameError) errors.fullName = nameError;
   const dob = dobValue(form.dob);
   if (dob === undefined) errors.dob = 'Ngày sinh không hợp lệ. Nhập theo dạng ngày/tháng/năm.';
-  else if (dob && dob > todayIso()) errors.dob = 'Ngày sinh không được ở tương lai.';
+  else if (dob && dob > latestDobIso()) errors.dob = 'Học sinh phải từ 15 tuổi trở lên.';
   if (form.gender && !GENDERS.includes(form.gender)) errors.gender = 'Vui lòng chọn giới tính trong danh sách.';
   const address = normalizeAddress(form.address);
   if (address && [...address].length > MAX_ADDRESS_LENGTH) {
@@ -622,7 +630,7 @@ export default function UpdateStudentPage() {
                   ref={datePicker}
                   type="date"
                   className="update-student-picker"
-                  max={todayIso()}
+                  max={latestDobIso()}
                   tabIndex={-1}
                   aria-hidden="true"
                   onChange={(e) => {

@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import { semesterStatus } from './schoolYearLabels.js';
+import DateInput from '../../components/DateInput.jsx';
 
 // One semester on SCR-65 (UC-21): dates, status, and the School Manager's actions – edit the dates,
 // close the semester (ends homeroom attendance corrections), reopen it.
@@ -64,8 +65,7 @@ export default function SemesterCard({ yearId, semester, onChanged }) {
           <div className="year-form-dates">
             <label className="field">
               <span className="field-label">Ngày bắt đầu</span>
-              <input
-                type="date"
+              <DateInput
                 className="input"
                 value={dates.startDate}
                 onChange={(e) => setDates((d) => ({ ...d, startDate: e.target.value }))}
@@ -73,8 +73,7 @@ export default function SemesterCard({ yearId, semester, onChanged }) {
             </label>
             <label className="field">
               <span className="field-label">Ngày kết thúc</span>
-              <input
-                type="date"
+              <DateInput
                 className="input"
                 value={dates.endDate}
                 onChange={(e) => setDates((d) => ({ ...d, endDate: e.target.value }))}

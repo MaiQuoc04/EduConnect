@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { api } from '../../api/client.js';
 import { CONTENT_TYPE_TEXT, ROLE_TEXT, SOURCE_TEXT, VIOLATION_CATEGORIES, categoryLabel } from './moderationText.js';
+import DateInput from '../../components/DateInput.jsx';
 
 // The shared filters of the "Quy chuẩn cộng đồng" statistics (moderation phase 6): a period, grade, class, role,
 // category, content type, how it was found, and a name (accent-free on the server). Controlled: value / onChange.
@@ -81,11 +82,11 @@ export default function StatsFilters({ value, onChange, fields = ALL }) {
         <>
           <div className="field mod-filter">
             <label htmlFor={`${id}-from`} className="field-label">Từ ngày</label>
-            <input id={`${id}-from`} type="date" className="input" value={value.from} max={value.to || undefined} onChange={(e) => set({ from: e.target.value })} />
+            <DateInput id={`${id}-from`} className="input" value={value.from} max={value.to || undefined} onChange={(e) => set({ from: e.target.value })} />
           </div>
           <div className="field mod-filter">
             <label htmlFor={`${id}-to`} className="field-label">Đến ngày</label>
-            <input id={`${id}-to`} type="date" className="input" value={value.to} min={value.from || undefined} onChange={(e) => set({ to: e.target.value })} />
+            <DateInput id={`${id}-to`} className="input" value={value.to} min={value.from || undefined} onChange={(e) => set({ to: e.target.value })} />
           </div>
         </>
       )}

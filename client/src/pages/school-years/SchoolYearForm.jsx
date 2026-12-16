@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import Icon from '../../components/Icon.jsx';
 import { errorText } from '../../messages.js';
 import { yearLabel } from './schoolYearLabels.js';
+import DateInput from '../../components/DateInput.jsx';
 
 const NAME_CODES = ['MSG_SCHOOL_YEAR_NAME_FORMAT', 'MSG_SCHOOL_YEAR_NAME_TAKEN'];
 const DATE_CODES = [
@@ -90,7 +91,7 @@ export default function SchoolYearForm({ year, onSaved, onCancel }) {
             Ngày bắt đầu
           </label>
           <div className="input-wrap">
-            <input id="year-start" type="date" className="input" value={form.startDate} onChange={set('startDate')} />
+            <DateInput id="year-start" className="input" value={form.startDate} onChange={set('startDate')} />
           </div>
         </div>
         <div className={`field${error?.field === 'dates' ? ' invalid' : ''}`}>
@@ -98,7 +99,7 @@ export default function SchoolYearForm({ year, onSaved, onCancel }) {
             Ngày kết thúc
           </label>
           <div className="input-wrap">
-            <input id="year-end" type="date" className="input" value={form.endDate} onChange={set('endDate')} />
+            <DateInput id="year-end" className="input" value={form.endDate} onChange={set('endDate')} />
           </div>
         </div>
       </div>

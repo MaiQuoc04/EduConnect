@@ -7,6 +7,7 @@ import { errorText } from '../../messages.js';
 import { dmy, fmtRate, num, SemesterSelect, TotalsStrip, useAttendanceOptions } from './attendanceShared.jsx';
 import ClassReport from './ClassReport.jsx';
 import './attendance.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-51 Attendance Statistics (School Manager) – UC-94. Semester or date range, grade filter; per class periods
 // held / taken, present rate, late, excused, unexcused; a class opens its students (ClassReport); tab "Tiết chưa
@@ -105,11 +106,11 @@ export default function AttendanceStatsPage() {
         <SemesterSelect semesters={options.semesters} value={semesterId} onChange={(v) => update({ semesterId: v, from: null, to: null, page: null, classId: null })} />
         <label className="field" htmlFor="att-sfrom">
           <span className="field-label">Từ ngày</span>
-          <input id="att-sfrom" type="date" className="input" value={from} onChange={(e) => update({ from: e.target.value, page: null })} />
+          <DateInput id="att-sfrom" className="input" value={from} onChange={(e) => update({ from: e.target.value, page: null })} />
         </label>
         <label className="field" htmlFor="att-sto">
           <span className="field-label">Đến ngày</span>
-          <input id="att-sto" type="date" className="input" value={to} onChange={(e) => update({ to: e.target.value, page: null })} />
+          <DateInput id="att-sto" className="input" value={to} onChange={(e) => update({ to: e.target.value, page: null })} />
         </label>
         <label className="field" htmlFor="att-grade">
           <span className="field-label">Khối</span>

@@ -5,9 +5,10 @@ import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, GENDER_LABELS, ROLE_LABELS } from '../../messages.js';
-import { fieldText } from './accountFields.js';
+import { dobOutOfRange, fieldText, latestStudentDob } from './accountFields.js';
 import { listOf, PROFILE_KINDS } from './profileKinds.js';
 import './admin.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-61 Create Account (UC-95, FE-13). System Admin creates one account; the server generates the username and a
 // temporary password that is shown here once. Opened from a profile page (`kind`, 22/11/2026). The account gets the
@@ -34,7 +35,6 @@ const EMPTY = {
 const CODE_RE = { studentCode: /^HS\d{6}$/, teacherCode: /^GV\d{6}$/ };
 const normCode = (v) => v.replace(/\s+/g, '').toUpperCase();
 
-const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD in local time
 
 function Field({ id, label, required, hint, help, error, children }) {
   return (
@@ -164,6 +164,8 @@ export default function CreateAccountPage({ kind }) {
       if (!form[key].trim()) e[key] = 'REQUIRED';
       else if (!CODE_RE[key].test(normCode(form[key]))) e[key] = 'INVALID';
     }
+    // At least 15 years old (business-rules §4): a typed date can pass the picker's max; the server checks again.
+    if (has('STUDENT') && dobOutOfRange(form.dob)) e.dob = 'OUT_OF_RANGE';
     return e;
   }
 
@@ -300,7 +302,7 @@ export default function CreateAccountPage({ kind }) {
                   />
                 </Field>
                 <Field id="dob" label="Ngày sinh" error={err('dob')}>
-                  <input id="dob" type="date" className="input" value={form.dob} onChange={set('dob')} max={today()} />
+                  <DateInput id="dob" className="input" value={form.dob} onChange={set('dob')} max={latestStudentDob()} />
                 </Field>
                 <Field id="gender" label="Giới tính" error={err('gender')}>
                   <select id="gender" className="input" value={form.gender} onChange={set('gender')}>

@@ -9,6 +9,7 @@ import { addDays, dmy, SemesterSelect, STATUS, useAttendanceOptions, weekday } f
 import ClassReport from './ClassReport.jsx';
 import useUnsavedGuard from './useUnsavedGuard.js';
 import './attendance.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-56 Class Attendance (teacher) and SCR-52 Attendance Correction (School Manager) – UC-90, UC-91, UC-93.
 // Tab "Theo ngày": a class (teacher: or "Tiết dạy của tôi") and a day → its periods → the sheet of one period.
@@ -163,7 +164,7 @@ export default function ClassAttendancePage() {
                 <button type="button" className="btn btn-icon" aria-label="Ngày trước" onClick={() => go({ date: addDays(date, -1), lesson: null })} disabled={!date}>
                   <Icon name="chevron_left" />
                 </button>
-                <input id="att-date" type="date" className="input" value={date} onChange={(e) => e.target.value && go({ date: e.target.value, lesson: null })} />
+                <DateInput id="att-date" className="input" value={date} onChange={(e) => e.target.value && go({ date: e.target.value, lesson: null })} />
                 <button type="button" className="btn btn-icon" aria-label="Ngày sau" onClick={() => go({ date: addDays(date, 1), lesson: null })} disabled={!date}>
                   <Icon name="chevron_right" />
                 </button>
@@ -227,11 +228,11 @@ export default function ClassAttendancePage() {
             <SemesterSelect semesters={options.semesters} value={semesterId} onChange={(v) => update({ semesterId: v, from: null, to: null })} />
             <label className="field" htmlFor="att-from">
               <span className="field-label">Từ ngày</span>
-              <input id="att-from" type="date" className="input" value={params.get('from') ?? ''} onChange={(e) => update({ from: e.target.value })} />
+              <DateInput id="att-from" className="input" value={params.get('from') ?? ''} onChange={(e) => update({ from: e.target.value })} />
             </label>
             <label className="field" htmlFor="att-to">
               <span className="field-label">Đến ngày</span>
-              <input id="att-to" type="date" className="input" value={params.get('to') ?? ''} onChange={(e) => update({ to: e.target.value })} />
+              <DateInput id="att-to" className="input" value={params.get('to') ?? ''} onChange={(e) => update({ to: e.target.value })} />
             </label>
           </div>
           <section className="card card-outline">

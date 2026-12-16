@@ -8,6 +8,7 @@ import { formatDate } from '../../utils/format.js';
 import { foldVietnamese } from '../../utils/teacherValidation.js';
 import './HomeroomAssignmentPage.css'; // shared toolbar / save bar styles (hr-*)
 import './TeachingAssignmentPage.css';
+import DateInput from '../../components/DateInput.jsx';
 
 const keyOf = (classId, subjectId) => `${classId}:${subjectId}`;
 const idOf = (v) => (v == null || v === '' ? null : String(v));
@@ -363,13 +364,13 @@ export default function TeachingAssignmentPage() {
           </div>
           <label className="ta-date">
             <span>Từ ngày</span>
-            <input type="date" value={board.from ?? ''}
+            <DateInput value={board.from ?? ''}
               min={board.schoolYear?.startDate} max={board.schoolYear?.endDate}
               onChange={(e) => e.target.value && confirmDiscard() && reload({ from: e.target.value, to: e.target.value > board.to ? e.target.value : board.to })} />
           </label>
           <label className="ta-date">
             <span>Đến ngày</span>
-            <input type="date" value={board.to ?? ''}
+            <DateInput value={board.to ?? ''}
               min={board.from ?? board.schoolYear?.startDate} max={board.schoolYear?.endDate}
               onChange={(e) => e.target.value && confirmDiscard() && reload({ to: e.target.value < board.from ? board.from : e.target.value })} />
           </label>

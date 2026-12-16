@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { clashWhen, dm, dmy, groupClashes, isMorning, sessionRange, WEEKDAY_LONG, WeekNav, weekNumber } from './WeekTimetable.jsx';
 import './timetable.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-28 Create Time Table / SCR-30 Update Time Table – UC-71 / UC-73 (FE-10, School Manager), Stitch design.
 // The grid is the weekly pattern (Monday..Saturday × periods); a cell opens a small editor (subject + room). Saving
@@ -398,10 +399,10 @@ export default function TimetableEditorPage() {
             {week && <WeekNav week={week} busy={saving} weekNo={weekNumber(week.weekStart, cls.schoolYear.startDate)} onGo={goWeek} />}
             <div className="tt-edit-range">
               <label>Áp dụng từ
-                <input type="date" value={start} min={min} max={cls.schoolYear.endDate} disabled={data.ended} onChange={(e) => setStart(e.target.value)} />
+                <DateInput value={start} min={min} max={cls.schoolYear.endDate} disabled={data.ended} onChange={(e) => setStart(e.target.value)} />
               </label>
               <label>đến
-                <input type="date" value={end} min={start || min} max={cls.schoolYear.endDate} disabled={data.ended} onChange={(e) => setEnd(e.target.value)} />
+                <DateInput value={end} min={start || min} max={cls.schoolYear.endDate} disabled={data.ended} onChange={(e) => setEnd(e.target.value)} />
               </label>
               {problemCount > 0 && <span className="tt-conflicts"><i />{problemCount} ô cần xử lý</span>}
               {rangeError && !data.ended && <span className="tt-range-error" role="alert">{rangeError}</span>}

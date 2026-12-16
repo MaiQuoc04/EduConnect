@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { clashWhen, dm, dmy, groupClashes } from './WeekTimetable.jsx';
 import './timetable.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // UC-72 Import Class Timetable (FE-10, School Manager) – dialog opened from Timetable Management (Stitch SCR-39):
 // 1. Tải tệp → 2. Xem trước & kiểm tra (saves nothing) → 3. Kết quả. One file = the weekly pattern of one or more
@@ -163,11 +164,11 @@ export function ImportDialog({ open, onClose, onDone, years, today, initialYearI
                 </div>
                 <div className="field">
                   <label className="field-label" htmlFor="ti-start">Áp dụng từ ngày</label>
-                  <input id="ti-start" type="date" className="input" value={start} min={min} max={year?.endDate} onChange={(e) => setStart(e.target.value)} />
+                  <DateInput id="ti-start" className="input" value={start} min={min} max={year?.endDate} onChange={(e) => setStart(e.target.value)} />
                 </div>
                 <div className="field">
                   <label className="field-label" htmlFor="ti-end">Đến ngày</label>
-                  <input id="ti-end" type="date" className="input" value={end} min={start || min} max={year?.endDate} onChange={(e) => setEnd(e.target.value)} />
+                  <DateInput id="ti-end" className="input" value={end} min={start || min} max={year?.endDate} onChange={(e) => setEnd(e.target.value)} />
                 </div>
               </div>
               {rangeError && <p className="field-error" role="alert">{rangeError}</p>}

@@ -4,6 +4,7 @@ import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import SemesterCard from './SemesterCard.jsx';
+import DateInput from '../../components/DateInput.jsx';
 
 // Suggested dates for a new year's semesters, like the seed: semester 1 until mid-January, a short break, then
 // semester 2 until the end of the year. Only a starting point – the School Manager edits them.
@@ -74,11 +75,11 @@ export default function SemesterSection({ year, onChanged }) {
               <div className="year-form-dates">
                 <label className="field">
                   <span className="field-label">Ngày bắt đầu</span>
-                  <input type="date" className="input" value={r.startDate} onChange={setDate(r.semesterNo, 'startDate')} />
+                  <DateInput className="input" value={r.startDate} onChange={setDate(r.semesterNo, 'startDate')} />
                 </label>
                 <label className="field">
                   <span className="field-label">Ngày kết thúc</span>
-                  <input type="date" className="input" value={r.endDate} onChange={setDate(r.semesterNo, 'endDate')} />
+                  <DateInput className="input" value={r.endDate} onChange={setDate(r.semesterNo, 'endDate')} />
                 </label>
               </div>
             </fieldset>

@@ -1495,3 +1495,39 @@ textarea.input.chat-input { display: block; height: 36px; min-height: 36px; max-
 .msg-outbox-state .link-button { font-size: inherit; }
 .msg-outbox-files { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; color: var(--graphite-600); overflow-wrap: anywhere; }
 .chat-item-draft { color: var(--red-pen); font-weight: 600; }
+
+/* DateInput (components/DateInput.jsx): dd/mm/yyyy text with a calendar button; the native picker hides behind it. */
+.date-input { position: relative; display: inline-block; min-width: 0; }
+.date-input.is-block { display: block; width: 100%; }
+.date-input .date-input-text { padding-right: 36px; }
+.date-input.is-block .date-input-text { width: 100%; }
+.date-input .date-input-text[aria-invalid='true'] { border-color: var(--red-pen); }
+.date-input .date-input-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--graphite-500);
+  cursor: pointer;
+}
+.date-input .date-input-btn:hover { color: var(--graphite-900); }
+.date-input .date-input-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+.date-input .date-input-picker {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 34px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.date-time-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9rem); gap: 8px; }

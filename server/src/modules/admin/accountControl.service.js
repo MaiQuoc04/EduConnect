@@ -8,7 +8,7 @@ import { generateTemporaryPassword } from '../../utils/tempPassword.js';
 import { containsPattern, VI_TRANSLATE } from '../../utils/search.js';
 import { forgetRoleLocks, LOCKABLE_ROLES, roleIsLocked } from '../../utils/roleLock.js';
 import { isValidUsername } from '../../utils/username.js';
-import { findDuplicates, readAccountInput, ROLE_CODES } from './accounts.service.js';
+import { checkStudentDobs, findDuplicates, readAccountInput, ROLE_CODES } from './accounts.service.js';
 import { applyDepartment, listDepartments, needsDepartments } from './departments.js';
 import { workbookBuffer, XLSX_MIME } from '../../utils/excel.js';
 import { COL, TEMPLATES } from './accountImport.service.js';
@@ -352,6 +352,7 @@ export async function updateAccount({ idParam, body: sent = {}, actor = null }) 
     input.teacher && input.teacher.departmentId == null && same(input.teacher.department, before.teacher?.department);
   if (keepsDepartment) delete input.teacher.departmentId;
   else if (needsDepartments(input)) applyDepartment(input, errors, await listDepartments());
+  await checkStudentDobs([{ input, errors }]);
   if (Object.keys(errors).length) throwFieldErrors(errors);
 
   const { student: s, teacher: t, parent: p } = input;

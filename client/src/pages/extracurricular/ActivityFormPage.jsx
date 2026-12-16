@@ -9,6 +9,7 @@ import { errorText } from '../../messages.js';
 import ActivityFeedCard from './ActivityFeedCard.jsx';
 import { at, dmy } from './activityUtils.js';
 import './extracurricular.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-66 Create / Update Event (UC-50, UC-51) – homeroom teacher. Stitch design: form on the left, live preview of
 // the feed card on the right. The server checks everything again (times against now and the school year, capacity
@@ -282,12 +283,12 @@ export default function ActivityFormPage() {
             <legend className="field-label">Thời gian diễn ra <span className="xa-req">*</span></legend>
             <div className="xa-row">
               <label className="field"><span className="caption muted">Ngày bắt đầu</span>
-                <input type="date" className="input" value={form.startDate} min={now.slice(0, 10)} max={cls?.yearEnd}
+                <DateInput className="input" value={form.startDate} min={now.slice(0, 10)} max={cls?.yearEnd}
                   onChange={(e) => set('startDate', e.target.value)} aria-invalid={Boolean(show('start'))} /></label>
               <label className="field"><span className="caption muted">Giờ bắt đầu</span>
                 <input type="time" className="input" value={form.startTime} onChange={(e) => set('startTime', e.target.value)} /></label>
               <label className="field"><span className="caption muted">Ngày kết thúc (tuỳ chọn)</span>
-                <input type="date" className="input" value={form.endDate} min={form.startDate || now.slice(0, 10)} max={cls?.yearEnd}
+                <DateInput className="input" value={form.endDate} min={form.startDate || now.slice(0, 10)} max={cls?.yearEnd}
                   onChange={(e) => set('endDate', e.target.value)} aria-invalid={Boolean(show('end'))} /></label>
               <label className="field"><span className="caption muted">Giờ kết thúc</span>
                 <input type="time" className="input" value={form.endTime} onChange={(e) => set('endTime', e.target.value)} /></label>
@@ -309,7 +310,7 @@ export default function ActivityFormPage() {
             <fieldset className="xa-fieldset" disabled={locked}>
               <legend className="field-label">Hạn đăng ký <span className="xa-req">*</span><span className="caption muted xa-legend-note">Đóng cổng tự động</span></legend>
               <div className="xa-row xa-row-2">
-                <input type="date" className="input" aria-label="Ngày hết hạn đăng ký" value={form.deadlineDate} max={form.startDate || cls?.yearEnd}
+                <DateInput className="input" aria-label="Ngày hết hạn đăng ký" value={form.deadlineDate} max={form.startDate || cls?.yearEnd}
                   onChange={(e) => set('deadlineDate', e.target.value)} aria-invalid={Boolean(show('deadline'))} />
                 <input type="time" className="input" aria-label="Giờ hết hạn đăng ký" value={form.deadlineTime} onChange={(e) => set('deadlineTime', e.target.value)} />
               </div>

@@ -637,10 +637,10 @@ function buildUpdate(table, keyValue, changes) {
   };
 }
 
-// Business-rules §4 "Students" (agreed 03/11/2026): the date of birth gives an age of 10–30 today (this also
-// rules out a date in the future). Compared in SQL so "today" is the Vietnam date (CLAUDE.md).
-const MIN_STUDENT_AGE_YEARS = 10;
-const MAX_STUDENT_AGE_YEARS = 30;
+// Business-rules §4 "Students" (Quoc, 16/12/2026; was 10–30): the date of birth gives an age of at least 15 today,
+// no upper limit (this also rules out a date in the future). Compared in SQL so "today" is the Vietnam date
+// (CLAUDE.md). The FE-13 account screens apply the same rule (admin/accounts.service checkStudentDobs).
+const MIN_STUDENT_AGE_YEARS = 15;
 
 // UC-09 Update Student (School Manager): full name and address (users), date of birth and gender (students). Returns the same
 // "student" object as UC-08. Not logged: profile edits are not in the activity_logs list (business-rules §13).
@@ -649,9 +649,8 @@ const MAX_STUDENT_AGE_YEARS = 30;
 export async function updateStudent(studentId, changes) {
   if (changes.dob) {
     const { rows } = await pool.query(
-      `SELECT $1::date BETWEEN CURRENT_DATE - make_interval(years => $3::int)
-                           AND CURRENT_DATE - make_interval(years => $2::int) AS ok`,
-      [changes.dob, MIN_STUDENT_AGE_YEARS, MAX_STUDENT_AGE_YEARS],
+      `SELECT $1::date <= CURRENT_DATE - make_interval(years => $2::int) AS ok`,
+      [changes.dob, MIN_STUDENT_AGE_YEARS],
     );
     if (!rows[0].ok) {
       throw badRequest('MSG_INVALID_PARAM', 'The date of birth is not plausible for a student.', { field: 'dob' });

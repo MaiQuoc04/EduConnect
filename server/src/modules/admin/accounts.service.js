@@ -101,6 +101,26 @@ function throwFieldErrors(fields) {
   throw badRequest('MSG_ACCOUNT_INVALID', 'Some fields are missing or invalid.', { fields });
 }
 
+// Business-rules §4 "Students" (Quoc, 16/12/2026; was 10–30): the date of birth gives an age of at least 15 today,
+// no upper limit (this also rules out a date in the future). Same rule as UC-09 (students.service updateStudent);
+// applied to UC-95 create, the account edit and the UC-96 import too. Compared in SQL so "today" is the Vietnam
+// date (CLAUDE.md). `items` are { input, errors } pairs from readAccountInput (one for UC-95 / edit, one per import
+// row); a date too recent gets errors.dob = 'OUT_OF_RANGE'.
+export const MIN_STUDENT_AGE_YEARS = 15;
+
+export async function checkStudentDobs(items) {
+  const dated = items.filter((it) => it.input.student?.dob && !it.errors.dob);
+  if (!dated.length) return;
+  const { rows } = await pool.query(
+    `SELECT d::date <= CURRENT_DATE - make_interval(years => $2::int) AS ok
+       FROM unnest($1::text[]) WITH ORDINALITY AS t(d, n) ORDER BY n`,
+    [dated.map((it) => it.input.student.dob), MIN_STUDENT_AGE_YEARS],
+  );
+  rows.forEach((r, i) => {
+    if (!r.ok) dated[i].errors.dob = 'OUT_OF_RANGE';
+  });
+}
+
 // Email, phone, student code and teacher code must not belong to another account (BR-01).
 export async function findDuplicates(db, { email, phone, student, teacher }, exceptUserId = null) {
   const fields = {};
@@ -175,6 +195,7 @@ export async function createAccount({ body, actor = null, actorId, ip }) {
     errors.roles = 'SYSTEM_ADMIN_NOT_ALLOWED';
   }
   if (needsDepartments(input)) applyDepartment(input, errors, await listDepartments());
+  await checkStudentDobs([{ input, errors }]);
   if (Object.keys(errors).length) throwFieldErrors(errors);
 
   const duplicates = await findDuplicates(pool, input);

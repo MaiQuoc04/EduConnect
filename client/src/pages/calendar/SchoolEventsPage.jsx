@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { dmy, longDate, timeRange } from './calendarUtils.js';
 import './schoolCalendar.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // FE-10 school calendar ("Lịch của trường", Dung, 13/11/2026). Everyone reads (students / parents: whole school +
 // their grades); the School Manager adds, edits and deletes any date (past ones too, to correct the record). Shown on the school feed
@@ -133,14 +134,14 @@ function FormDialog({ options, original, onClose, onSaved, onReload }) {
         </label>
         <div className="sc-row">
           <label className="field"><span className="field-label">Ngày bắt đầu *</span>
-            <input type="date" className="input" value={form.startDate} min={original?.started ? undefined : now.slice(0, 10)} onChange={(e) => set('startDate', e.target.value)} /></label>
+            <DateInput className="input" value={form.startDate} min={original?.started ? undefined : now.slice(0, 10)} onChange={(e) => set('startDate', e.target.value)} /></label>
           <label className="field"><span className="field-label">Giờ bắt đầu *</span>
             <input type="time" className="input" value={form.startTime} onChange={(e) => set('startTime', e.target.value)} /></label>
         </div>
         {(tried || form.startDate) && p.start && <span className="field-error">{p.start}</span>}
         <div className="sc-row">
           <label className="field"><span className="field-label">Ngày kết thúc</span>
-            <input type="date" className="input" value={form.endDate} min={form.startDate || undefined} onChange={(e) => set('endDate', e.target.value)} />
+            <DateInput className="input" value={form.endDate} min={form.startDate || undefined} onChange={(e) => set('endDate', e.target.value)} />
             <span className="field-help">Để trống nếu kết thúc trong ngày.</span></label>
           <label className="field"><span className="field-label">Giờ kết thúc</span>
             <input type="time" className="input" value={form.endTime} onChange={(e) => set('endTime', e.target.value)} /></label>

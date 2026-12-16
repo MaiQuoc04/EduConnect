@@ -4,9 +4,10 @@ import { getAccount, listDepartmentOptions, updateAccount } from '../../api/admi
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, GENDER_LABELS } from '../../messages.js';
-import { fieldText } from './accountFields.js';
+import { dobOutOfRange, fieldText, latestStudentDob } from './accountFields.js';
 import { backOf } from './profileKinds.js';
 import './admin.css';
+import DateInput from '../../components/DateInput.jsx';
 
 // SCR-62 Update Account (UC-99, FE-13). System Admin changes the username and the fields an import file carries
 // (UC-96 templates): full name, email, phone, address, and per role the student code, date of birth, gender, the
@@ -20,7 +21,6 @@ const USERNAME_TEXT = {
 // HS / GV + 6 digits (business rules §3, 27/11/2026); the account's own older 4-digit code may be kept as it is.
 const CODE_RE = { studentCode: /^HS\d{6}$/, teacherCode: /^GV\d{6}$/ };
 const normCode = (v) => v.replace(/\s+/g, '').toUpperCase();
-const today = () => new Date().toLocaleDateString('sv-SE');
 // A department name that is no longer in FE-03's list: kept as it is unless another one is picked.
 const KEEP_DEPARTMENT = 'keep';
 
@@ -119,6 +119,8 @@ export default function EditAccountPage() {
       if (!form[key].trim()) e[key] = 'REQUIRED';
       else if (!CODE_RE[key].test(normCode(form[key])) && normCode(form[key]) !== account[part].code) e[key] = 'INVALID';
     }
+    // At least 15 years old (business-rules §4): a typed date can pass the picker's max; the server checks again.
+    if (account.student && dobOutOfRange(form.dob)) e.dob = 'OUT_OF_RANGE';
     return e;
   }
 
@@ -207,7 +209,7 @@ export default function EditAccountPage() {
                 <input id="studentCode" className="input mono" value={form.studentCode} onChange={set('studentCode', normCode)} maxLength={8} autoComplete="off" />
               </Field>
               <Field id="dob" label="Ngày sinh" error={err('dob')}>
-                <input id="dob" type="date" className="input" value={form.dob} onChange={set('dob')} max={today()} />
+                <DateInput id="dob" className="input" value={form.dob} onChange={set('dob')} max={latestStudentDob()} />
               </Field>
               <Field id="gender" label="Giới tính" error={err('gender')}>
                 <select id="gender" className="input" value={form.gender} onChange={set('gender')}>

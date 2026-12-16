@@ -239,7 +239,8 @@ Boundaries that are easy to get wrong:
       “Đã hoàn thành”. It cannot be recorded as leaving (UC-140 `MSG_STUDENT_GRADUATED`, nothing written or logged).
       ASSUMPTION (07/12/2026): a grade-12 student can still be recorded as not promoted through UC-11 after the year
       ended (the summer before the next year), since that is when the School Manager decides who stays.
-- **Students** (FE-02, agreed 03/11/2026): date of birth gives an age of 10–30 today; SM updates name, date of
+- **Students** (FE-02, agreed 03/11/2026): date of birth gives an age of **at least 15** today, no upper limit (Quoc, 16/12/2026;
+  was 10–30), checked the same way on the FE-13 account screens (UC-95 create, account edit, UC-96 import); SM updates name, date of
   birth, gender and **address** (`users.address`) in UC-09; username / email / phone stay System Admin only. A
   locked parent account can be linked; two parents with the same relationship are allowed (max 2 parents, §3).
 - **Import parent–student links (UC-14)** works like the account import (UC-96, FE-13): a template (`.xlsx` or

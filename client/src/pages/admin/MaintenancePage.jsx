@@ -12,6 +12,7 @@ import { errorText } from '../../messages.js';
 import Dialog from './Dialog.jsx';
 import { formatDateTime, fromLocalInput, toLocalInput } from './format.js';
 import './admin.css';
+import { DateTimeInput } from '../../components/DateInput.jsx';
 
 // SCR-64 Maintenance Announcement (UC-103 Post Maintenance Announcement). Publishing notifies every active account
 // and shows a banner until the window ends; during the window only System Admin can sign in.
@@ -104,7 +105,7 @@ function MaintenanceForm({ editing, onDone, onCancel }) {
               Bắt đầu<span className="required">*</span>
             </span>
           </label>
-          <input id="m-start" type="datetime-local" className="input" value={form.startAt} onChange={set('startAt')} />
+          <DateTimeInput id="m-start" className="input" value={form.startAt} onChange={set('startAt')} />
           {err('startAt')}
         </div>
         <div className={`field${errors.endAt ? ' invalid' : ''}`}>
@@ -113,7 +114,7 @@ function MaintenanceForm({ editing, onDone, onCancel }) {
               Kết thúc<span className="required">*</span>
             </span>
           </label>
-          <input id="m-end" type="datetime-local" className="input" value={form.endAt} onChange={set('endAt')} />
+          <DateTimeInput id="m-end" className="input" value={form.endAt} onChange={set('endAt')} />
           {err('endAt')}
         </div>
       </div>
