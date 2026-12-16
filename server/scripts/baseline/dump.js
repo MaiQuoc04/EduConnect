@@ -22,7 +22,10 @@ const out = path.resolve(args.find((a) => !a.startsWith('--')) ?? `educonnect_ba
 const BATCH = 500;
 const STMT_END = '\n--;;\n'; // after every statement: lets reset.js send whole statements in chunks
 
+const FETCH = 2000; // rows per round trip: one huge result (e.g. 140,000 attendance rows) gets cut by the pooler
 const c = await pool.connect();
+let lost = null;
+c.on('error', (err) => { lost = err; }); // a dropped connection must end in the catch below, not crash the process
 const fd = fs.openSync(out, 'w');
 const w = (s) => fs.writeSync(fd, s);
 const stmt = (s) => w(`${s.trim()}${STMT_END}`);
@@ -32,6 +35,9 @@ const ident = (s) => `"${s.replace(/"/g, '""')}"`;
 try {
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   await c.query(`SET LOCAL TimeZone = 'Asia/Ho_Chi_Minh'`);
+  // If this client disappears mid-dump (network, pooler, Ctrl+C), the server ends the transaction after 60 s instead
+  // of keeping its read locks on every table – such a left-over session blocks reset.js (seen 16/12/2026).
+  await c.query(`SET LOCAL idle_in_transaction_session_timeout = '60s'`);
   const [{ now, version }] = await q(`SELECT now()::text AS now, version() AS version`);
 
   const tables = await q(`SELECT c.oid, c.relname, c.relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -115,13 +121,21 @@ END $$;`);
     const cols = meta[t.relname];
     const colList = cols.map((x) => ident(x.attname)).join(', ');
     const tuple = cols.map((x) => `quote_nullable(${ident(x.attname)})`).join(`, ',', `);
-    const rows = await q(`SELECT concat('(', ${tuple}, ')') AS v FROM public.${ident(t.relname)} ORDER BY ctid`);
-    counts[t.relname] = rows.length;
-    w(`-- ${t.relname}: ${rows.length} rows\n`);
-    for (let i = 0; i < rows.length; i += BATCH) {
-      const chunk = rows.slice(i, i + BATCH).map((r) => r.v).join(',\n');
-      stmt(`INSERT INTO public.${ident(t.relname)} (${colList}) VALUES\n${chunk};`);
+    // A cursor inside the same snapshot, read FETCH rows at a time.
+    await c.query(`DECLARE dump_rows NO SCROLL CURSOR FOR SELECT concat('(', ${tuple}, ')') AS v FROM public.${ident(t.relname)} ORDER BY ctid`);
+    w(`-- ${t.relname}\n`);
+    let n = 0;
+    for (;;) {
+      const rows = await q(`FETCH ${FETCH} FROM dump_rows`);
+      if (!rows.length) break;
+      for (let i = 0; i < rows.length; i += BATCH) {
+        const chunk = rows.slice(i, i + BATCH).map((r) => r.v).join(',\n');
+        stmt(`INSERT INTO public.${ident(t.relname)} (${colList}) VALUES\n${chunk};`);
+      }
+      n += rows.length;
     }
+    await c.query('CLOSE dump_rows');
+    counts[t.relname] = n;
   }
 
   // 4. Sequence positions exactly as they are (is_called included), so the next new id is the same as today.
@@ -186,10 +200,11 @@ END $$;`);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   console.log(`Wrote ${out}\n  and ${fpOut}\n${tables.length} tables, ${total} rows, snapshot at ${now}`);
 } catch (err) {
-  console.error('Dump failed:', err.message);
+  console.error('Dump failed, no file kept:', (lost ?? err).message);
   process.exitCode = 1;
 } finally {
   fs.closeSync(fd);
-  c.release();
-  await pool.end();
+  if (process.exitCode) fs.rmSync(out, { force: true }); // never leave half a baseline behind
+  c.release(lost ?? undefined);
+  await pool.end().catch(() => {});
 }
