@@ -4,8 +4,8 @@ Mục đích: demo xong 4 main workflow (W1–W4, thư mục "Main workflow" tr�
 thái trước khi demo: không đối tượng nào đổi trạng thái, không dòng nào bị thêm hay xoá, id mới sinh ra ở lần sau trùng
 lần trước. Nhờ vậy chạy lại cùng kịch bản sẽ ra cùng kết quả.
 
-**Điểm xuất phát hiện tại:** chụp DB chung lúc **16/12/2026 23:14**, do trưởng nhóm chọn. Đó là bản 21:45 ngày 15/12
-cộng thêm hai lần chuẩn bị demo:
+**Điểm xuất phát hiện tại:** chụp DB chung lúc **16/12/2026 23:49**, do trưởng nhóm chọn. Đó là bản 21:45 ngày 15/12
+cộng thêm ba lần chuẩn bị demo:
 
 Lớp **10A1 năm học 2026-2027** (lớp demo chính):
 
@@ -17,15 +17,18 @@ Lớp **10A1 năm học 2026-2027** (lớp demo chính):
 - Chưa có nhận xét học kỳ 1 nào cho lớp.
 - Học sinh Bùi Bảo Anh (`anhbbhs000440`) có email `quockinhcan2004@gmail.com`, để nhận email thật khi demo.
 
-Lớp **10A1 năm học 2025-2026** (năm đã qua, để trả lời "cả năm thì nhận xét thế nào"): đủ điểm, sổ đã chốt hết, và
-**35/35 học sinh có nhận xét HK1 và HK2 đã gửi** (soạn bằng AI, GVCN Nguyễn Bảo Trâm duyệt và gửi; gia đình đã nhận
-thông báo). Tài khoản cô Bảo Trâm đã bị khoá (giáo viên đã nghỉ): xem bằng Quản lý trường hoặc tài khoản học sinh,
-phụ huynh của lớp đó.
+Hai lớp **năm học 2025-2026** (năm đã qua, để trả lời "cả năm thì nhận xét thế nào"): đủ điểm, sổ đã chốt hết, và
+**35/35 học sinh có nhận xét HK1 và HK2 đã gửi** (soạn với AI hỗ trợ, GVCN duyệt và gửi; gia đình đã nhận thông báo):
+
+- **11D1**, GVCN **Huỳnh Thành Vũ** (`vuhtgv000015`, cũng là GVCN 10A1 năm nay): nên dùng khi demo. Đăng nhập thầy
+  Vũ › Học tập › Nhận xét học kỳ › năm 2025-2026 › 11D1.
+- **10A1**, GVCN Nguyễn Bảo Trâm: tài khoản cô đã bị khoá (chuyển công tác), xem bằng Quản lý trường hoặc tài khoản
+  học sinh, phụ huynh của lớp đó.
 
 Gồm 2 file đi cùng nhau, nhận từ trưởng nhóm qua kênh riêng:
 
-- `educonnect_baseline_2026-12-16_2320_demo10A1-17hs.sql` (khoảng 30 MB)
-- `educonnect_baseline_2026-12-16_2320_demo10A1-17hs.fingerprint.json`
+- `educonnect_baseline_2026-12-17_demo10A1-17hs-11D1.sql` (khoảng 30 MB)
+- `educonnect_baseline_2026-12-17_demo10A1-17hs-11D1.fingerprint.json`
 
 Để 2 file trong cùng một thư mục, **ngoài repo**. File có password hash và dữ liệu cá nhân mẫu: **không commit, không
 gửi lên nhóm chat công khai**. Mọi tài khoản mẫu dùng mật khẩu `Educonnect@2026`.
@@ -37,7 +40,7 @@ Chạy trong thư mục `server/`. Không cần sửa `.env`.
 ```bash
 npm install --no-save embedded-postgres@17.2.0-beta.15     # một lần (lại sau mỗi lần npm install thường)
 node scripts/baseline/local-db.js start                    # tạo (lần đầu) và bật DB local, cổng 55450
-node scripts/baseline/reset.js --local --baseline <đường dẫn>/educonnect_baseline_2026-12-16_2320_demo10A1-17hs.sql
+node scripts/baseline/reset.js --local --baseline <đường dẫn>/educonnect_baseline_2026-12-17_demo10A1-17hs-11D1.sql
 node scripts/baseline/local-db.js server                   # chạy server (cổng 5000) trên DB local
 # terminal khác: cd client && npm run dev                  # mở http://localhost:5173 như mọi khi
 ```
