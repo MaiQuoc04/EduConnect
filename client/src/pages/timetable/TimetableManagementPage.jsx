@@ -7,6 +7,7 @@ import { foldVietnamese } from '../../utils/teacherValidation.js';
 import { ImportDialog } from './TimetableImportPage.jsx';
 import { dm, dmy } from './WeekTimetable.jsx';
 import './timetable.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-27 Timetable Management – UC-70 (FE-10, School Manager): every class of a school year with the timetable
 // running today (or the next one), its periods per week against the class type's plan, and the actions.
@@ -84,6 +85,7 @@ export default function TimetableManagementPage() {
     }
   }, []);
   useEffect(() => { load(params.get('schoolYearId') || undefined); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveReload([...LIVE.TIMETABLE, 'classes'], () => load(yearId || undefined)); // live refresh (17/12/2026)
 
   const all = data?.classes ?? [];
   // An ended school year is read only (the server refuses saves and imports too).

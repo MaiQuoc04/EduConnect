@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { errorText } from '../../messages.js';
 import { at, countText, stateOf, whenText } from './activityUtils.js';
 import './extracurricular.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // FE-07 "Ngoại khoá": the activities of one class – homeroom classes (teacher), own class (student), children's
 // classes (parent). Upcoming first, then past / cancelled. Opens the detail (UC-53); the homeroom teacher creates (UC-50).
@@ -27,6 +28,7 @@ export default function ActivityListPage() {
     }
   }, [classId, status]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.ACTIVITIES, 'classes'], load); // live refresh (17/12/2026)
 
   const setParam = (k, v) => {
     const next = new URLSearchParams(params);

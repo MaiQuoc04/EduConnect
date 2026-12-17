@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { errorText } from '../../messages.js';
 import { dmy, SemesterSelect, StatusTag, TotalsStrip, useAttendanceOptions, weekday } from './attendanceShared.jsx';
 import './attendance.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-55 Personal Attendance (student), SCR-54 Child Attendance with SCR-53 Select Child (parent) – UC-92.
 // Also opened by a teacher / School Manager from the class report (/attendance/students/:studentId).
@@ -55,6 +56,8 @@ export default function StudentAttendancePage() {
   const studentId = routeStudentId ?? (params.get('studentId') || String(students.items?.[0]?.studentId ?? ''));
 
   const [state, setState] = useState({ loading: false, data: null, error: '' });
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.ATTENDANCE);
   useEffect(() => {
     if (!studentId || !semesterId) return undefined;
     let alive = true;
@@ -65,7 +68,7 @@ export default function StudentAttendancePage() {
     return () => {
       alive = false;
     };
-  }, [studentId, semesterId, month]);
+  }, [studentId, semesterId, month, live]);
 
   const semester = useMemo(() => options.semesters.find((s) => String(s.semesterId) === String(semesterId)), [options.semesters, semesterId]);
   const months = monthsOf(semester);

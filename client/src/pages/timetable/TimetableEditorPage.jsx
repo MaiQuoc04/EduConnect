@@ -7,6 +7,7 @@ import { errorText } from '../../messages.js';
 import { clashWhen, dm, dmy, groupClashes, isMorning, sessionRange, WEEKDAY_LONG, WeekNav, weekNumber } from './WeekTimetable.jsx';
 import './timetable.css';
 import DateInput from '../../components/DateInput.jsx';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-28 Create Time Table / SCR-30 Update Time Table – UC-71 / UC-73 (FE-10, School Manager), Stitch design.
 // The grid is the weekly pattern (Monday..Saturday × periods); a cell opens a small editor (subject + room). Saving
@@ -202,6 +203,8 @@ export default function TimetableEditorPage() {
 
   const cellsDirty = JSON.stringify(cells) !== JSON.stringify(initial);
   const dirty = cellsDirty || start !== defaults.start || end !== defaults.end;
+  // Live refresh (17/12/2026): a timetable saved elsewhere is shown, but never over changes being made here.
+  useLiveReload(LIVE.TIMETABLE, () => load(weekParam), { paused: dirty || Boolean(editing) });
   // Another week: unsaved changes are lost, so ask first.
   const goWeek = (d) => {
     if (dirty && !window.confirm('Các thay đổi chưa lưu sẽ bị bỏ khi chuyển sang tuần khác. Tiếp tục?')) return;

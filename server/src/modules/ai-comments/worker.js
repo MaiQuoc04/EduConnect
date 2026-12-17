@@ -1,6 +1,6 @@
 import { pool } from '../../config/db.js';
 import { env } from '../../config/env.js';
-import { emitToUsers } from '../../sockets/index.js';
+import { emitLiveChange, emitToUsers } from '../../sockets/index.js';
 import { semesterComment } from './generate.js';
 import { PROMPT_VERSION } from './prompts.js';
 
@@ -85,6 +85,8 @@ async function finishJob(jobId) {
   if (job) {
     const { requestedBy, ...progress } = job;
     emitToUsers([requestedBy], 'ai-comment:progress', progress);
+    // Live refresh (17/12/2026): the whole run is written, other open grade / comment screens read it again.
+    if (job.status === 'DONE') emitLiveChange('grades');
   }
 }
 

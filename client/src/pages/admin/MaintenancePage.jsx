@@ -13,6 +13,7 @@ import Dialog from './Dialog.jsx';
 import { formatDateTime, fromLocalInput, toLocalInput } from './format.js';
 import './admin.css';
 import { DateTimeInput } from '../../components/DateInput.jsx';
+import { useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-64 Maintenance Announcement (UC-103 Post Maintenance Announcement). Publishing notifies every active account
 // and shows a banner until the window ends; during the window only System Admin can sign in.
@@ -162,6 +163,7 @@ export default function MaintenancePage() {
       .catch((err) => setLoadError(errorText(err)));
   }, []);
   useEffect(load, [load]);
+  useLiveReload(['admin'], load); // live refresh (17/12/2026)
 
   async function runConfirm() {
     setBusy(true);

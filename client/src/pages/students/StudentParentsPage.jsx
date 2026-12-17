@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getStudentParents } from '../../api/students.js';
 import Avatar from '../../components/Avatar.jsx';
@@ -6,6 +6,7 @@ import Icon from '../../components/Icon.jsx';
 import { errorText, RELATIONSHIP_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import './StudentParentsPage.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const MAX_PARENTS = 2; // business-rules §3
 const NOT_BUILT = 'Chức năng đang phát triển';
@@ -252,15 +253,22 @@ export default function StudentParentsPage() {
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
+  // Live refresh (17/12/2026): a change elsewhere reloads quietly (no skeleton, a failed reload keeps the page).
+  const live = useLiveVersion(LIVE.STUDENTS);
+  const liveSeen = useRef(live);
   useEffect(() => {
     if (!validId) return undefined;
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     getStudentParents(studentId, { signal: controller.signal })
       .then((result) => setData(result))
       .catch((err) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || quiet) return;
         setData(null);
         setError(err);
       })
@@ -268,7 +276,7 @@ export default function StudentParentsPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [studentId, validId, attempt]);
+  }, [studentId, validId, attempt, live]);
 
   function toDetail() {
     if (fromDetail) navigate(-1);

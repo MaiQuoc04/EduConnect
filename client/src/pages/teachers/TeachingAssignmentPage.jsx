@@ -9,6 +9,7 @@ import { foldVietnamese } from '../../utils/teacherValidation.js';
 import './HomeroomAssignmentPage.css'; // shared toolbar / save bar styles (hr-*)
 import './TeachingAssignmentPage.css';
 import DateInput from '../../components/DateInput.jsx';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 const keyOf = (classId, subjectId) => `${classId}:${subjectId}`;
 const idOf = (v) => (v == null || v === '' ? null : String(v));
@@ -200,6 +201,8 @@ export default function TeachingAssignmentPage() {
   // Changes apply to the range being viewed; it must start today or later (no back-dated changes).
   const editable = board?.from && board.from >= board.today;
   const reload = (params) => load({ schoolYearId: board?.schoolYear?.id, from: board?.from, to: board?.to, ...params });
+  // Live refresh (17/12/2026): assignments saved elsewhere are shown (same range), but not over changes being made here.
+  useLiveReload([...LIVE.TEACHERS, 'classes', 'subjects', 'timetables'], () => reload({}), { paused: dirty });
 
   function setCell(k, teacherId) {
     setSaveError(null);

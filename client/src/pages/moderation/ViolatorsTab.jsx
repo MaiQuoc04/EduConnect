@@ -23,6 +23,7 @@ import {
   rolesText,
 } from './moderationText.js';
 import StatsFilters, { filterParams } from './StatsFilters.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Tab "Người vi phạm" (moderation phase 6, FE-08 Anh): one row per person with active violations in the period, the
 // most first; "Xuất Excel" with the same filters. A row opens that person's history: each violation with where it
@@ -46,6 +47,8 @@ export default function ViolatorsTab({ filters, onFilters }) {
 
   useEffect(() => setPage(1), [filters]);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     if (person) return undefined;
     const controller = new AbortController();
@@ -56,7 +59,7 @@ export default function ViolatorsTab({ filters, onFilters }) {
         if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorText(err) });
       });
     return () => controller.abort();
-  }, [filters, page, person]);
+  }, [filters, page, person, live]);
 
   async function doExport() {
     setExporting(true);
@@ -145,6 +148,8 @@ function PersonHistory({ person, onBack }) {
   const [viewing, setViewing] = useState(null); // { item, content?, error? }
   const [unhiding, setUnhiding] = useState(null); // the item
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -154,7 +159,7 @@ function PersonHistory({ person, onBack }) {
         if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorText(err) });
       });
     return () => controller.abort();
-  }, [person.userId, attempt]);
+  }, [person.userId, attempt, live]);
 
   async function view(item) {
     setViewing({ item });

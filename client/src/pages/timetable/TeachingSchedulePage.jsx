@@ -7,6 +7,7 @@ import LessonCalendarLinks from '../calendar/LessonCalendarLinks.jsx';
 import { EmptyWeekJump, TeachingOverview } from './TeachingOverview.jsx';
 import WeekTimetable, { dmy, ViewSwitch, WeekNav } from './WeekTimetable.jsx';
 import './timetable.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-57 Teaching Schedule, SCR-58 detail – UC-75 (FE-10). Built automatically: the lessons of the class timetables
 // whose teacher is the signed-in teacher (each lesson follows the teaching assignment of its date).
@@ -30,6 +31,7 @@ export default function TeachingSchedulePage() {
     }
   }, [date]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload(LIVE.TIMETABLE, load); // live refresh (17/12/2026)
 
   const setParam = (key, value, replace = false) =>
     setParams((p) => {

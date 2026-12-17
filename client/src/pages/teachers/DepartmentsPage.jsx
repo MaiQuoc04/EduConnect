@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { foldVietnamese } from '../../utils/teacherValidation.js';
 import './DepartmentsPage.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // UC-114 Manage Departments (FE-03, School Manager, agreed 07/11/2026). A department (tổ chuyên môn) has a name and
 // a fixed set of subjects; a subject belongs to at most one department. On Update Teacher a teacher can only get
@@ -154,6 +155,7 @@ export default function DepartmentsPage() {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.TEACHERS, 'subjects'], load); // live refresh (17/12/2026)
 
   const departments = data?.departments ?? [];
   const subjects = data?.subjects ?? [];

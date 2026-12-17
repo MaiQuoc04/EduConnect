@@ -9,6 +9,7 @@ import { trackLabel } from './trackLabel.js';
 import TrackForm from './TrackForm.jsx';
 import TrackList from './TrackList.jsx';
 import TrackSubjects from './TrackSubjects.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const LEAVE_TEXT = 'Các thay đổi chưa lưu sẽ bị bỏ. Bạn có muốn tiếp tục?';
 
@@ -37,6 +38,8 @@ export default function ClassTrackPage() {
       .catch(() => setYears([]));
   }, []);
 
+  // Live refresh (17/12/2026): class types changed elsewhere are shown, but not over subjects being edited here.
+  const live = useLiveVersion([...LIVE.SCHOOL, 'classes', 'grades'], { paused: dirty });
   useEffect(() => {
     let alive = true;
     api
@@ -46,7 +49,7 @@ export default function ClassTrackPage() {
     return () => {
       alive = false;
     };
-  }, [yearParam, version]);
+  }, [yearParam, version, live]);
 
   const schoolYear = list.data?.schoolYear ?? null;
   const tracks = list.data?.tracks ?? [];
@@ -64,7 +67,7 @@ export default function ClassTrackPage() {
     return () => {
       alive = false;
     };
-  }, [selectedId, schoolYear, version]);
+  }, [selectedId, schoolYear, version, live]);
 
   // Warn before closing the tab with unsaved subjects.
   useEffect(() => {

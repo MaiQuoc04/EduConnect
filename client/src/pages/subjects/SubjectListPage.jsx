@@ -8,6 +8,7 @@ import { fold, periodsText, scopeText } from './subjectText.js';
 import { trackLabel } from '../class-tracks/trackLabel.js';
 import SubjectFormDialog from './SubjectFormDialog.jsx';
 import SubjectScopePopover from './SubjectScopePopover.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-23 Subject List – UC-22 View Subject List (School Manager). Figures (class types, periods, classes) are for
 // the chosen school year; search and filters run here because a school has only ~15 subjects, so no paging.
@@ -32,6 +33,8 @@ export default function SubjectListPage() {
       .catch(() => setYears([]));
   }, []);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.SCHOOL, 'departments']);
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -42,7 +45,7 @@ export default function SubjectListPage() {
     return () => {
       alive = false;
     };
-  }, [yearId, reloadKey]);
+  }, [yearId, reloadKey, live]);
 
   // A new list or other filters: the open pop-up's link may be gone, so close it.
   useEffect(() => setScope(null), [yearId, reloadKey, query, trackId, onlyUnset]);

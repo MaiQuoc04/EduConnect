@@ -10,6 +10,7 @@ import { feedErrorText } from '../schoolfeed/schoolFeedShared.jsx';
 import { CommentReportCard, DeleteCommentDialog, decisionToast } from '../schoolfeed/CommentReportCard.jsx';
 import '../../components/feed/feed.css';
 import '../schoolfeed/CommentReportsPage.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Reported comments of the group feeds (FE-05, Khanh, 19/11/2026) – the same screen as FE-08's "Báo cáo bình luận"
 // (pages/schoolfeed/CommentReportsPage.jsx, Anh), for the moderators of group feeds: a homeroom teacher sees the
@@ -41,6 +42,8 @@ export default function GroupCommentReportsPage() {
   const [busy, setBusy] = useState(null); // { commentId, action }
   const [deleting, setDeleting] = useState(null); // { item, note }: the item whose confirmation is open
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -58,7 +61,7 @@ export default function GroupCommentReportsPage() {
         setState({ loading: false, data: null, error: textOf(err, 'Không tải được danh sách báo cáo. Vui lòng thử lại.') });
       });
     return () => controller.abort();
-  }, [status, page, attempt, setParams]);
+  }, [status, page, attempt, setParams, live]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 

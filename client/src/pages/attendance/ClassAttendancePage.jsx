@@ -10,6 +10,7 @@ import ClassReport from './ClassReport.jsx';
 import useUnsavedGuard from './useUnsavedGuard.js';
 import './attendance.css';
 import DateInput from '../../components/DateInput.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-56 Class Attendance (teacher) and SCR-52 Attendance Correction (School Manager) – UC-90, UC-91, UC-93.
 // Tab "Theo ngày": a class (teacher: or "Tiết dạy của tôi") and a day → its periods → the sheet of one period.
@@ -88,6 +89,8 @@ export default function ClassAttendancePage() {
 
   const [day, setDay] = useState({ loading: false, data: null, error: '' });
   const [reload, setReload] = useState(0);
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.ATTENDANCE);
   useEffect(() => {
     if (tab !== 'day' || !date || (isManager && !classId)) return undefined;
     let alive = true;
@@ -98,7 +101,7 @@ export default function ClassAttendancePage() {
     return () => {
       alive = false;
     };
-  }, [tab, classId, date, isManager, reload]);
+  }, [tab, classId, date, isManager, reload, live]);
 
   // Unsaved changes on the open sheet: asked before opening another period / day / class / tab, before following a
   // link of the app, on the browser's Back button and when closing the tab (useUnsavedGuard).

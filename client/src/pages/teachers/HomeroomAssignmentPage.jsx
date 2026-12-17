@@ -5,6 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import './HomeroomAssignmentPage.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 const STATUS_LABELS = { ok: 'Đang phụ trách', unassigned: 'Chưa có GVCN', locked: 'GVCN đã khoá' };
 const byName = (a, b) => a.fullName.localeCompare(b.fullName, 'vi');
@@ -190,6 +191,8 @@ export default function HomeroomAssignmentPage() {
     [classes, draft],
   );
   const dirty = changes.length > 0;
+  // Live refresh (17/12/2026): assignments saved elsewhere are shown, but not over changes being made here.
+  useLiveReload([...LIVE.TEACHERS, 'classes'], () => load(yearId ?? undefined), { paused: dirty });
 
   useEffect(() => {
     if (!dirty) return undefined;

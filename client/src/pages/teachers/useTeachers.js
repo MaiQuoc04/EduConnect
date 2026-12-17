@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getTeachers } from '../../api/teachers.js';
 import { errorText } from '../../messages.js';
 import { cleanSearch } from '../../utils/teacherValidation.js';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 const PAGE_SIZE = 10;
 
@@ -60,6 +61,7 @@ export function useTeachers() {
   }, [page, debouncedSearch, filterSubject, filterDepartment, filterHomeroom, filterStatus]);
 
   useEffect(() => { fetch(); }, [fetch]);
+  useLiveReload([...LIVE.TEACHERS, 'subjects', 'classes'], fetch);
 
   function resetFilters() {
     setSearch('');

@@ -7,6 +7,7 @@ import { FeedEmpty, FeedError, FeedPager, FeedSkeleton, FeedTabs } from '../../c
 import { useToast } from '../../context/ToastContext.jsx';
 import { CommentReportCard, DeleteCommentDialog, decisionToast } from '../schoolfeed/CommentReportCard.jsx';
 import { feedErrorText } from '../schoolfeed/schoolFeedShared.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Tab "Báo cáo bình luận" of "Quy chuẩn cộng đồng" (FE-08 Anh, 27/11/2026): every reported comment the School Manager
 // handles, in one queue (business-rules §17: the School Manager handles every report it may act on from this page).
@@ -120,6 +121,8 @@ export default function CommentReportsTab() {
     [source, status, setParams],
   );
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -143,7 +146,7 @@ export default function CommentReportsTab() {
     return () => controller.abort();
     // go changes with source / status, which are already listed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, status, page, attempt]);
+  }, [source, status, page, attempt, live]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 

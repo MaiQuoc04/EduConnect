@@ -11,6 +11,7 @@ import {
 } from './calendarUtils.js';
 import './calendar.css';
 import './schoolCalendar.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-39 Class Calendar – UC-76 (FE-10, Teacher / Student / Parent), Stitch design. Events appear automatically for
 // their audience (business rules §10); the server decides what each user sees. ?classId= &date= &view=week|day.
@@ -109,6 +110,7 @@ export default function ClassCalendarPage() {
     }
   }, [weekStart, classId]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.CALENDAR, 'classes'], load); // live refresh (17/12/2026)
 
   const items = options?.items ?? [];
   // A student studies in one class: no "Tất cả lớp" choice, the class is shown as is (Dung's request 24/11/2026).

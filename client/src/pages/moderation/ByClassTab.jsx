@@ -3,6 +3,7 @@ import { listByClass } from '../../api/moderation.js';
 import { errorText } from '../../messages.js';
 import { categoryLabel, formatWhen } from './moderationText.js';
 import StatsFilters, { filterParams } from './StatsFilters.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Tab "Theo lớp" (moderation phase 6, FE-08 Anh): per class – the student's class at the time of each violation, so a
 // promotion or a transfer never moves old numbers – how many violations, how many students with at least one, and the
@@ -11,6 +12,8 @@ import StatsFilters, { filterParams } from './StatsFilters.jsx';
 export default function ByClassTab({ filters, onFilters }) {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -20,7 +23,7 @@ export default function ByClassTab({ filters, onFilters }) {
         if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorText(err) });
       });
     return () => controller.abort();
-  }, [filters]);
+  }, [filters, live]);
 
   const { data } = state;
   return (

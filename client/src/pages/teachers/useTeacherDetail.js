@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getTeacher } from '../../api/teachers.js';
 import { errorText } from '../../messages.js';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-15: loads one teacher; `week` (YYYY-MM-DD, any day of the week) selects the schedule week.
 export function useTeacherDetail(teacherId) {
@@ -24,6 +25,7 @@ export function useTeacherDetail(teacherId) {
   }, [teacherId, week]);
 
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.TEACHERS, ...LIVE.TIMETABLE, 'subjects', 'classes'], load);
 
   // A new week only refreshes the schedule card (the rest of the page stays on screen).
   function changeWeek(value) {

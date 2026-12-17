@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { at, countText, daysLeft, REG_STATUS, stateOf, whenText } from './activityUtils.js';
 import './extracurricular.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-67 Registration List – UC-56 View Registration List, UC-57 Export Registration List (homeroom teacher).
 // Every student of the class with their state (registered / cancelled / not registered), plus students who left the
@@ -47,6 +48,8 @@ export default function RegistrationListPage() {
     }
   }, [eventId, status, query]);
   useEffect(() => { load(); }, [load]);
+  // Live refresh (17/12/2026): new or cancelled registrations show up; the page being looked at is kept.
+  useLiveReload(LIVE.ACTIVITIES, () => getRegistrations(eventId, { status, search: query || undefined }).then(setData).catch(() => {}));
 
   const setStatus = (s) => {
     const next = new URLSearchParams(params);

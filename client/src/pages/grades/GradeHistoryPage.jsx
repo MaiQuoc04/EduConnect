@@ -8,6 +8,7 @@ import { fmtResult, fmtScore, formatDateTime } from './gradeFormat.js';
 import SemesterSelect from './SemesterSelect.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // UC-87 View Grade Change History (School Manager, part of SCR-68): who changed which score and when, newest first.
 
@@ -51,6 +52,8 @@ export default function GradeHistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.GRADES);
   useEffect(() => {
     if (!semesterId) return;
     let alive = true;
@@ -67,7 +70,7 @@ export default function GradeHistoryPage() {
     return () => {
       alive = false;
     };
-  }, [semesterId, classId, subjectId, page, params]);
+  }, [semesterId, classId, subjectId, page, params, live]);
 
   const classes = [...new Map(books.map((b) => [String(b.classId), b.className])).entries()];
   const subjects = [...new Map(books.map((b) => [String(b.subjectId), b.subjectName])).entries()].sort((a, b) =>

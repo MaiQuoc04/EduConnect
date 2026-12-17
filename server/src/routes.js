@@ -30,6 +30,7 @@ import parentRoutes from './modules/parents/parents.routes.js';
 import extracurricularRoutes from './modules/extracurricular/extracurricular.routes.js';
 import attendanceRoutes from './modules/attendance/attendance.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
+import { liveChanges } from './middlewares/liveChanges.js';
 
 // Each feature gets its own folder in src/modules and is mounted here, e.g.
 //   FE-01 account   -> /auth, /account (Quoc)
@@ -52,6 +53,8 @@ import notificationRoutes from './modules/notifications/notifications.routes.js'
 //   shared storage  -> /uploads       (Anh; attachments of FE-05, FE-06, FE-08)
 const router = Router();
 
+// Live refresh (17/12/2026): every successful write tells the open screens which area changed (middlewares/liveChanges.js).
+router.use(liveChanges);
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/account', accountRoutes);

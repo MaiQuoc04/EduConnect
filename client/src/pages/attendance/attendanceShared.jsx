@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAttendanceOptions } from '../../api/attendance.js';
 import { errorText } from '../../messages.js';
+import { useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // FE-12 Attendance (owner: Quoc) – pieces shared by the attendance screens.
 
@@ -39,6 +40,7 @@ export const num = (n) => Number(n ?? 0).toLocaleString('vi-VN');
 // School years, semesters, grade levels, today and the deadline of the day (GET /attendances/options).
 export function useAttendanceOptions() {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  const live = useLiveVersion(['school-years', 'classes']); // live refresh (17/12/2026)
   useEffect(() => {
     let alive = true;
     getAttendanceOptions()
@@ -47,7 +49,7 @@ export function useAttendanceOptions() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [live]);
   const semesters =
     state.data?.years.flatMap((y) => y.semesters.map((s) => ({ ...s, yearName: y.yearName, schoolYearId: y.schoolYearId }))) ?? [];
   return { ...state, semesters };

@@ -11,6 +11,7 @@ import { ENROLLMENT_LABELS, GRADUATED_LABEL, enrollmentLabel } from './enrollmen
 
 const PAGE_SIZES = [20, 50, 100]; // the API allows at most 100
 const SEARCH_DELAY_MS = 350;
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 const ACCOUNT_LABELS = { ACTIVE: 'Hoạt động', LOCKED: 'Đã khoá' };
 const MAX_PARENTS = 2; // business-rules §3
 const GENERIC_ERROR = 'Không tải được danh sách học sinh. Vui lòng thử lại.';
@@ -170,6 +171,8 @@ export default function StudentListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qInput]);
 
+  // Live refresh (17/12/2026): reloaded when students, classes or accounts change elsewhere.
+  const live = useLiveVersion([...LIVE.STUDENTS, ...LIVE.CLASSES]);
   // Load the list whenever the URL changes; a newer request cancels the previous one so results never jump back.
   useEffect(() => {
     const controller = new AbortController();
@@ -189,7 +192,7 @@ export default function StudentListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, live]);
 
   useEffect(() => {
     let alive = true;
@@ -199,7 +202,7 @@ export default function StudentListPage() {
     return () => {
       alive = false;
     };
-  }, [filters.schoolYearId]);
+  }, [filters.schoolYearId, live]);
 
   const total = result?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));

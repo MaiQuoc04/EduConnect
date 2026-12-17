@@ -10,6 +10,7 @@ import AddMembersPanel from './AddMembersPanel.jsx';
 import { MEMBER_KIND_LABELS } from './groupLabels.js';
 import { linkedParentsText, memberSubline } from './memberText.js';
 import RemoveMemberDialog from './RemoveMemberDialog.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const TEACHER_KINDS = ['HOMEROOM', 'SUBJECT_TEACHER', 'TEACHER', 'MANAGER'];
 const NICKNAME_MAX = 50;
@@ -48,6 +49,8 @@ export default function GroupMembersPage() {
   const [opening, setOpening] = useState(null); // userId whose 1-1 chat is being opened
   const navigate = useNavigate();
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.CLASSES, 'parents', '@group:changed']);
   useEffect(() => {
     let alive = true;
     api
@@ -57,7 +60,7 @@ export default function GroupMembersPage() {
     return () => {
       alive = false;
     };
-  }, [group.groupId, version]);
+  }, [group.groupId, version, live]);
 
   const data = state.data;
   const members = useMemo(() => data?.members ?? [], [data]);

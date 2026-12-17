@@ -9,6 +9,7 @@ import { errorText } from '../../messages.js';
 import { dmy, longDate, timeRange } from './calendarUtils.js';
 import './schoolCalendar.css';
 import DateInput from '../../components/DateInput.jsx';
+import { LIVE, useLiveReload, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // FE-10 school calendar ("Lịch của trường", Dung, 13/11/2026). Everyone reads (students / parents: whole school +
 // their grades); the School Manager adds, edits and deletes any date (past ones too, to correct the record). Shown on the school feed
@@ -20,9 +21,10 @@ const len = (v) => [...(v ?? '')].length;
 function EventDialog({ eventId, canManage, onClose, onEdit, onDelete }) {
   const [ev, setEv] = useState(null);
   const [error, setError] = useState('');
+  const live = useLiveVersion(LIVE.CALENDAR); // live refresh (17/12/2026)
   useEffect(() => {
     getSchoolEvent(eventId).then(setEv).catch((err) => setError(errorText(err)));
-  }, [eventId]);
+  }, [eventId, live]);
   return (
     <div className="sc-overlay" onClick={onClose}>
       <div className="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-ev-title" onClick={(e) => e.stopPropagation()}>
@@ -203,6 +205,7 @@ export default function SchoolEventsPage() {
     }
   }, [tab, page]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload(LIVE.CALENDAR, load); // live refresh (17/12/2026)
 
   const canManage = Boolean(data?.canManage);
   useEffect(() => {

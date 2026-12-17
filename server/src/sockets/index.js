@@ -53,6 +53,15 @@ export function emitToUsers(userIds, event, payload) {
   io.to([...new Set(userIds)].map((id) => `user:${id}`)).emit(event, payload);
 }
 
+// Live refresh (Quoc, 17/12/2026; middlewares/liveChanges.js): "live:changed" { topic } to every connected session
+// after a successful write. The topic is only the API area ("grades", "attendances", …), never an id or data: each
+// screen that shows that area reads it again through the REST API, which checks the active role and the data scope
+// as usual. `exceptSocketId` is the tab that made the change (header X-Socket-Id): it already shows the result.
+export function emitLiveChange(topic, exceptSocketId = null) {
+  if (!io || !topic) return;
+  (exceptSocketId ? io.except(exceptSocketId) : io).emit('live:changed', { topic });
+}
+
 // --- FE-08 School Feed (owner Anh; real time approved by Quoc 09/11/2026) ------------------------------------------
 //
 // Room "schoolpost:<id>" = the sockets that have SCR-05 School Post Detail of that post open. Only comment events go

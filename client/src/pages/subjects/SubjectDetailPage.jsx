@@ -6,6 +6,7 @@ import { errorText } from '../../messages.js';
 import { yearLabel } from '../school-years/schoolYearLabels.js';
 import { trackLabel } from '../class-tracks/trackLabel.js';
 import SubjectFormDialog from './SubjectFormDialog.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const TEACHERS_SHOWN = 5; // longer lists open with "+n giáo viên khác"
 const MISSING = 'MISSING'; // table filter: classes without an active teacher
@@ -40,6 +41,8 @@ export default function SubjectDetailPage() {
       .catch(() => setYears([]));
   }, []);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.SCHOOL, 'teachers', 'departments', 'teaching-assignments']);
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -50,7 +53,7 @@ export default function SubjectDetailPage() {
     return () => {
       alive = false;
     };
-  }, [id, yearId, reloadKey]);
+  }, [id, yearId, reloadKey, live]);
 
   function closeEdit() {
     setEditing(false);

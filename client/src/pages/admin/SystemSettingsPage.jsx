@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { formatDateTime } from './format.js';
 import './admin.css';
+import { useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-63 System Settings (UC-102 Configure System Settings). System Admin edits values only.
 
@@ -57,6 +58,10 @@ export default function SystemSettingsPage() {
       .then(apply)
       .catch((err) => setLoadError(errorText(err)));
   }, []);
+
+  // Live refresh (17/12/2026): settings saved elsewhere are shown, but never over values being edited here.
+  const editing = (items ?? []).some((i) => String(values[i.key]).trim() !== i.value);
+  useLiveReload(['admin'], () => listSettings().then(apply).catch(() => {}), { paused: editing });
 
   if (loadError) return <p className="form-error">{loadError}</p>;
   if (!items) return <p className="loading">Đang tải cài đặt…</p>;

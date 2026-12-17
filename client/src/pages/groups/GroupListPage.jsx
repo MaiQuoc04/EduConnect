@@ -8,6 +8,7 @@ import { yearLabel } from '../school-years/schoolYearLabels.js';
 import { fold } from '../subjects/subjectText.js';
 import { CHAT_BACK_FROM_LIST, GROUP_TYPE_HELP, GROUP_TYPE_ICONS, GROUP_TYPE_LABELS, groupHasFeed } from './groupLabels.js';
 import TeamCreatePanel from './TeamCreatePanel.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const ROLE_LABELS = { STUDENT: 'Học sinh', PARENT: 'Phụ huynh' };
 const SCOPE_TABS = [
@@ -37,6 +38,8 @@ export default function GroupListPage() {
   const { activeRole } = useAuth();
   const teacher = activeRole === 'TEACHER';
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.CLASSES, '@group:changed', '@group:removed']);
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -47,7 +50,7 @@ export default function GroupListPage() {
     return () => {
       alive = false;
     };
-  }, [yearParam]);
+  }, [yearParam, live]);
 
   const data = state.data;
   const schoolYear = data?.schoolYear ?? null;

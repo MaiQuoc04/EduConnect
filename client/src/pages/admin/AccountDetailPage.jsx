@@ -10,6 +10,7 @@ import AddRoleButton from './AddRoleDialog.jsx';
 import { formatDateTime } from './format.js';
 import { backOf } from './profileKinds.js';
 import './admin.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-60 Account Detail (FE-13): identifiers, roles (+ Thêm vai trò, 24/11/2026), status, and the actions of UC-99,
 // UC-100 and UC-101.
@@ -28,6 +29,8 @@ function Item({ label, children, wide }) {
 export default function AccountDetailPage() {
   const { id } = useParams();
   const [state, setState] = useState({ loading: true, account: null, error: '' });
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.STUDENTS, ...LIVE.TEACHERS, 'classes']);
 
   useEffect(() => {
     let alive = true;
@@ -37,7 +40,7 @@ export default function AccountDetailPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, live]);
 
   if (state.loading) return <p className="loading">Đang tải tài khoản…</p>;
   if (state.error) {

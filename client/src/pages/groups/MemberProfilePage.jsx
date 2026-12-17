@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import Avatar from '../../components/Avatar.jsx';
@@ -6,6 +6,7 @@ import Icon from '../../components/Icon.jsx';
 import { errorText, GENDER_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import Item from '../account/ProfileItem.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-22 (29/11/2026): the homeroom teacher opens a student's "Hồ sơ của tôi" from the class group members, read only
 // – personal and school / class information, as the student sees it (UC-04). The server checks the homeroom teacher.
@@ -14,9 +15,14 @@ export default function MemberProfilePage() {
   const { userId } = useParams();
   const [state, setState] = useState({ loading: true, data: null, error: '' });
 
+  // Live refresh (17/12/2026): quiet (the profile stays while it reloads).
+  const live = useLiveVersion([...LIVE.STUDENTS, 'teachers', 'classes', 'groups']);
+  const liveSeen = useRef(live);
   useEffect(() => {
     let alive = true;
-    setState({ loading: true, data: null, error: '' });
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
+    if (!quiet) setState({ loading: true, data: null, error: '' });
     api
       .get(`/groups/${group.groupId}/members/${userId}/profile`)
       .then(({ data }) => alive && setState({ loading: false, data, error: '' }))
@@ -24,7 +30,7 @@ export default function MemberProfilePage() {
     return () => {
       alive = false;
     };
-  }, [group.groupId, userId]);
+  }, [group.groupId, userId, live]);
 
   const back = (
     <Link to={`/groups/${group.groupId}/members`} className="btn btn-secondary">

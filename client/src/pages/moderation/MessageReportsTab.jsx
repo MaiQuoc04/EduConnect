@@ -26,6 +26,7 @@ import '../schoolfeed/CommentReportsPage.css'; // .cr-support-* (shared "Cần �
 // decision, who and when, the support result, and every "Xem hội thoại xung quanh" (who, when, why).
 
 const PAGE_SIZE = 20;
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 const TABS = [
   { key: 'PENDING', label: 'Đang chờ' },
   { key: 'HANDLED', label: 'Đã xử lý' },
@@ -39,6 +40,8 @@ export default function MessageReportsTab() {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [open, setOpen] = useState(null); // the queue item being handled
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     if (open) return undefined;
     const controller = new AbortController();
@@ -49,7 +52,7 @@ export default function MessageReportsTab() {
         if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorText(err) });
       });
     return () => controller.abort();
-  }, [status, page, attempt, open]);
+  }, [status, page, attempt, open, live]);
 
   if (open) {
     return (

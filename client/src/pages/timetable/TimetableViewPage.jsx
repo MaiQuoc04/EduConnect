@@ -7,6 +7,7 @@ import { errorText } from '../../messages.js';
 import LessonCalendarLinks from '../calendar/LessonCalendarLinks.jsx';
 import WeekTimetable, { ViewSwitch, WeekNav, weekNumber } from './WeekTimetable.jsx';
 import './timetable.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-29 (School Manager) / SCR-45 Timetable View, SCR-46 detail – UC-74 View Class Timetable (FE-10).
 // Student: own class. Parent: picks a child first. Teacher: homeroom class and classes they teach. School Manager:
@@ -66,6 +67,7 @@ export default function TimetableViewPage() {
     }
   }, [classId, date]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.TIMETABLE, 'classes'], load); // live refresh (17/12/2026)
 
   const setParam = (key, value) =>
     setParams((p) => {

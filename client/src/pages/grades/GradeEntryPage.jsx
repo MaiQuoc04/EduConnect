@@ -26,6 +26,7 @@ import SemesterSelect from './SemesterSelect.jsx';
 import SubjectCommentsDialog from './SubjectCommentsDialog.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
+import { LIVE, useLiveReload, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-44 Grade Entry (teacher) – UC-83 Enter Grades, UC-84 Import Grades, UC-85 Finalize Grades, for the classes and
 // subjects the teacher is assigned to now. The choice lives in the URL (?semesterId&classId&subjectId).
@@ -56,6 +57,8 @@ export default function GradeEntryPage() {
     if (options.data && !semesterId) update({ semesterId: String(options.data.currentSemesterId ?? options.semesters[0]?.semesterId ?? '') });
   }, [options.data, options.semesters, semesterId, update]);
 
+  // Live refresh (17/12/2026).
+  const liveBooks = useLiveVersion(LIVE.GRADES);
   useEffect(() => {
     if (!semesterId) return;
     let alive = true;
@@ -66,7 +69,7 @@ export default function GradeEntryPage() {
     return () => {
       alive = false;
     };
-  }, [semesterId]);
+  }, [semesterId, liveBooks]);
 
   useEffect(() => {
     if (!books.items.length) return;
@@ -90,6 +93,9 @@ export default function GradeEntryPage() {
   useEffect(loadBook, [loadBook]);
 
   const changedKeys = Object.keys(edits);
+  // Live refresh (17/12/2026): scores saved elsewhere (another tab, an import, a School Manager unlock) are shown,
+  // but never over scores being typed here: the reload waits until they are saved or dropped.
+  useLiveReload(LIVE.GRADES, loadBook, { paused: changedKeys.length > 0 });
   const data = book.data;
   const comment = isCommentBook(data); // subject assessed by comments: Đạt / Chưa đạt instead of scores (27/11/2026)
   const invalidKeys = changedKeys.filter((k) => !(comment ? validResult : validScore)(edits[k]));

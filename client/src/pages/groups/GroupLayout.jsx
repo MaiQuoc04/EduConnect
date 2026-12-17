@@ -9,6 +9,7 @@ import { errorText } from '../../messages.js';
 import { yearLabel } from '../school-years/schoolYearLabels.js';
 import { chatBackFromGroup, GROUP_TYPE_ICONS, GROUP_TYPE_LABELS, groupHasFeed } from './groupLabels.js';
 import { useTeamActions } from './TeamActions.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-21 Group Detail – UC-30 View Group Detail: the group (or team, UC-35) header and its tabs. The overview and members tabs are
 // FE-04; FE-05 (Group Feed) and FE-06 (Messaging) add their tabs here as nested routes, shown only when the group's
@@ -24,6 +25,8 @@ export default function GroupLayout() {
   const toast = useToast();
   const socket = useSocket();
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(['groups', 'classes', 'homeroom-assignments', 'teaching-assignments']);
   useEffect(() => {
     let alive = true;
     setState((s) => (s.group?.groupId === Number(id) ? s : { loading: true, group: null, error: '' }));
@@ -34,7 +37,7 @@ export default function GroupLayout() {
     return () => {
       alive = false;
     };
-  }, [id, version]);
+  }, [id, version, live]);
 
   const manager = activeRole === 'SCHOOL_MANAGER';
   const g = state.group;

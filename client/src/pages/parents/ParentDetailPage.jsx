@@ -10,6 +10,7 @@ import { clearHandedOverParentDetail, peekHandedOverParentDetail } from './paren
 import './ParentDetailPage.css';
 import SchoolAccountCard from '../admin/SchoolAccountCard.jsx';
 import LinkChildDialog from './LinkChildDialog.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Same labels and texts as Student Detail (SCR-08), so both detail screens read alike.
 const GENERIC_ERROR = 'Không tải được thông tin phụ huynh. Vui lòng thử lại.';
@@ -324,16 +325,23 @@ export default function ParentDetailPage() {
 
   useEffect(() => clearHandedOverParentDetail(), []);
 
+  // Live refresh (17/12/2026): a change elsewhere reloads quietly (no skeleton, a failed reload keeps the page).
+  const live = useLiveVersion([...LIVE.STUDENTS, 'classes']);
+  const liveSeen = useRef(live);
   useEffect(() => {
     if (!validId) return undefined;
-    if (attempt === 0 && initialData.current?.parent.parentId === Number(parentId)) return undefined;
+    if (attempt === 0 && live === 0 && initialData.current?.parent.parentId === Number(parentId)) return undefined;
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     getParent(parentId, { signal: controller.signal })
       .then((result) => setData(result))
       .catch((err) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || quiet) return;
         setData(null);
         setError(err);
       })
@@ -341,7 +349,7 @@ export default function ParentDetailPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [parentId, validId, attempt]);
+  }, [parentId, validId, attempt, live]);
 
   if (!validId) return <NotFound backTo={backTo} />;
   if (error && (error.status === 404 || error.code === 'MSG_PARENT_NOT_FOUND' || error.code === 'MSG_INVALID_PARAM')) {

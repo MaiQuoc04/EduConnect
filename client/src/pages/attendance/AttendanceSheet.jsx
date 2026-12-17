@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import AttendanceEmailDialog from './AttendanceEmailDialog.jsx';
 import { ABSENCES, dmy, fmtDateTime, STATUS, STATUS_ORDER, StatusTag, weekday } from './attendanceShared.jsx';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // The sheet of one period – UC-90 Take Attendance / UC-91 Edit Attendance (business rules §12, details 18/11/2026).
 // What can be changed comes from the server (`mode`):
@@ -149,6 +150,9 @@ export default function AttendanceSheet({ lessonId, onSaved, onDirty }) {
   useEffect(() => {
     onDirty?.(editable && (touched || ticks.size > 0));
   }, [editable, touched, ticks, onDirty]);
+  // Live refresh (17/12/2026): the sheet saved by someone else (another teacher, the homeroom teacher, the School
+  // Manager) is shown, but never over marks being entered here: it waits until they are saved or dropped.
+  useLiveReload(LIVE.ATTENDANCE, load, { paused: touched || ticks.size > 0 });
 
   const counts = useMemo(() => {
     const c = { PRESENT: 0, LATE: 0, ABSENT_EXCUSED: 0, ABSENT_UNEXCUSED: 0, none: 0 };

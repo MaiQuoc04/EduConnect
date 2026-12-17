@@ -6,15 +6,18 @@ import Icon from '../../components/Icon.jsx';
 import { errorText, GENDER_LABELS, RELATIONSHIP_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import Item from './ProfileItem.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // UC-109 View Child Profile (part of SCR-03): a parent views the profile of one linked child. Read only.
 export default function ChildProfilePage() {
   const { studentId } = useParams();
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  // Live refresh (17/12/2026): the School Manager may change the child's profile or class meanwhile.
+  const live = useLiveVersion([...LIVE.STUDENTS, 'classes']);
 
   useEffect(() => {
     let alive = true;
-    setState({ loading: true, data: null, error: '' });
+    setState((s) => (s.data && String(s.data.studentId ?? '') === String(studentId) ? s : { loading: true, data: null, error: '' }));
     api
       .get(`/account/children/${studentId}`)
       .then(({ data }) => alive && setState({ loading: false, data, error: '' }))
@@ -22,7 +25,7 @@ export default function ChildProfilePage() {
     return () => {
       alive = false;
     };
-  }, [studentId]);
+  }, [studentId, live]);
 
   const breadcrumb = (current) => (
     <nav className="breadcrumb" aria-label="Breadcrumb">

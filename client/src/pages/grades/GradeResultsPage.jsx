@@ -10,6 +10,7 @@ import SemesterCommentCard from './SemesterCommentCard.jsx';
 import StudentReportCard, { LevelTag } from './StudentReportCard.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-47 Academic Results (UC-88, UC-89): student / parent = own report card; teacher / SM = a class's subject averages
 // and each student's academic level (click a student for theirs). Students and parents never see other students.
@@ -145,6 +146,8 @@ function ClassView() {
       update({ classId: String(classes.items[0].classId) });
     }
   }, [classes.items, classId, update]);
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.GRADES);
   useEffect(() => {
     if (!classId) return undefined;
     let alive = true;
@@ -155,7 +158,7 @@ function ClassView() {
     return () => {
       alive = false;
     };
-  }, [classId, period]);
+  }, [classId, period, live]);
 
   const year = options.data?.years.find((y) => String(y.schoolYearId) === yearId);
   const d = state.data;

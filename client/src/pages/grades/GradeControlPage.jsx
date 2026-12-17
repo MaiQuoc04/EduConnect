@@ -12,6 +12,7 @@ import { BOOK_STATUS, fmtScore, formatDateTime, isCommentBook, RESULT_LONG, year
 import SemesterSelect from './SemesterSelect.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-68 Grade Control (School Manager) – every grade book of a semester with its status; UC-86 Unlock Grades;
 // read-only view of a book; link to UC-87 View Grade Change History.
@@ -48,6 +49,7 @@ export default function GradeControlPage() {
       .catch((err) => setState({ loading: false, data: null, error: errorText(err) }));
   }, [semesterId, status]);
   useEffect(load, [load]);
+  useLiveReload(LIVE.GRADES, load); // live refresh (17/12/2026)
 
   const items = state.data?.items ?? [];
   // The semesters of the chosen semester's school year (for the book view tabs).

@@ -6,6 +6,7 @@ import { errorText } from '../../messages.js';
 import ModDialog from './ModDialog.jsx';
 import { RULE_CATEGORIES, categoryLabel, formatWhen } from './moderationText.js';
 import StatsFilters, { filterParams } from './StatsFilters.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Tab "Quy tắc" (moderation phase 6, FE-08 Anh): the rules of the automatic check with how often each one matched and
 // how often those matches were unhidden in the period (a high share = a rule hiding innocent content). Add, edit, turn
@@ -23,6 +24,8 @@ export default function RulesTab({ filters, onFilters }) {
   const [deleting, setDeleting] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.MODERATION);
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -33,7 +36,7 @@ export default function RulesTab({ filters, onFilters }) {
         if (!controller.signal.aborted) setState({ loading: false, data: null, error: errorText(err) });
       });
     return () => controller.abort();
-  }, [filters, attempt]);
+  }, [filters, attempt, live]);
 
   const reload = () => setAttempt((n) => n + 1);
 

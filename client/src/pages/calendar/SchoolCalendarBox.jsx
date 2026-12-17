@@ -5,6 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { errorText } from '../../messages.js';
 import { timeRange } from './calendarUtils.js';
 import './schoolCalendar.css';
+import { useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // "Lịch sắp tới của trường" (Stitch SCR-34 right column, FE-08 school feed) – FE-10 school calendar, Dung. The next
 // school-wide dates for this viewer (students / parents: whole school + their grades). The School Manager manages
@@ -12,11 +13,12 @@ import './schoolCalendar.css';
 export default function SchoolCalendarBox({ limit = 5 }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const live = useLiveVersion(['school-events']); // live refresh (17/12/2026)
   useEffect(() => {
     let alive = true;
     getUpcomingSchoolEvents(limit).then((d) => alive && setData(d)).catch((err) => alive && setError(err));
     return () => { alive = false; };
-  }, [limit]);
+  }, [limit, live]);
 
   if (error) {
     return <p className="caption muted sc-box-note">{error.code === 'MSG_SCHOOL_EVENTS_NOT_READY' ? 'Lịch của trường chưa sẵn sàng.' : errorText(error)}</p>;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { errorText } from '../../messages.js';
+import { LIVE, useLiveReload, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // GET /school-years (UC-20) for the list on SCR-65. reload() returns the fresh list.
 export function useSchoolYears() {
@@ -18,12 +19,14 @@ export function useSchoolYears() {
   useEffect(() => {
     reload();
   }, [reload]);
+  useLiveReload(LIVE.SCHOOL, reload);
   return { ...state, reload };
 }
 
 // GET /school-years/:id (UC-20): the year, its number of classes and its semesters.
 export function useSchoolYear(id, version) {
   const [state, setState] = useState({ loading: false, data: null, error: '' });
+  const live = useLiveVersion([...LIVE.SCHOOL, 'classes']);
   useEffect(() => {
     if (!id) {
       setState({ loading: false, data: null, error: '' });
@@ -38,6 +41,6 @@ export function useSchoolYear(id, version) {
     return () => {
       alive = false;
     };
-  }, [id, version]);
+  }, [id, version, live]);
   return state;
 }

@@ -3,6 +3,7 @@ import { currentMaintenance } from '../../api/admin.js';
 import Icon from '../../components/Icon.jsx';
 import { formatDateTime } from './format.js';
 import './admin.css';
+import { useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // UC-103: banner shown to every signed-in user from the moment a maintenance window is published until it ends.
 // Re-checked every 5 minutes. Can be hidden for the current window only.
@@ -18,6 +19,8 @@ export default function MaintenanceBanner() {
     }
   });
 
+  // Live refresh (17/12/2026): a maintenance window created, changed, ended or cancelled shows at once.
+  const live = useLiveVersion(['admin']);
   useEffect(() => {
     let alive = true;
     const load = () =>
@@ -30,7 +33,7 @@ export default function MaintenanceBanner() {
       alive = false;
       clearInterval(t);
     };
-  }, []);
+  }, [live]);
 
   if (!m) return null;
   const key = `${m.id}:${m.startAt}:${m.endAt}`;

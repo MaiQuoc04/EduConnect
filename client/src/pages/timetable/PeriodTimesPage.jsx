@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { checkTimes, planTimes, SESSION_NAMES } from './periodTimes.js';
 import './timetable.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // FE-10 period times (School Manager, 13/11/2026): the start of each session, one length for every period and
 // (29/11/2026) the break after each period, typed straight into the "Nghỉ sau tiết" column. Every class timetable
@@ -56,6 +57,8 @@ export default function PeriodTimesPage() {
   const changedBreaks = Object.entries(breakMinutes).filter(([p, v]) => v !== breakNow[p]);
   const current = Object.fromEntries((data?.slots ?? []).map((s) => [s.period, s]));
   const changed = rows.filter((r) => current[r.period]?.start !== r.start || current[r.period]?.end !== r.end).length;
+  // Live refresh (17/12/2026): period times saved elsewhere are shown, but not over times being changed here.
+  useLiveReload(LIVE.TIMETABLE, load, { paused: changed > 0 || changedBreaks.length > 0 });
 
   useEffect(() => {
     if (!changed) return undefined;

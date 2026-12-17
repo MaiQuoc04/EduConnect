@@ -9,6 +9,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { at, countText, daysLeft, REG_STATUS, stateOf, weekday, whenText } from './activityUtils.js';
 import './extracurricular.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // UC-53 View Event Detail (homeroom teacher, students, parents) + UC-54 / UC-55 for parents (register / cancel each
 // child) + UC-52 Cancel Event for the homeroom teacher. Buttons follow `can` from the server; every action is checked
@@ -60,6 +61,7 @@ export default function ActivityDetailPage() {
     }
   }, [eventId]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload(LIVE.ACTIVITIES, load); // live refresh (17/12/2026)
 
   async function confirm() {
     setBusy(true);

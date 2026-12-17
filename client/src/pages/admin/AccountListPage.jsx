@@ -8,6 +8,7 @@ import { errorText, ROLE_LABELS } from '../../messages.js';
 import { formatDate } from '../../utils/format.js';
 import { listPath, PROFILE_KINDS } from './profileKinds.js';
 import './admin.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-59 Account List (UC-97 View Account List, UC-98 Export Account List). The System Admin home page.
 // Filters live in the URL (?search=&role=&status=&classId=&page=) so Back returns to the same list. A class shows its
@@ -69,6 +70,8 @@ export default function AccountListPage({ kind }) {
     classId: classId || undefined,
   });
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.STUDENTS, ...LIVE.TEACHERS, 'classes']);
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true }));
@@ -79,7 +82,7 @@ export default function AccountListPage({ kind }) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, role, status, classId, page]);
+  }, [params, role, status, classId, page, live]);
 
   async function handleExport() {
     setExporting(true);

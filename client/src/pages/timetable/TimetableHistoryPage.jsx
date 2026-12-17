@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getTimetableHistory } from '../../api/timetables.js';
 import Icon from '../../components/Icon.jsx';
 import { errorText } from '../../messages.js';
 import { dmy, WEEKDAY_LONG } from './WeekTimetable.jsx';
 import './timetable.css';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Timetable history of a class (FE-10, School Manager – Dung, 17/11/2026). Every saved timetable (manual save, Excel
 // import, automatic scheduling) with its weekly pattern, who saved it and when, the dates it is still in force on,
@@ -71,13 +72,20 @@ export default function TimetableHistoryPage() {
   const [open, setOpen] = useState(() => new Set());
   const [compare, setCompare] = useState(true);
 
+  // Live refresh (17/12/2026): quiet (the table stays while the new history loads).
+  const live = useLiveVersion(LIVE.TIMETABLE);
+  const liveSeen = useRef(live);
   useEffect(() => {
     let alive = true;
-    setData(null);
-    setError('');
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
+    if (!quiet) {
+      setData(null);
+      setError('');
+    }
     getTimetableHistory(classId).then((d) => alive && setData(d)).catch((err) => alive && setError(errorText(err)));
     return () => { alive = false; };
-  }, [classId]);
+  }, [classId, live]);
 
   const subjectName = useMemo(() => {
     const m = new Map((data?.subjects ?? []).map((s) => [String(s.subjectId), s.name]));

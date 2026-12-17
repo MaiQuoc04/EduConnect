@@ -8,6 +8,7 @@ import { dmy, fmtRate, num, SemesterSelect, TotalsStrip, useAttendanceOptions } 
 import ClassReport from './ClassReport.jsx';
 import './attendance.css';
 import DateInput from '../../components/DateInput.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-51 Attendance Statistics (School Manager) – UC-94. Semester or date range, grade filter; per class periods
 // held / taken, present rate, late, excused, unexcused; a class opens its students (ClassReport); tab "Tiết chưa
@@ -41,6 +42,8 @@ export default function AttendanceStatsPage() {
   const [stats, setStats] = useState({ loading: false, data: null, error: '' });
   const [missing, setMissing] = useState({ loading: false, data: null, error: '' });
   const [exporting, setExporting] = useState(false);
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.ATTENDANCE);
 
   useEffect(() => {
     if (!semesterId) return undefined;
@@ -53,7 +56,7 @@ export default function AttendanceStatsPage() {
     return () => {
       alive = false;
     };
-  }, [semesterId, filterKey]);
+  }, [semesterId, filterKey, live]);
 
   useEffect(() => {
     if (!semesterId || tab !== 'missing') return undefined;
@@ -65,7 +68,7 @@ export default function AttendanceStatsPage() {
     return () => {
       alive = false;
     };
-  }, [semesterId, filterKey, tab, page]);
+  }, [semesterId, filterKey, tab, page, live]);
 
   async function runExport() {
     setExporting(true);

@@ -10,6 +10,7 @@ import { clearHandedOverDetail, peekHandedOverDetail } from './detailHandoff.js'
 import { ENROLLMENT_LABELS, GRADUATED_LABEL, enrollmentView, leavingNotice } from './enrollmentView.js';
 import './StudentDetailPage.css';
 import SchoolAccountCard from '../admin/SchoolAccountCard.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // "Quá trình học" labels and times (27/11/2026, business-rules §4): enrollmentView.js.
 const MAX_PARENTS = 2; // business-rules §3
@@ -529,16 +530,23 @@ export default function StudentDetailPage() {
 
   useEffect(() => clearHandedOverDetail(), []);
 
+  // Live refresh (17/12/2026): a change elsewhere reloads quietly (no skeleton, a failed reload keeps the page).
+  const live = useLiveVersion([...LIVE.STUDENTS, ...LIVE.CLASSES, 'attendances', 'grades']);
+  const liveSeen = useRef(live);
   useEffect(() => {
     if (!validId) return undefined;
-    if (attempt === 0 && initialData.current?.student.studentId === Number(studentId)) return undefined;
+    if (attempt === 0 && live === 0 && initialData.current?.student.studentId === Number(studentId)) return undefined;
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     getStudent(studentId, { signal: controller.signal })
       .then((result) => setData(result))
       .catch((err) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || quiet) return;
         setData(null);
         setError(err);
       })
@@ -546,7 +554,7 @@ export default function StudentDetailPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [studentId, validId, attempt]);
+  }, [studentId, validId, attempt, live]);
 
   if (!validId) return <NotFound backTo={backTo} />;
   if (error && (error.status === 404 || error.code === 'MSG_STUDENT_NOT_FOUND' || error.code === 'MSG_INVALID_PARAM')) {

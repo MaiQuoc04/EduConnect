@@ -5,6 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { dmy, fmtRate, num, TotalsStrip } from './attendanceShared.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // UC-93 View Class Attendance: per student totals of a class in a semester (optionally a date range), with export.
 // A subject teacher sees only the subjects they teach; the homeroom teacher and School Manager the whole class.
@@ -15,6 +16,8 @@ export default function ClassReport({ classId, semesterId, from, to }) {
   const [exporting, setExporting] = useState(false);
   const params = { semesterId, from: from || undefined, to: to || undefined };
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.ATTENDANCE);
   useEffect(() => {
     if (!classId || !semesterId) return undefined;
     let alive = true;
@@ -25,7 +28,7 @@ export default function ClassReport({ classId, semesterId, from, to }) {
     return () => {
       alive = false;
     };
-  }, [classId, semesterId, from, to]);
+  }, [classId, semesterId, from, to, live]);
 
   async function runExport() {
     setExporting(true);

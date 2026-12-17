@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { copyStructure, deleteStructure, getStructure, listStructures, saveStructure } from '../../api/grades.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -8,6 +8,7 @@ import '../admin/admin.css';
 import SemesterSelect from './SemesterSelect.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
+import { LIVE, useLiveReload, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // SCR-25 Grade Configuration – UC-81 Configure Grade Structure and UC-82 Copy Grade Structure (School Manager).
 // A structure = the components of one subject × grade level × semester. Weight = coefficient of each score
@@ -67,6 +68,19 @@ export default function GradeStructurePage() {
       .catch((err) => setList({ loading: false, data: null, error: errorText(err) }));
   }, [semesterId, gradeLevelId]);
   useEffect(loadList, [loadList]);
+  useLiveReload(LIVE.GRADES, loadList); // live refresh (17/12/2026)
+
+  const dirty = useMemo(
+    () =>
+      detail &&
+      (JSON.stringify(rows) !== JSON.stringify(detail.components.length ? toForm(detail.components) : []) ||
+        type !== (detail.assessmentType ?? 'SCORE')),
+    [rows, type, detail],
+  );
+  // Live refresh (17/12/2026): the structure saved, copied or deleted elsewhere is shown quietly, but never over
+  // a structure being edited here.
+  const live = useLiveVersion(LIVE.GRADES, { paused: editing || Boolean(dirty) });
+  const liveSeen = useRef(live);
 
   useEffect(() => {
     if (!list.data) return;
@@ -77,8 +91,12 @@ export default function GradeStructurePage() {
   useEffect(() => {
     if (!semesterId || !gradeLevelId || !subjectId) return;
     let alive = true;
-    setDetail(null);
-    setEditing(false);
+    const quiet = liveSeen.current !== live;
+    liveSeen.current = live;
+    if (!quiet) {
+      setDetail(null);
+      setEditing(false);
+    }
     getStructure(semesterId, gradeLevelId, subjectId)
       .then((d) => {
         if (!alive) return;
@@ -92,7 +110,7 @@ export default function GradeStructurePage() {
     return () => {
       alive = false;
     };
-  }, [semesterId, gradeLevelId, subjectId, toast]);
+  }, [semesterId, gradeLevelId, subjectId, toast, live]);
 
   const semester = options.semesters.find((s) => String(s.semesterId) === semesterId);
   const grade = options.data?.gradeLevels.find((g) => String(g.gradeLevelId) === gradeLevelId);
@@ -101,13 +119,6 @@ export default function GradeStructurePage() {
   const ended = Boolean(detail?.semester?.yearEnded);
   const readOnly = locked || ended;
   const comment = type === 'COMMENT';
-  const dirty = useMemo(
-    () =>
-      detail &&
-      (JSON.stringify(rows) !== JSON.stringify(detail.components.length ? toForm(detail.components) : []) ||
-        type !== (detail.assessmentType ?? 'SCORE')),
-    [rows, type, detail],
-  );
 
   // Switching the type of a structure still on its default components switches to the other defaults.
   function changeType(next) {

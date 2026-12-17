@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import { addDays, audienceText, dmy, hm, longDate, styleOf, timeRange, weekNumber } from './calendarUtils.js';
 import './calendar.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-41 Calendar Event Detail – UC-77 (+ UC-80 Delete for the creator), Stitch design.
 
@@ -60,6 +61,7 @@ export default function CalendarEventPage() {
     }
   }, [eventId]);
   useEffect(() => { load(); }, [load]);
+  useLiveReload([...LIVE.CALENDAR, 'classes'], load); // live refresh (17/12/2026)
 
   async function remove() {
     setBusy(true);

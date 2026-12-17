@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
 import '../timetable/timetable.css';
 import './schoolSettings.css';
+import { useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // "Cài đặt hệ thống" of the School Manager (Dung, 21/11/2026). Groups:
 //   Giới hạn số tiết – school-wide limits (26/11/2026, replace the teacher norms): periods a teacher teaches at most in
@@ -131,6 +132,8 @@ export default function SchoolSettingsPage() {
   useEffect(() => { load(); }, [load]);
 
   const dirty = Boolean(data && form && FIELDS.some((f) => form[f.id].trim() !== String(data[f.group][f.key])));
+  // Live refresh (17/12/2026): settings saved elsewhere are shown, but not over values being changed here.
+  useLiveReload(['school-settings'], load, { paused: dirty });
   useEffect(() => {
     if (!dirty) return undefined;
     const warn = (e) => { e.preventDefault(); e.returnValue = ''; };

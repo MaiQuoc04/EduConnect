@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { tokenStore } from '../api/client.js';
+import { liveSocketId, tokenStore } from '../api/client.js';
 import { useAuth } from './AuthContext.jsx';
 
 const SocketContext = createContext(null);
@@ -26,8 +26,15 @@ export function SocketProvider({ children }) {
     const url = import.meta.env.VITE_SOCKET_URL;
     const opts = { auth: { token }, transports: ['websocket', 'polling'] };
     const s = url ? io(url, opts) : io(opts);
-    const connected = () => setStatus('connected');
-    const lost = () => setStatus('disconnected');
+    // The socket id changes on every reconnect; api/client.js sends it as X-Socket-Id (live refresh, 17/12/2026).
+    const connected = () => {
+      liveSocketId.set(s.id);
+      setStatus('connected');
+    };
+    const lost = () => {
+      liveSocketId.set(null);
+      setStatus('disconnected');
+    };
     s.on('connect', connected);
     s.on('disconnect', lost);
     s.on('connect_error', lost);
@@ -38,6 +45,7 @@ export function SocketProvider({ children }) {
       s.off('disconnect', lost);
       s.off('connect_error', lost);
       s.disconnect();
+      liveSocketId.set(null);
       setSocket(null);
     };
   }, [userId, activeRole]);

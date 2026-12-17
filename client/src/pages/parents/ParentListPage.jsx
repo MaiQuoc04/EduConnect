@@ -6,6 +6,7 @@ import Icon from '../../components/Icon.jsx';
 import { errorText } from '../../messages.js';
 import './ParentListPage.css';
 import SchoolAccountButtons from '../admin/SchoolAccountButtons.jsx';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // Same paging, search delay and labels as the Student List (SCR-07), so both record lists behave alike.
 const PAGE_SIZES = [20, 50, 100]; // the API allows at most 100
@@ -136,6 +137,8 @@ export default function ParentListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qInput]);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion([...LIVE.STUDENTS, 'classes']);
   // Load the list whenever the URL changes; a newer request cancels the previous one so results never jump back.
   useEffect(() => {
     const controller = new AbortController();
@@ -155,7 +158,7 @@ export default function ParentListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, live]);
 
   const total = result?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize));

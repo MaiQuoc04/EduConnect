@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { errorText, ROLE_LABELS } from '../../messages.js';
 import { formatDateTime } from './format.js';
 import './admin.css';
+import { useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-71 Password Reset Requests (business-rules §3, agreed 01/11/2026; see server resetRequests.js). A request sent from
 // the Forgot Password screen (FE-01) whose sign-in name and full name match resets the password at once. Each row has
@@ -78,6 +79,7 @@ export default function PasswordResetRequestsPage() {
       .catch((err) => setState({ loading: false, data: null, error: errorText(err) }));
   }, [status, page]);
   useEffect(load, [load]);
+  useLiveReload(['admin'], load); // live refresh (17/12/2026)
 
   const { data } = state;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;

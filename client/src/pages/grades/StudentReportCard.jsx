@@ -3,6 +3,7 @@ import { getStudentResults } from '../../api/grades.js';
 import Icon from '../../components/Icon.jsx';
 import { errorText } from '../../messages.js';
 import { fmtResult, fmtScore, LEVELS, RESULT_LONG } from './gradeFormat.js';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 // A subject assessed by comments (27/11/2026) shows Đạt / Chưa đạt where a scored subject shows its average.
 const isComment = (sub) => sub.assessmentType === 'COMMENT';
@@ -28,6 +29,8 @@ export function LevelTag({ level, provisional }) {
 export default function StudentReportCard({ studentId, schoolYearId }) {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [detail, setDetail] = useState(''); // semesterId whose scores are shown, '' = none
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.GRADES);
 
   useEffect(() => {
     if (!studentId || !schoolYearId) return undefined;
@@ -37,13 +40,14 @@ export default function StudentReportCard({ studentId, schoolYearId }) {
       .then((data) => {
         if (!alive) return;
         setState({ loading: false, data, error: '' });
-        setDetail(String(data.semesters[0]?.semesterId ?? ''));
+        // A live reload keeps the semester being looked at.
+        setDetail((d) => (d && data.semesters.some((se) => String(se.semesterId) === d) ? d : String(data.semesters[0]?.semesterId ?? '')));
       })
       .catch((err) => alive && setState({ loading: false, data: null, error: errorText(err) }));
     return () => {
       alive = false;
     };
-  }, [studentId, schoolYearId]);
+  }, [studentId, schoolYearId, live]);
 
   const d = state.data;
   if (state.error) return <p className="form-error">{state.error}</p>;

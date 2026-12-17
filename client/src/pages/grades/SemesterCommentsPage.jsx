@@ -18,6 +18,7 @@ import { LevelTag } from './StudentReportCard.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './aiComments.css';
 import './grades.css';
+import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-94 "Nhận xét học kỳ" – UC-144 (AI-assisted comments, merged 08/12/2026, level 2): the homeroom
 // teacher generates a draft comment for every student (AI, or the built-in template), edits, approves and sends them
@@ -113,6 +114,8 @@ export default function SemesterCommentsPage() {
       .catch((err) => setState({ loading: false, data: null, error: errorText(err) }));
   }, [classId, semesterId]);
   useEffect(load, [load]);
+  // Live refresh (17/12/2026): comments changed elsewhere are shown, but not while one is being edited here.
+  useLiveReload(LIVE.GRADES, load, { paused: Boolean(editing) });
 
   // Progress of a running generation: socket first, a slow poll as a fallback (socket dropped, other tab).
   useEffect(() => {

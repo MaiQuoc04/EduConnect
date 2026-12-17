@@ -10,6 +10,7 @@ import ClassCreateForm from './ClassCreateForm.jsx';
 import ClassImportPanel from './ClassImportPanel.jsx';
 import ClassTable from './ClassTable.jsx';
 import { DEFAULT_SIZE_LIMITS } from './studentPick.js';
+import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 
 const GRADES = ['10', '11', '12'];
 
@@ -45,6 +46,8 @@ export default function ClassListPage() {
       .catch(() => setTeacherGroup(null));
   }, []);
 
+  // Live refresh (17/12/2026).
+  const live = useLiveVersion(LIVE.CLASSES);
   useEffect(() => {
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -55,7 +58,7 @@ export default function ClassListPage() {
     return () => {
       alive = false;
     };
-  }, [yearParam, version]);
+  }, [yearParam, version, live]);
 
   const schoolYear = state.data?.schoolYear ?? null;
   const classes = useMemo(() => state.data?.classes ?? [], [state.data]);
