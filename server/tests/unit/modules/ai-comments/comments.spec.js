@@ -1,7 +1,8 @@
 // Report 5.1, sheet "ai-comments" (UC-143..145, KhanhND): suggestSubjectComment() – subjectComments.service.js,
 // UTC001..UTC008; saveSubjectComments() – subjectComments.service.js, UTC009..UTC018; startGeneration() –
 // semesterComments.service.js, UTC019..UTC026; saveComment() – semesterComments.service.js, UTC027..UTC035;
-// publishComments() – semesterComments.service.js, UTC036..UTC040; checkSemesterComment() – guard.js, UTC041..UTC047.
+// publishComments() – semesterComments.service.js, UTC036..UTC040; checkSemesterComment() – guard.js, UTC041..UTC047;
+// studentSubjectComments() – subjectComments.service.js, UTC048..UTC054.
 // Needs the local test database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled
 // back. Nothing reaches Google: every test installs a fake AI (llm.js setFakeLlm); "no AI" = the fake answers
 // NO_API_KEY, which makes the service use its built-in template.
@@ -16,7 +17,9 @@ import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { actorOf, lastLog, rollbackEachTest, skipReason, userId, value } from '../../../helpers/localDb.js';
 
 await import('@src/routes.js');
-const { suggestSubjectComment, saveSubjectComments } = await import('@src/modules/ai-comments/subjectComments.service.js');
+const { suggestSubjectComment, saveSubjectComments, studentSubjectComments } = await import(
+  '@src/modules/ai-comments/subjectComments.service.js'
+);
 const { publishComments, saveComment, startGeneration, studentComments } = await import(
   '@src/modules/ai-comments/semesterComments.service.js'
 );
@@ -558,6 +561,68 @@ describe.skipIf(skipReason)('ai-comments (local test database, fake AI)', () => 
       ['UTC047', '131 words in all', { strengths: words(60), improvements: words(60), advice: words(11) }, ['quá 120 từ']],
     ])('%s %s -> %j', (_id, _label, over, expected) => {
       expect(checkSemesterComment({ ...OK, ...over }, DATA)).toEqual(expected);
+    });
+  });
+
+  describe('studentSubjectComments() – subjectComments.service.js', () => {
+    const read = async (username, role = 'TEACHER') =>
+      studentSubjectComments(await studentId(A), { schoolYearId: await yearId() }, await actorOf(username, role));
+    // tientdhs000421: Toán saved by huonglmgv000001, Tiếng Anh saved by tudkgv000010, nothing else.
+    beforeEach(async () => {
+      await pool.query('UPDATE subject_comments SET deleted_at = NOW() WHERE enrollment_id = $1', [await enrollment(A)]);
+      for (const [code, who, content] of [
+        ['TOAN', MATH, 'Em học chắc kiến thức.'],
+        ['ANH', ENGLISH, 'Em phát âm tốt.'],
+      ]) {
+        await pool.query(
+          `INSERT INTO subject_comments (enrollment_id, subject_id, semester_id, content, source, ai_content, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, 'MANUAL', 'gợi ý chưa lưu', $5, NOW())`,
+          [await enrollment(A), await subjectId(code), await semesterId(), content, await userId(who)],
+        );
+      }
+    });
+    const contents = (r) => r.items.map((i) => i.content).sort();
+    const BOTH = ['Em học chắc kiến thức.', 'Em phát âm tốt.'];
+
+    test('UTC048 vuhtgv000015 (homeroom) -> the comments of both subjects, with the teacher, no ai_content', async () => {
+      const r = await read(HOMEROOM);
+      expect(contents(r)).toEqual(BOTH);
+      expect(r.items.every((i) => i.teacherName && i.className === '10A1' && i.semesterNo === 1)).toBe(true);
+      expect(JSON.stringify(r)).not.toContain('gợi ý chưa lưu');
+    });
+    test('UTC049 the School Manager -> the comments of both subjects', async () => {
+      const sm = await value(
+        `SELECT u.username FROM users u JOIN user_roles ur USING (user_id) JOIN roles r USING (role_id)
+         WHERE r.role_code = 'SCHOOL_MANAGER' AND u.status = 'ACTIVE' ORDER BY u.user_id LIMIT 1`,
+      );
+      expect(contents(await read(sm, 'SCHOOL_MANAGER'))).toEqual(BOTH);
+    });
+    test('UTC050 Toán finalized, Tiếng Anh not -> finalized true / false', async () => {
+      await finalize(['TOAN']);
+      const r = await read(HOMEROOM);
+      expect(r.items.find((i) => i.content === BOTH[0]).finalized).toBe(true);
+      expect(r.items.find((i) => i.content === BOTH[1]).finalized).toBe(false);
+    });
+    test('UTC051 Tiếng Anh deleted, Toán only a suggestion (content null) -> no comment', async () => {
+      await pool.query('UPDATE subject_comments SET deleted_at = NOW() WHERE enrollment_id = $1 AND subject_id = $2', [await enrollment(A), await subjectId('ANH')]);
+      await pool.query('UPDATE subject_comments SET content = NULL WHERE enrollment_id = $1 AND subject_id = $2 AND deleted_at IS NULL', [await enrollment(A), await subjectId('TOAN')]);
+      expect(await read(HOMEROOM)).toEqual({ items: [] });
+    });
+    test('UTC052 tientdhs000421 himself -> 403', async () => {
+      await expect(read(A, 'STUDENT')).rejects.toMatchObject({ status: 403 });
+    });
+    test('UTC053 ph.trungtk1, parent of tientdhs000421 -> 403', async () => {
+      await expect(read('ph.trungtk1', 'PARENT')).rejects.toMatchObject({ status: 403 });
+    });
+    test('UTC054 a teacher with no class of tientdhs000421 -> 404 MSG_STUDENT_NOT_FOUND', async () => {
+      const other = await value(
+        `SELECT u.username FROM teachers t JOIN users u USING (user_id)
+         WHERE NOT EXISTS (SELECT 1 FROM teaching_assignments ta WHERE ta.teacher_id = t.teacher_id AND ta.class_id = $1)
+           AND NOT EXISTS (SELECT 1 FROM classes c WHERE c.class_id = $1 AND c.homeroom_teacher_id = t.teacher_id)
+         ORDER BY t.teacher_id LIMIT 1`,
+        [await classId()],
+      );
+      await expect(read(other)).rejects.toMatchObject(STUDENT_404);
     });
   });
 });

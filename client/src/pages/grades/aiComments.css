@@ -39,6 +39,12 @@
 .semc-bar span { display: block; height: 100%; background: var(--ink-600, #5b4b9a); transition: width 0.3s; }
 .semc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 
+/* SCR-47, teacher / School Manager: the subject comments of one student */
+.subc-semester { display: grid; gap: 14px; }
+.subc-semester h4 { margin: 0; font-size: 15px; }
+.subc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.subc-by { font-size: 13px; }
+
 /* Student / parent: the "Nhận xét học kỳ" card (mobile first) */
 .semc-card { display: grid; gap: 14px; margin-top: 20px; }
 .semc-card h3 { margin: 0; }

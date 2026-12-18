@@ -29,6 +29,12 @@ reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
 
+- **Subject comments shown on SCR-47 (19/12/2026, Khanh, branch `feature/fe-05-group-feed`, not merged):**
+  a student's results page opened by a teacher of the class or the School Manager now lists the saved subject comments
+  (UC-143) of every subject, read only (`GET /grades/students/:studentId/subject-comments`); students and parents are
+  refused. SCR-94 has a link “Xem kết quả” to that page. No schema or business-rule change (§11 already lets them
+  read); the comments are still not sent to the AI. Still owed: Report 5.1 rows UTC048..UTC054 (sheet `ai-comments`).
+
 - **Production moved to a new domain (15/12/2026, Anh):** frontend `https://educonnectt.io.vn` (Vercel), backend
   `https://api.educonnectt.io.vn` (VPS); the old domain `educonnect.info.vn` is dropped. See DEPLOY.md "Đổi tên miền".
 - **Branch `docs/r3-alignment` merged into `develop` (13/12/2026, lead; 2 commits `2d39c54`, `9d4e7c7` of 10/12,

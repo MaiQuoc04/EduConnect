@@ -2,6 +2,7 @@ import { pool, withTransaction } from '../../config/db.js';
 import { badRequest, forbidden, notFound } from '../../utils/AppError.js';
 import {
   assertCanViewClass,
+  assertCanViewStudent,
   assertSameYear,
   bookStatus,
   isAssigned,
@@ -9,6 +10,7 @@ import {
   loadSemester,
   loadSubject,
   parseId,
+  teacherClassIds,
   teacherIdOf,
 } from '../grades/grades.scope.js';
 import { computeClass } from '../grades/results.service.js';
@@ -177,4 +179,39 @@ export async function saveSubjectComments(params, body, user) {
     }
     return { changed };
   });
+}
+
+/**
+ * GET /grades/students/:studentId/subject-comments?schoolYearId – the subject comments SAVED for one student that
+ * school year, every subject (SCR-47 opened by a teacher or the School Manager; read only). Teachers read the comments
+ * of the classes they teach or are homeroom teacher of; never students or parents (business-rules §11). Suggestions
+ * the teacher has not saved (ai_content) are not returned. finalized = the comment can no longer change.
+ */
+export async function studentSubjectComments(studentIdParam, query, user) {
+  if (!['TEACHER', 'SCHOOL_MANAGER'].includes(user.activeRole)) throw forbidden();
+  const studentId = parseId(studentIdParam, 'MSG_STUDENT_NOT_FOUND', 'Student not found.');
+  const yearId = parseId(query.schoolYearId, 'NOT_FOUND', 'School year not found.');
+  await assertCanViewStudent(pool, user, studentId, yearId);
+  // A student who changed class has one enrollment per class: a teacher reads only those of their own classes.
+  const classIds =
+    user.activeRole === 'TEACHER' ? await teacherClassIds(pool, await teacherIdOf(pool, user.userId), yearId) : null;
+  const { rows } = await pool.query(
+    `SELECT sc.subject_comment_id AS "subjectCommentId", se.semester_id AS "semesterId", se.semester_no AS "semesterNo",
+            cl.class_name AS "className", sb.subject_id AS "subjectId", sb.subject_name AS "subjectName", sc.content,
+            u.full_name AS "teacherName", sc.updated_at AS "updatedAt",
+            COALESCE(gl.status = 'LOCKED', FALSE) AS "finalized"
+     FROM subject_comments sc
+     JOIN class_enrollments e ON e.enrollment_id = sc.enrollment_id
+     JOIN classes cl ON cl.class_id = e.class_id
+     JOIN semesters se ON se.semester_id = sc.semester_id
+     JOIN subjects sb ON sb.subject_id = sc.subject_id
+     LEFT JOIN users u ON u.user_id = sc.updated_by
+     LEFT JOIN grade_locks gl
+       ON gl.class_id = e.class_id AND gl.subject_id = sc.subject_id AND gl.semester_id = sc.semester_id
+     WHERE e.student_id = $1 AND cl.school_year_id = $2 AND cl.deleted_at IS NULL AND sc.deleted_at IS NULL
+       AND sc.content IS NOT NULL AND ($3::bigint[] IS NULL OR e.class_id = ANY($3::bigint[]))
+     ORDER BY se.semester_no, sb.subject_name, cl.class_name`,
+    [studentId, yearId, classIds],
+  );
+  return { items: rows };
 }

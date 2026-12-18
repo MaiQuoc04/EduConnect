@@ -12,6 +12,10 @@ export const suggestSubjectComment = (classId, subjectId, semesterId, enrollment
 export const saveSubjectComments = (classId, subjectId, semesterId, comments) =>
   api.put(book(classId, subjectId), { comments }, { params: { semesterId } }).then((r) => r.data);
 
+// Teacher of the class / School Manager: one student's comments from every subject (read only).
+export const listStudentSubjectComments = (studentId, schoolYearId) =>
+  api.get(`/grades/students/${studentId}/subject-comments`, { params: { schoolYearId } }).then((r) => r.data);
+
 // Level 2 – homeroom teacher (SCR-47 › Nhận xét học kỳ)
 export const listCommentClasses = (schoolYearId) =>
   api.get('/grades/semester-comments/classes', { params: { schoolYearId } }).then((r) => r.data);

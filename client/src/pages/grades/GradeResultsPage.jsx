@@ -7,6 +7,7 @@ import { errorText } from '../../messages.js';
 import '../admin/admin.css';
 import { fmtScore, RESULT_LONG } from './gradeFormat.js';
 import SemesterCommentCard from './SemesterCommentCard.jsx';
+import SubjectCommentsCard from './SubjectCommentsCard.jsx';
 import StudentReportCard, { LevelTag } from './StudentReportCard.jsx';
 import useGradeOptions from './useGradeOptions.js';
 import './grades.css';
@@ -277,6 +278,7 @@ export function StudentResultsPage() {
         </div>
       </div>
       <StudentReportCard studentId={studentId} schoolYearId={params.get('schoolYearId')} />
+      <SubjectCommentsCard studentId={studentId} schoolYearId={params.get('schoolYearId')} />
     </div>
   );
 }

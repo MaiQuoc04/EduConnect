@@ -346,6 +346,16 @@ export default function SemesterCommentsPage() {
                     {c?.stale && <span className="gtag red" title="Điểm hoặc chuyên cần đã thay đổi sau khi soạn">Dữ liệu đã đổi</span>}
                     {pending && <span className="gtag ink">Đang soạn…</span>}
                     {c?.generationStatus === 'FAILED' && <span className="gtag red">Chưa soạn được</span>}
+                    {/* A new tab, so a comment being written here is not lost. */}
+                    <a
+                      className="caption"
+                      href={`/grades/students/${item.studentId}?schoolYearId=${yearId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Mở điểm và nhận xét các môn của học sinh trong thẻ mới"
+                    >
+                      Xem kết quả
+                    </a>
                     {data.canEdit && !isEditing && !pending && (
                       <div className="actions">
                         {c?.content ? (
