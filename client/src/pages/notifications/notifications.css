@@ -149,24 +149,45 @@
 .nt-more { display: flex; justify-content: center; align-items: center; gap: 12px; }
 
 /* --- UC-68 sent notifications ------------------------------------------------------------------------------- */
+/* SCR-95 sent notifications (redesign 19/12/2026): each item a card, each notification a row (title | read progress |
+   toggle) with the readers panel opening full width UNDER the row. ".plain-list li" is flex, so the rows here say grid. */
 .ns-items { display: grid; gap: 16px; }
 .ns-item { display: grid; gap: 12px; }
 .ns-item-head { display: flex; gap: 12px; align-items: flex-start; }
 .ns-item-head a { color: var(--graphite-900); }
-.ns-notes { border-top: 1px solid var(--graphite-200); }
-.ns-note { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--graphite-100); }
-.ns-note:last-child { border-bottom: 0; }
-.ns-note-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: 12px; align-items: center; }
+.ns-notes { border-top: 1px solid var(--graphite-200); gap: 0; }
+.plain-list li.ns-note { display: grid; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--graphite-100); }
+.plain-list li.ns-note:last-child { border-bottom: 0; padding-bottom: 0; }
+.ns-note-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px auto; gap: 16px; align-items: center; }
 .ns-note-main { display: grid; gap: 2px; min-width: 0; }
-.ns-progress { display: flex; align-items: center; gap: 8px; }
-.ns-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--graphite-100); overflow: hidden; }
-.ns-bar > span { display: block; height: 100%; background: var(--ink-600); }
-.ns-readers { padding: 8px 12px; border-radius: var(--radius-control); background: var(--graphite-50); display: grid; gap: 8px; }
-.ns-sub { color: var(--red-pen); }
-.ns-people { gap: 0; }
-.ns-person { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; }
-.ns-person .nb-dot { margin-top: 0; }
+.ns-progress { display: grid; gap: 6px; }
+.ns-progress-text { color: var(--graphite-600); }
+.ns-progress-text strong { color: var(--graphite-900); }
+.ns-bar { height: 6px; border-radius: 3px; background: var(--graphite-100); overflow: hidden; }
+.ns-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--ink-600); }
+.ns-progress.is-done .ns-bar > span { background: var(--green); }
+.ns-progress.is-done .ns-progress-text { color: var(--green); }
+.ns-toggle { white-space: nowrap; }
+.ns-toggle .icon { transition: transform 0.15s ease-out; }
+.ns-toggle.is-open .icon { transform: rotate(180deg); }
+
+.ns-readers { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--graphite-200); border-radius: var(--radius-control); background: var(--graphite-50); }
+.ns-readers-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ns-tabs { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--graphite-100); }
+.ns-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--graphite-600); font: inherit; font-size: 14px; cursor: pointer; }
+.ns-tabs button.on { background: var(--white); color: var(--graphite-900); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 27, 25, 0.12); }
+.ns-tab-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--graphite-200); font: 600 11px/18px var(--font-ui); text-align: center; }
+.ns-tabs button.on .ns-tab-count { background: var(--ink-50); color: var(--ink-700); }
+.ns-search { position: relative; display: flex; align-items: center; width: min(280px, 100%); }
+.ns-search .icon { position: absolute; left: 10px; color: var(--graphite-600); pointer-events: none; }
+.ns-search .input { padding-left: 34px; height: 36px; width: 100%; }
+.ns-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; max-height: 420px; overflow-y: auto; }
+.ns-person { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--graphite-200); border-radius: var(--radius-control); background: var(--white); }
 .ns-person-main { display: grid; min-width: 0; }
+.ns-person-main strong, .ns-person-main .caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-phone, .ns-read-at { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ns-phone { color: var(--ink-700); }
+.ns-read-at { color: var(--green); }
 .ns-pad { padding: 8px 12px; }
 
 @media (max-width: 640px) {
@@ -178,6 +199,8 @@
   .nt-chip { flex: 1 1 auto; min-height: 44px; }
   .nb-pop { position: fixed; top: 64px; right: 12px; left: 12px; width: auto; }
   .nb-item { min-height: 56px; }
-  .ns-note-row { grid-template-columns: minmax(0, 1fr); }
+  .ns-note-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ns-toggle { justify-self: start; }
+  .ns-search { width: 100%; }
   .nt-page .page-header .btn { width: 100%; justify-content: center; }
 }
