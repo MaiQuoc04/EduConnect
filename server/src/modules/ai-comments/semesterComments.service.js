@@ -25,7 +25,6 @@ import { wakeWorker } from './worker.js';
 // sees (students / parents see finalized books only, business-rules §11).
 
 export const PART_MAX = 400;
-const JOBS_PER_DAY = 5;
 
 async function context(classIdParam, semesterIdParam, user) {
   const cls = await loadClass(pool, classIdParam);
@@ -170,11 +169,7 @@ export async function startGeneration(classIdParam, body, user) {
     : null;
   if (chosen && [...chosen].some((id) => !byEnrollment.has(id))) throw notFound('MSG_STUDENT_NOT_FOUND', 'Student not found.');
 
-  const { rows: today } = await pool.query(
-    `SELECT COUNT(*) AS n FROM ai_comment_jobs WHERE class_id = $1 AND semester_id = $2 AND created_at >= CURRENT_DATE`,
-    [ctx.cls.classId, ctx.semester.semesterId],
-  );
-  if (today[0].n >= JOBS_PER_DAY) throw badRequest('MSG_AI_RATE_LIMITED', 'Too many generations today.', { perDay: JOBS_PER_DAY });
+  // No daily limit on generations (lead, 19/12/2026); only one running job per class × semester (MSG_AI_JOB_RUNNING).
 
   const result = await withTransaction(async (client) => {
     const existing = await commentsOfClass(client, ctx.cls.classId, ctx.semester.semesterId);
@@ -321,8 +316,10 @@ export async function saveComment(classIdParam, enrollmentIdParam, body, user) {
 }
 
 /**
- * POST /grades/classes/:classId/semester-comments/publish { semesterId, enrollmentIds } – sends approved comments:
+ * POST /grades/classes/:classId/semester-comments/publish { semesterId, enrollmentIds } – sends comments not yet sent:
  * one personal notification (type GRADE) to the student and each linked parent (active accounts), like FE-12.
+ * Lead decision 19/12/2026: no separate approval step – the homeroom teacher sends a draft directly (sending it is the
+ * approval, so approved_by / approved_at are set at send time). APPROVED rows written before that are still sendable.
  */
 export async function publishComments(classIdParam, body, user, ip) {
   const ctx = await context(classIdParam, body?.semesterId, user);
@@ -332,7 +329,8 @@ export async function publishComments(classIdParam, body, user, ip) {
 
   const sent = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT c.comment_id AS "commentId", c.status, e.student_id AS "studentId", u.full_name AS "fullName"
+      `SELECT c.comment_id AS "commentId", c.status, c.content, c.generation_status AS "generationStatus",
+              e.student_id AS "studentId", u.full_name AS "fullName"
        FROM student_semester_comments c
        JOIN class_enrollments e ON e.enrollment_id = c.enrollment_id
        JOIN students s ON s.student_id = e.student_id JOIN users u ON u.user_id = s.user_id
@@ -342,7 +340,9 @@ export async function publishComments(classIdParam, body, user, ip) {
       [ids, ctx.semester.semesterId, ctx.cls.classId],
     );
     if (rows.length !== ids.length) throw notFound('MSG_STUDENT_NOT_FOUND', 'Student not found.');
-    if (rows.some((r) => r.status !== 'APPROVED')) throw badRequest('MSG_COMMENT_NOT_APPROVED', 'Only approved comments can be sent.');
+    // Sendable: written (content), not being generated, not already sent.
+    const sendable = (r) => ['DRAFT', 'APPROVED'].includes(r.status) && r.content && !['QUEUED', 'RUNNING'].includes(r.generationStatus);
+    if (!rows.every(sendable)) throw badRequest('MSG_COMMENT_NOT_APPROVED', 'Only written comments not yet sent can be sent.');
 
     for (const r of rows) {
       const { rows: recipients } = await client.query(
@@ -373,14 +373,15 @@ export async function publishComments(classIdParam, body, user, ip) {
       }
       await client.query(
         `UPDATE student_semester_comments
-         SET status = 'PUBLISHED', published_by = $2, published_at = NOW(), notification_id = $3, updated_at = NOW()
+         SET status = 'PUBLISHED', published_by = $2, published_at = NOW(), notification_id = $3, updated_at = NOW(),
+             approved_by = COALESCE(approved_by, $2), approved_at = COALESCE(approved_at, NOW())
          WHERE comment_id = $1`,
         [r.commentId, user.userId, notificationId],
       );
       await client.query(
         `INSERT INTO comment_histories (comment_kind, comment_id, action, old_status, new_status, changed_by)
-         VALUES ('SEMESTER', $1, 'PUBLISHED', 'APPROVED', 'PUBLISHED', $2)`,
-        [r.commentId, user.userId],
+         VALUES ('SEMESTER', $1, 'PUBLISHED', $2, 'PUBLISHED', $3)`,
+        [r.commentId, r.status, user.userId],
       );
     }
     return rows.length;

@@ -358,21 +358,16 @@ describe.skipIf(skipReason)('ai-comments (local test database, fake AI)', () => 
       expect(await semesterRow(B)).toMatchObject({ generation: null, status: 'PUBLISHED' });
     });
 
-    test('UTC022 4 generations already today -> the 5th starts (maximum)', async () => {
+    test('UTC022 4 generations already today -> the 5th starts', async () => {
       await booksReady();
       await jobsToday(4);
       expect((await generate(HOMEROOM)).total).toBe(await studyingCount());
     });
 
-    test('UTC023 5 generations already today -> 400 MSG_AI_RATE_LIMITED (details.perDay 5)', async () => {
+    test('UTC023 10 generations already today -> the 11th starts (no daily limit)', async () => {
       await booksReady();
-      await jobsToday(5);
-      await expect(generate(HOMEROOM)).rejects.toMatchObject({
-        status: 400,
-        code: 'MSG_AI_RATE_LIMITED',
-        message: 'Too many generations today.',
-        details: { perDay: 5 },
-      });
+      await jobsToday(10);
+      expect((await generate(HOMEROOM)).total).toBe(await studyingCount());
     });
 
     test('UTC024 every book finalized except Địa lí -> 400 MSG_BOOKS_NOT_FINALIZED (details.subjects ["Địa lí"])', async () => {
@@ -505,15 +500,16 @@ describe.skipIf(skipReason)('ai-comments (local test database, fake AI)', () => 
       expect(log.detail).toEqual({ semesterId: await semesterId(), count: 1 });
     });
 
-    test('UTC037 tientdhs000421 APPROVED and lydths000430 DRAFT -> 400 MSG_COMMENT_NOT_APPROVED, nothing sent', async () => {
-      await semesterComment(A, { status: 'APPROVED' });
-      await semesterComment(B);
-      await expect(publish(HOMEROOM, [A, B])).rejects.toMatchObject({
-        status: 400,
-        code: 'MSG_COMMENT_NOT_APPROVED',
-        message: 'Only approved comments can be sent.',
-      });
-      expect((await semesterRow()).status).toBe('APPROVED');
+    test('UTC037 tientdhs000421 DRAFT sent directly -> PUBLISHED, approved by vuhtgv000015, history DRAFT -> PUBLISHED', async () => {
+      await semesterComment(A);
+      expect(await publish(HOMEROOM, [A])).toEqual({ published: 1 });
+      const row = await semesterRow();
+      expect(row.status).toBe('PUBLISHED');
+      expect(row.approvedBy).toBe(Number(await userId(HOMEROOM)));
+      const { rows } = await pool.query(
+        `SELECT old_status AS "oldStatus" FROM comment_histories WHERE comment_kind = 'SEMESTER' AND action = 'PUBLISHED'`,
+      );
+      expect(rows).toEqual([{ oldStatus: 'DRAFT' }]);
     });
 
     test('UTC038 lydths000430 has no semester comment -> 404 MSG_STUDENT_NOT_FOUND', async () => {

@@ -28,6 +28,22 @@ groups; FE-06 moved back from It3). FE-05 and FE-08 are built separately; code t
 reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
+- **Semester comments sent without a separate approval step (19/12/2026, lead decision, on `develop`):** SCR-94
+  has no "Đã duyệt" tab and no "Duyệt" / "Lưu và duyệt" buttons; the homeroom teacher ticks drafts (one by one, or
+  "Chọn tất cả … nhận xét chưa gửi" for the list on screen) and sends them; the client sends in batches of 60.
+  `publishComments` accepts written comments not yet sent (`DRAFT`, and `APPROVED` rows written earlier) that are not
+  being generated, and sets `approved_by` / `approved_at` at send time; the history row keeps the real old status. The
+  save API still accepts `approve` (not used by the screen). No schema change (`APPROVED` stays in the CHECK).
+  business-rules §11, UC-144 (use-cases.md) and SCR-94 (screens.md) reworded. Test UTC037 changed (was "APPROVED +
+  DRAFT -> MSG_COMMENT_NOT_APPROVED", now "DRAFT sent directly"): **Report 5.1 row UTC037 of FE-11 must be updated
+  (Linh / Khanh)**; R3/R4 text about "approve" for UC-144 / SCR-94 owed by the FE-11 owners. Each student without a
+  comment (or whose generation failed) has a "Soạn bằng AI" button (same API with one `enrollmentIds`). The limit of 5
+  generations per class × semester per day is removed (server check, rule §11; test UTC023 now "11th generation
+  starts", **Report 5.1 rows UTC022 / UTC023 of FE-11 to update**); the 60 subject-comment suggestions per teacher per
+  hour (UC-143) stay. Also the left menu groups collapse
+  (`AppLayout.jsx`, `styles.css`): all collapsed except the group of the page opened (direct URL, or the landing page
+  after sign-in), not remembered across reloads. Checked: ai-comments Vitest 67/67, HTTP save → publish draft → re-send
+  refused on the local DB, client build; not yet clicked through in a browser.
 - **Live refresh on every screen (17/12/2026, lead, commit `d0de896` on `develop`):** after a successful write
   (POST/PUT/PATCH/DELETE, status < 400) the new middleware `server/src/middlewares/liveChanges.js` (mounted in
   `routes.js`) sends Socket.io `live:changed { topic }` to every signed-in user, topic = first path segment under

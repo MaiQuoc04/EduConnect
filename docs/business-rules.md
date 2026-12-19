@@ -1031,12 +1031,14 @@ Boundaries that are easy to get wrong:
      the School Manager; not shown to students or parents.
   2. **Semester comment (UC-144, SCR-94 “Nhận xét học kỳ”):** one comment per student (enrollment) × semester
      (`student_semester_comments`) in three parts – strengths, points to improve, advice – each at most 400
-     characters, at least one filled. Only the **current homeroom teacher** of the class writes, generates, approves
-     and sends (`MSG_NOT_HOMEROOM`); the School Manager reads every class. Generating needs **every grade book of the
+     characters, at least one filled. Only the **current homeroom teacher** of the class writes, generates and sends
+     (`MSG_NOT_HOMEROOM`); the School Manager reads every class. Generating needs **every grade book of the
      semester finalized** (`MSG_BOOKS_NOT_FINALIZED`), so the comment states the results the family sees. It runs in
-     the background for the class (`ai_comment_jobs`, one running job per class × semester – `MSG_AI_JOB_RUNNING`, at
-     most 5 generations per class × semester per day; progress over Socket.io). Statuses `DRAFT` → `APPROVED` →
-     `PUBLISHED`; only approved comments are sent (`MSG_COMMENT_NOT_APPROVED`, up to 60 at once); sending gives the
+     the background for the class (`ai_comment_jobs`, one running job per class × semester – `MSG_AI_JOB_RUNNING`, no
+     limit on how many times a day (lead, 19/12/2026); progress over Socket.io). Statuses `DRAFT` → `PUBLISHED`: there is
+     no separate approval step – the teacher ticks drafts (one by one or all) and sends them, and sending records the
+     teacher as approver (lead, 19/12/2026); only written comments not yet sent and not being generated are sent
+     (`MSG_COMMENT_NOT_APPROVED`, up to 60 per request; `APPROVED` rows written earlier are sent like drafts); sending gives the
      student and each linked parent with an active account one personal notification (type `GRADE`) and is logged
      (`SEMESTER_COMMENTS_PUBLISH`, §13). Editing a sent comment takes it back to draft and the family stops seeing
      it until it is sent again (ASSUMPTION, 08/12/2026). A comment whose data changed after it was written is flagged

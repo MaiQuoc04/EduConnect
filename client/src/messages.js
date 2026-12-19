@@ -488,7 +488,7 @@ const ERROR_MESSAGES = {
   MSG_COMMENT_TOO_LONG: 'Nhận xét quá dài.',
   MSG_COMMENT_EMPTY: 'Nhận xét đang để trống.',
   MSG_COMMENT_CHANGED: 'Nhận xét vừa được thay đổi ở nơi khác. Trang đã tải lại, vui lòng kiểm tra rồi lưu lại.',
-  MSG_COMMENT_NOT_APPROVED: 'Chỉ gửi được nhận xét đã duyệt.',
+  MSG_COMMENT_NOT_APPROVED: 'Chỉ gửi được nhận xét đã soạn xong và chưa gửi.',
   MSG_NOT_HOMEROOM: 'Chỉ giáo viên chủ nhiệm của lớp mới làm được thao tác này.',
   MSG_GRADES_NO_CHANGE: 'Không có điểm nào thay đổi.',
   MSG_GRADES_TOO_MANY: 'Quá nhiều thay đổi trong một lần lưu.',

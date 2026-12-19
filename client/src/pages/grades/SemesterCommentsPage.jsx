@@ -21,8 +21,10 @@ import './grades.css';
 import { LIVE, useLiveReload } from '../../hooks/useLiveVersion.js';
 
 // SCR-94 "Nhận xét học kỳ" – UC-144 (AI-assisted comments, merged 08/12/2026, level 2): the homeroom
-// teacher generates a draft comment for every student (AI, or the built-in template), edits, approves and sends them
-// to the students and parents. The School Manager reads. Generation needs every grade book of the semester finalized.
+// teacher generates a draft comment for every student (AI, or the built-in template), edits and sends them to the
+// students and parents. The School Manager reads. Generation needs every grade book of the semester finalized.
+// Lead decision 19/12/2026: no "Duyệt" step or "Đã duyệt" tab – drafts are ticked (one by one or all) and sent directly.
+// APPROVED rows written before that are shown and sent as drafts.
 
 const PARTS = [
   ['strengths', 'Điểm nổi bật'],
@@ -31,7 +33,7 @@ const PARTS = [
 ];
 const STATUS = {
   DRAFT: { label: 'Bản nháp', tone: 'amber' },
-  APPROVED: { label: 'Đã duyệt', tone: 'ink' },
+  APPROVED: { label: 'Bản nháp', tone: 'amber' }, // written before 19/12/2026: treated as a draft
   PUBLISHED: { label: 'Đã gửi', tone: 'green' },
 };
 const SOURCE = { AI: 'Gợi ý từ AI', TEMPLATE: 'Theo mẫu', MANUAL: 'Tự viết' };
@@ -39,7 +41,6 @@ const FILTERS = [
   ['ALL', 'Tất cả'],
   ['NONE', 'Chưa có'],
   ['DRAFT', 'Bản nháp'],
-  ['APPROVED', 'Đã duyệt'],
   ['PUBLISHED', 'Đã gửi'],
   ['STALE', 'Dữ liệu đã đổi'],
 ];
@@ -50,8 +51,16 @@ function matches(item, filter) {
   if (filter === 'ALL') return true;
   if (filter === 'NONE') return !c?.content;
   if (filter === 'STALE') return Boolean(c?.stale);
+  if (filter === 'DRAFT') return isSendable(item);
   return c?.content && c.status === filter;
 }
+
+// A written comment not yet sent, and not being generated: it can be ticked and sent.
+function isSendable(item) {
+  const c = item.comment;
+  return Boolean(c?.content) && ['DRAFT', 'APPROVED'].includes(c.status) && !['QUEUED', 'RUNNING'].includes(c.generationStatus);
+}
+const SEND_BATCH = 60; // the server sends at most 60 comments per request
 
 export default function SemesterCommentsPage() {
   const toast = useToast();
@@ -109,7 +118,7 @@ export default function SemesterCommentsPage() {
       .then((data) => {
         setState({ loading: false, data, error: '' });
         setJob(data.job);
-        setSelected((sel) => sel.filter((id) => data.items.some((i) => i.enrollmentId === id && i.comment?.status === 'APPROVED')));
+        setSelected((sel) => sel.filter((id) => data.items.some((i) => i.enrollmentId === id && isSendable(i))));
       })
       .catch((err) => setState({ loading: false, data: null, error: errorText(err) }));
   }, [classId, semesterId]);
@@ -153,7 +162,10 @@ export default function SemesterCommentsPage() {
     () => Object.fromEntries(FILTERS.map(([key]) => [key, (data?.items ?? []).filter((i) => matches(i, key)).length])),
     [data],
   );
-  const approved = (data?.items ?? []).filter((i) => i.comment?.status === 'APPROVED').map((i) => i.enrollmentId);
+  // "Chọn tất cả" ticks the sendable comments of the list on screen (the "Bản nháp" tab: every draft).
+  const sendable = items.filter(isSendable).map((i) => i.enrollmentId);
+  const allTicked = sendable.length > 0 && sendable.every((id) => selected.includes(id));
+  const staleSelected = (data?.items ?? []).filter((i) => selected.includes(i.enrollmentId) && i.comment?.stale).length;
   const generating = Boolean(job);
   const missing = (data?.items ?? []).filter((i) => i.hasData && (!i.comment || i.comment.generationStatus === 'FAILED')).length;
 
@@ -174,18 +186,17 @@ export default function SemesterCommentsPage() {
     }
   }
 
-  async function save(item, approve) {
+  async function save(item) {
     setBusy(true);
     try {
       const content = editing?.enrollmentId === item.enrollmentId ? editing.content : item.comment.content;
       await saveSemesterComment(classId, item.enrollmentId, {
         semesterId: Number(semesterId),
         content,
-        approve,
         updatedAt: item.comment?.updatedAt ?? null,
       });
       setEditing(null);
-      toast(approve ? 'Đã duyệt nhận xét.' : 'Đã lưu nhận xét.');
+      toast('Đã lưu nhận xét. Đánh dấu chọn nhận xét để gửi cho học sinh và phụ huynh.');
       load();
     } catch (err) {
       toast(errorText(err), { type: 'error' });
@@ -198,13 +209,19 @@ export default function SemesterCommentsPage() {
   async function send() {
     setBusy(true);
     try {
-      const r = await publishSemesterComments(classId, Number(semesterId), selected);
-      toast(`Đã gửi nhận xét của ${r.published} học sinh cho học sinh và phụ huynh.`);
+      let published = 0;
+      for (let i = 0; i < selected.length; i += SEND_BATCH) {
+        const r = await publishSemesterComments(classId, Number(semesterId), selected.slice(i, i + SEND_BATCH));
+        published += r.published;
+      }
+      toast(`Đã gửi nhận xét của ${published} học sinh cho học sinh và phụ huynh.`);
       setConfirmSend(false);
       setSelected([]);
       load();
     } catch (err) {
       toast(errorText(err), { type: 'error' });
+      setConfirmSend(false);
+      load();
     } finally {
       setBusy(false);
     }
@@ -222,7 +239,7 @@ export default function SemesterCommentsPage() {
           <h1 className="headline-lg">Nhận xét học kỳ</h1>
           <p>
             Nhận xét của giáo viên chủ nhiệm cho từng học sinh: ưu điểm, điều cần cố gắng và lời khuyên cho gia đình. Bản nháp
-            được soạn sẵn từ kết quả học tập và chuyên cần; giáo viên đọc, sửa, duyệt rồi mới gửi.
+            được soạn sẵn từ kết quả học tập và chuyên cần; giáo viên đọc, sửa rồi chọn những nhận xét muốn gửi.
           </p>
         </div>
       </div>
@@ -305,15 +322,25 @@ export default function SemesterCommentsPage() {
             ))}
           </div>
 
-          {data.canEdit && approved.length > 0 && (
+          {data.canEdit && (sendable.length > 0 || selected.length > 0) && (
             <div className="semc-bulk">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setSelected(selected.length === approved.length ? [] : approved)}
-              >
-                {selected.length === approved.length ? 'Bỏ chọn' : `Chọn ${approved.length} nhận xét đã duyệt`}
-              </button>
+              {sendable.length > 0 && (
+                <label className="semc-check-all">
+                  <input
+                    type="checkbox"
+                    checked={allTicked}
+                    onChange={() =>
+                      setSelected((s) => (allTicked ? s.filter((id) => !sendable.includes(id)) : [...new Set([...s, ...sendable])]))
+                    }
+                  />
+                  Chọn tất cả {sendable.length} nhận xét chưa gửi
+                </label>
+              )}
+              {selected.length > 0 && !allTicked && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelected([])} disabled={busy}>
+                  Bỏ chọn
+                </button>
+              )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirmSend(true)} disabled={!selected.length || busy}>
                 <Icon name="send" size="sm" /> Gửi ({selected.length})
               </button>
@@ -328,7 +355,7 @@ export default function SemesterCommentsPage() {
               return (
                 <article key={item.enrollmentId} className="card semc-item">
                   <div className="semc-item-head">
-                    {data.canEdit && c?.status === 'APPROVED' && (
+                    {data.canEdit && isSendable(item) && (
                       <input
                         type="checkbox"
                         aria-label={`Chọn ${item.fullName}`}
@@ -368,16 +395,25 @@ export default function SemesterCommentsPage() {
                                 <Icon name="refresh" size="sm" /> Soạn lại
                               </button>
                             )}
-                            {c.status === 'DRAFT' && (
-                              <button type="button" className="btn btn-primary btn-sm" onClick={() => save(item, true)} disabled={busy}>
-                                <Icon name="check" size="sm" /> Duyệt
-                              </button>
-                            )}
                           </>
                         ) : (
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY } })}>
-                            <Icon name="edit" size="sm" /> Tự viết
-                          </button>
+                          <>
+                            {/* 19/12/2026 (lead): generate for this one student, not only "all students without a comment". */}
+                            {item.hasData && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => generate([item.enrollmentId])}
+                                disabled={!data.ready || generating || busy}
+                                title={data.ready ? 'Soạn nhận xét cho riêng học sinh này' : 'Cần chốt điểm mọi môn trước khi soạn'}
+                              >
+                                <Icon name="auto_awesome" size="sm" /> Soạn bằng AI
+                              </button>
+                            )}
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY } })}>
+                              <Icon name="edit" size="sm" /> Tự viết
+                            </button>
+                          </>
                         )}
                       </div>
                     )}
@@ -402,18 +438,15 @@ export default function SemesterCommentsPage() {
                         </label>
                       ))}
                       {c?.status === 'PUBLISHED' && (
-                        <p className="caption muted">Nhận xét này đã gửi. Lưu thay đổi sẽ đưa về bản nháp; cần duyệt và gửi lại.</p>
+                        <p className="caption muted">Nhận xét này đã gửi. Lưu thay đổi sẽ đưa về bản nháp; cần chọn và gửi lại.</p>
                       )}
                       <div className="semc-item-head">
                         <div className="actions">
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(null)} disabled={busy}>
                             Huỷ
                           </button>
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => save(item, false)} disabled={busy || tooLong}>
-                            Lưu nháp
-                          </button>
-                          <button type="button" className="btn btn-primary btn-sm" onClick={() => save(item, true)} disabled={busy || tooLong}>
-                            Lưu và duyệt
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => save(item)} disabled={busy || tooLong}>
+                            Lưu
                           </button>
                         </div>
                       </div>
@@ -457,6 +490,11 @@ export default function SemesterCommentsPage() {
             Gửi nhận xét học kỳ của {selected.length} học sinh. Học sinh và phụ huynh sẽ nhận được thông báo và xem nhận xét trong
             Kết quả học tập.
           </p>
+          {staleSelected > 0 && (
+            <p className="caption muted">
+              Có {staleSelected} nhận xét được soạn trước khi điểm hoặc chuyên cần thay đổi. Bạn nên xem lại trước khi gửi.
+            </p>
+          )}
         </Dialog>
       )}
     </div>
