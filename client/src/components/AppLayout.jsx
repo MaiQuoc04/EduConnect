@@ -19,6 +19,9 @@ export default function AppLayout() {
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const sections = navFor(activeRole);
+  // A menu path that is the parent of another menu path (/notifications vs /notifications/sent, /attendance vs
+  // /attendance/stats) is highlighted only on its own page, so two items are never lit at once.
+  const allPaths = sections.flatMap((s) => s.items.map((i) => i.to));
   // FE-06 (20/11/2026): unread chat messages on "Trò chuyện", for the roles that have it in the menu.
   const chatUnread = useChatUnreadTotal(sections.some((s) => s.items.some((i) => i.to === '/chat')));
   // FE-08 moderation (25/11/2026): reports waiting on "Quy chuẩn cộng đồng" (messages, and since 27/11/2026 comments of
@@ -99,6 +102,7 @@ export default function AppLayout() {
                       <NavLink
                         key={`${item.to}-${item.label}`}
                         to={item.to}
+                        end={allPaths.some((to) => to.startsWith(`${item.to}/`))}
                         className="nav-item"
                         aria-label={badge ? `${item.label}, ${badge} ${BADGE_TEXT[item.to] ?? 'tin nhắn chưa đọc'}` : undefined}
                       >
