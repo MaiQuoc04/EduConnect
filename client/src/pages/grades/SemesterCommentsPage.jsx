@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   generateSemesterComments,
   getCommentJob,
@@ -346,6 +346,16 @@ export default function SemesterCommentsPage() {
                     {c?.stale && <span className="gtag red" title="Điểm hoặc chuyên cần đã thay đổi sau khi soạn">Dữ liệu đã đổi</span>}
                     {pending && <span className="gtag ink">Đang soạn…</span>}
                     {c?.generationStatus === 'FAILED' && <span className="gtag red">Chưa soạn được</span>}
+                    {/* Same tab; hidden while a comment is being written, which leaving the page would lose. */}
+                    {!editing && (
+                      <Link
+                        className="caption"
+                        to={`/grades/students/${item.studentId}?schoolYearId=${yearId}`}
+                        title="Xem điểm và nhận xét các môn của học sinh"
+                      >
+                        Xem kết quả
+                      </Link>
+                    )}
                     {data.canEdit && !isEditing && !pending && (
                       <div className="actions">
                         {c?.content ? (

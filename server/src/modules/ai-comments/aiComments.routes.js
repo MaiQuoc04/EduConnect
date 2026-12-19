@@ -24,6 +24,11 @@ router.put('/books/:classId/:subjectId/comments', TEACHER, async (req, res) => {
   res.json(await subject.saveSubjectComments(bookParams(req), req.body, req.user));
 });
 
+// Every subject comment of one student, read only: SCR-47 opened by a teacher of the class or the School Manager.
+router.get('/students/:studentId/subject-comments', STAFF, async (req, res) => {
+  res.json(await subject.studentSubjectComments(req.params.studentId, req.query, req.user));
+});
+
 // Level 2 – homeroom teacher, SCR-47 Academic Results › Nhận xét học kỳ
 router.get('/semester-comments/classes', STAFF, async (req, res) => {
   res.json(await semester.commentClasses(req.query, req.user));
