@@ -28,7 +28,27 @@ groups; FE-06 moved back from It3). FE-05 and FE-08 are built separately; code t
 reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
-- **One sample data set only: seed-full (15/12/2026, lead; not committed yet):** the small seed is deleted
+- **Live refresh on every screen (17/12/2026, lead, commit `d0de896` on `develop`):** after a successful write
+  (POST/PUT/PATCH/DELETE, status < 400) the new middleware `server/src/middlewares/liveChanges.js` (mounted in
+  `routes.js`) sends Socket.io `live:changed { topic }` to every signed-in user, topic = first path segment under
+  `/api/v1` (`students`, `grades`, `timetable`…); auth, account, notifications, uploads, conversations, posts and
+  school posts are skipped (they already have their own events), and so are read-only POSTs (`/preview`, `/check`,
+  `/export`…). The tab that made the change is left out (header `X-Socket-Id`, set in `api/client.js` from
+  `SocketContext`). The AI comment worker sends `grades` when a job is done. Client: `hooks/useLiveVersion.js`
+  (`useLiveVersion(topics, { paused })` returns a counter added to effect deps; `useLiveReload`; topic groups `LIVE.*`),
+  wired into about 60 pages; paused while a form has unsaved edits, so nobody's typing is overwritten. No schema, API or
+  business-rule change. Checked: 12/12 cases with a test server and 2 sockets, client build, server Vitest; not yet
+  clicked through in a browser.
+- **Student date of birth at least 15, dates as dd/mm/yyyy (16/12/2026, lead, commit `9a54bd3` on `develop`):**
+  a student's DOB must be at least 15 years before today, with no upper age (was 10–30); checked in SQL
+  (`CURRENT_DATE - make_interval(years => 15)`) in UC-95 create, account edit, UC-96 import (`checkStudentDobs` in
+  `admin/accounts.service.js`) and UC-09; business-rules §4 updated. Every date field in the client now uses the new
+  `components/DateInput.jsx` (`DateInput` / `DateTimeInput`): typed and shown as dd/mm/yyyy, picker button, value
+  still `YYYY-MM-DD` to the API. Note: 64 of 630 students on the shared DB are under 15 (one born 2030) – data not
+  changed; editing such an account now asks for a valid DOB.
+
+- **One sample data set only: seed-full (15/12/2026, lead; branch `chore/seed-full-only` `2cef5bd`, merged into
+  `develop` 19/12/2026, merge commit `06c248f`):** the small seed is deleted
   (`database/educonnect_seed_small_v0.3.sql`, `server/scripts/generate-seed-small.js`, `npm run seed:generate:small`, the
   fixtures and the 55432 / `--bare` modes of `dev-local-db.js`, `server/src/testing/localDb.js`). `node
   scripts/dev-local-db.js` (port 55433) always loads the full data and no longer needs the small seed as a first step;
@@ -37,9 +57,13 @@ reactions, attachments) is merged into one place after both are on `develop`.
   64 tables and row counts as the former `--full`; 879/879 Vitest pass (run on a copy of the repo in an ASCII path), the 2
   old `node:test` files pass. No schema, API or business-rule change. `sample_auto_schedule.sql`,
   `sample_grade_11_12.sql` and `sample_fe07_activities.sql` (Dung) were written for the small seed and are marked
-  OBSOLETE. Owed: Reports 5.2 (15 security cases) and 5.4 still name old accounts.
+  OBSOLETE. Owed: Reports 5.2 (15 security cases) and 5.4 still name old accounts. Merge conflict (only
+  `dev-local-db.js`): kept the branch's one-mode start (unknown options refused) plus Anh's `DEV_DB_PORT` override from
+  develop, so the port is `DEV_DB_PORT` or 55433. After the merge: Vitest 336 pass / 555 skipped without the local DB,
+  the 2 old `node:test` files 25/25.
 
-- **Subject comments shown on SCR-47 (19/12/2026, Khanh, branch `feature/fe-05-group-feed`, not merged):**
+- **Subject comments shown on SCR-47 (19/12/2026, Khanh, `ea52198` + `43bf289` on `feature/fe-05-group-feed`, merged
+  into `develop` 19/12/2026, merge commit `059ef23`):**
   a student's results page opened by a teacher of the class or the School Manager now lists the saved subject comments
   (UC-143) of every subject, read only (`GET /grades/students/:studentId/subject-comments`); students and parents are
   refused. SCR-94 has a link “Xem kết quả” to that page. No schema or business-rule change (§11 already lets them
@@ -162,12 +186,14 @@ reactions, attachments) is merged into one place after both are on `develop`.
   → email the family? → student and parents → absent or late? → notice → family gave a reason? → homeroom marks
   excused); join → automatic draft comments → draft OK? → approve and send → family reads), **W4 Life in the class
   groups** (`W4 Life in the class groups EN` / `W4 Hoat dong trong nhom lop VI`, **redrawn 14/12/2026 after the same
-  review**, waiting for the lead's OK; 4 lanes School Manager | Subject Teacher | Student / Parent | Homeroom Teacher,
-  one fork after "join the class groups": chat: group or team / one person → share a class?; post: approval on? →
+  review**, waiting for the lead's OK; 4 lanes School Manager | Teacher | Student / Parent | Homeroom Teacher (lane
+  "Subject Teacher" renamed "Teacher" and given its own start + "join the class groups" into the same fork – lead,
+  17/12/2026, files `…_17-12.drawio/.png` in `docs/final/`, posting stays in the Student / Parent lane), one fork after
+  "join the class groups": chat: group or team / one person → share a class?; post: approval on? →
   homeroom reviews → approve? → members notified, comment; extracurricular: homeroom posts an activity → notice →
-  student or parent? → student views it / parent: deadline reminder if not registered → register the child? → still
-  open? → register → cancel the registration? (before the deadline) → homeroom cancels the activity → registered
-  parents get a cancel notice, or exports the sign-up list; class event: subject teacher creates → notice + reminder a
+  student or parent? → student views it / parent: deadline reminder if not registered → register (the
+  "register the child?" and "still open?" decisions dropped – lead, 17/12/2026) → cancel the registration? (before
+  the deadline) → homeroom cancels the activity → registered parents get a cancel notice, or exports the sign-up list; class event: teacher creates → notice + reminder a
   day before → everyone read? → see who has not read (UC-68, no reminder button); end: School Manager promotes at year
   end → year over, the old class groups turn read only (students and parents stay in them and can still read; code kept,
   `business-rules.md` §4 split into transfer = leaves / promotion = stays – lead, 14/12/2026). No transfer in W4 (lead, 14/12/2026; it is in W1).
