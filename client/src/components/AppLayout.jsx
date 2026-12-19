@@ -32,6 +32,20 @@ export default function AppLayout() {
 
   useEffect(() => setNavOpen(false), [location.pathname]);
 
+  // Collapsible menu groups (lead, 19/12/2026): every group starts collapsed except the group of the page being opened
+  // (a URL typed in, or the landing page after sign-in, e.g. "Trường" for the school feed). Going to a page of another
+  // group opens that group; groups opened or closed by hand stay so until the page is reloaded or the role changes.
+  const currentLabel = sections.find((s) => s.items.some((i) => isCurrentPath(location.pathname, i.to)))?.label;
+  const [openState, setOpenState] = useState(() => (currentLabel ? { [currentLabel]: true } : {}));
+  useEffect(() => setOpenState(currentLabel ? { [currentLabel]: true } : {}), [activeRole]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (currentLabel) setOpenState((prev) => (prev[currentLabel] ? prev : { ...prev, [currentLabel]: true }));
+  }, [currentLabel]);
+  const isOpen = (section) => Boolean(openState[section.label]);
+  function toggleSection(section) {
+    setOpenState((prev) => ({ ...prev, [section.label]: !prev[section.label] }));
+  }
+
   // UC-03 Sign Out
   function handleSignOut() {
     signOut();
@@ -56,30 +70,52 @@ export default function AppLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {sections.map((section) => (
-            <div className="nav-section" key={section.label}>
-              <div className="label-upper">{section.label}</div>
-              {section.items.map((item) => {
-                const badge = BADGES[item.to] ?? 0;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className="nav-item"
-                    aria-label={badge ? `${item.label}, ${badge} ${BADGE_TEXT[item.to] ?? 'tin nhắn chưa đọc'}` : undefined}
-                  >
-                    <Icon name={item.icon} />
-                    {item.label}
-                    {badge > 0 && (
-                      <span className={`nav-badge${HIGHLIGHT[item.to] ? ' is-urgent' : ''}`} aria-hidden="true">
-                        {unreadLabel(badge)}
-                      </span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </div>
-          ))}
+          {sections.map((section) => {
+            const open = isOpen(section);
+            const sectionBadge = section.items.reduce((sum, i) => sum + (BADGES[i.to] ?? 0), 0);
+            const sectionUrgent = section.items.some((i) => HIGHLIGHT[i.to] && (BADGES[i.to] ?? 0) > 0);
+            const panelId = `nav-section-${section.label}`;
+            return (
+              <div className={`nav-section${open ? ' is-open' : ''}`} key={section.label}>
+                <button
+                  type="button"
+                  className="nav-section-toggle"
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => toggleSection(section)}
+                >
+                  <span className="label-upper">{section.label}</span>
+                  {!open && sectionBadge > 0 && (
+                    <span className={`nav-badge${sectionUrgent ? ' is-urgent' : ''}`} aria-hidden="true">
+                      {unreadLabel(sectionBadge)}
+                    </span>
+                  )}
+                  <Icon name="expand_more" size="sm" className="nav-chevron" />
+                </button>
+                <div className="nav-section-items" id={panelId} hidden={!open}>
+                  {section.items.map((item) => {
+                    const badge = BADGES[item.to] ?? 0;
+                    return (
+                      <NavLink
+                        key={`${item.to}-${item.label}`}
+                        to={item.to}
+                        className="nav-item"
+                        aria-label={badge ? `${item.label}, ${badge} ${BADGE_TEXT[item.to] ?? 'tin nhắn chưa đọc'}` : undefined}
+                      >
+                        <Icon name={item.icon} />
+                        <span className="nav-label">{item.label}</span>
+                        {badge > 0 && (
+                          <span className={`nav-badge${HIGHLIGHT[item.to] ? ' is-urgent' : ''}`} aria-hidden="true">
+                            {unreadLabel(badge)}
+                          </span>
+                        )}
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
@@ -141,4 +177,8 @@ export default function AppLayout() {
       </div>
     </div>
   );
+}
+
+function isCurrentPath(pathname, to) {
+  return pathname === to || pathname.startsWith(`${to}/`);
 }
