@@ -1,16 +1,15 @@
 // Shared helper of the Vitest tests that need a database (docs/testing-guide.md, section 7).
 //
-// These tests only ever use the throw-away local PostgreSQL of `scripts/dev-local-db.js --full` (port 55433): the FULL
+// These tests only ever use the throw-away local PostgreSQL of `scripts/dev-local-db.js` (port 55433): the FULL
 // sample data of scripts/seed-full, the same accounts, classes and timetable as the shared database. Test data is
 // chosen from it (docs/testing-guide.md, section 7). The settings below OVERWRITE
 // whatever is in the environment, and are set before config/env.js loads .env (dotenv never overrides a variable that
 // is already set), so a test can never reach the shared Supabase database.
 //
-// Run: 1) node scripts/dev-local-db.js --full   (keep it running, from server/; about 1 minute to load)
+// Run: 1) node scripts/dev-local-db.js   (keep it running, from server/; about 1 minute to load)
 //      2) npm run test:unit                      (without step 1 the database suites are skipped)
 //
 // Import this file first (after 'vitest'), then load the code under test with `await import('@src/...')`.
-// The node:test twin of this file is src/testing/localDb.js (old tests only).
 import { afterAll, afterEach, beforeEach } from 'vitest';
 
 Object.assign(process.env, {
@@ -27,13 +26,13 @@ process.env.JWT_SECRET ||= 'unit-test-only';
 
 const { pool } = await import('@src/config/db.js');
 
-// The full data has the seed-full System Admin sa.huynq; the small seed (port 55432) does not.
+// sa.huynq = the System Admin of seed-full: without it the database on this port is not the full sample data.
 async function notReady() {
   try {
     const { rows } = await pool.query("SELECT 1 FROM users WHERE username = 'sa.huynq'");
-    return rows.length ? false : 'the local database on 55433 does not hold the full sample data (node scripts/dev-local-db.js --full)';
+    return rows.length ? false : 'the local database on 55433 does not hold the full sample data (node scripts/dev-local-db.js)';
   } catch {
-    return 'local test database is not running (node scripts/dev-local-db.js --full)';
+    return 'local test database is not running (node scripts/dev-local-db.js)';
   }
 }
 

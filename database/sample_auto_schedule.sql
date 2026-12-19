@@ -1,3 +1,5 @@
+-- OBSOLETE (15/12/2026): written for the old small seed, which was deleted. Do not run it on the full sample data
+-- (server/scripts/seed-full), which already has these classes, teachers and activities.
 -- Sample data for the automatic scheduling demo (Dung, 17/11/2026): grade 10 of 2026-2027 gets 5 more classes
 -- (10A2, 10A3 Khối A; 10B1 Khối B; 10C1 Khối C; 10D1 Khối D) and 12 more teachers, enough to assign and schedule the
 -- 6 classes of grade 10 (with 10A1 of the small seed). No teaching assignment and no timetable: the "Xếp tự động"

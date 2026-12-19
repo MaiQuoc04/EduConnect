@@ -28,6 +28,16 @@ groups; FE-06 moved back from It3). FE-05 and FE-08 are built separately; code t
 reactions, attachments) is merged into one place after both are on `develop`.
 
 ## Current status (read first; update after every merge, schema patch or new decision)
+- **One sample data set only: seed-full (15/12/2026, lead; not committed yet):** the small seed is deleted
+  (`database/educonnect_seed_small_v0.3.sql`, `server/scripts/generate-seed-small.js`, `npm run seed:generate:small`, the
+  fixtures and the 55432 / `--bare` modes of `dev-local-db.js`, `server/src/testing/localDb.js`). `node
+  scripts/dev-local-db.js` (port 55433) always loads the full data and no longer needs the small seed as a first step;
+  `--full` is accepted and changes nothing. Accounts such as `lannt`, `baopg`, `huynq` no longer exist anywhere: older
+  entries below and older reports that name them are history (old name → real account: testing-guide 11.2). Checked: same
+  64 tables and row counts as the former `--full`; 879/879 Vitest pass (run on a copy of the repo in an ASCII path), the 2
+  old `node:test` files pass. No schema, API or business-rule change. `sample_auto_schedule.sql`,
+  `sample_grade_11_12.sql` and `sample_fe07_activities.sql` (Dung) were written for the small seed and are marked
+  OBSOLETE. Owed: Reports 5.2 (15 security cases) and 5.4 still name old accounts.
 
 - **Subject comments shown on SCR-47 (19/12/2026, Khanh, branch `feature/fe-05-group-feed`, not merged):**
   a student's results page opened by a teacher of the class or the School Manager now lists the saved subject comments
@@ -161,16 +171,21 @@ reactions, attachments) is merged into one place after both are on `develop`.
   day before → everyone read? → see who has not read (UC-68, no reminder button); end: School Manager promotes at year
   end → year over, the old class groups turn read only (students and parents stay in them and can still read; code kept,
   `business-rules.md` §4 split into transfer = leaves / promotion = stays – lead, 14/12/2026). No transfer in W4 (lead, 14/12/2026; it is in W1).
-  **Owed:** R5.3 cases SYS-W4-014/015 (transfer) move to W1, W4 needs a year-end promotion case. Generators of W1–W4
+  R5.3 follows these diagrams since v2.2 (below). Generators of W1–W4
   and the old versions are local only, in `docs/final/drafts/`). Earlier drafts (Claude
   Desktop handoff `docs/EduConnect workflow handoff.md`, `wf.py`, the old `W1/W2/W3 … VI.png`) are superseded.
+- **R5.3 System Test v2.2 (15/12/2026, lead with Claude):** rewritten after the final W1–W4 diagrams: 28 scenarios, 85
+  cases (W1 29, W2 20, W3 20, W4 16). Added W1-026..029, W2-018..021, W3-018..020, W4-016..018; removed W2-012; W4-014/015
+  (transfer) are now W1-027/028; IDs are never reused. The 30 new / changed cases run through the API on a throw-away full-data
+  DB on 15/12: all passed, no product defect; the other 55 keep their 13/12 results. Local files (not in git):
+  `docs/final/drafts/Report 5.3_System Test_FRs_15-12.xlsx`, notes `R5.3_run_15-12.md`. Owed: the lead uploads it over the
+  Drive copy (v2.0); Rounds 2 and 3 on the screens (W1 Khanh, W2 Dung, W3 Anh, W4 Linh); Report 5.0 still says 19 scenarios /
+  74 cases.
 - **R5.3 System Test v2.0 run through the API (13/12/2026, lead with Claude):** the 74 workflow cases (W1 25, W2 17,
   W3 17, W4 15) run on `develop` 7501f92 against a throw-away full-data DB, checked on the API answers and the
   database: 74/74 passed, no product defect. Results and notes (local, not in git): `docs/final/drafts/R5.3_run_13-12.md`
-  / `.csv`; the Drive sheet is still Pending (read only for the connector) – copy them over. Owed on the case texts:
-  W1-022 step 2 cites the removed UC-125 (drop it); W2-012 says "Bài đăng" (types are "Thông báo" / "Tin tức");
-  W4-001 "on top of the list" (class groups keep a fixed order, only 1-1 chats sort by activity); W3-001 / W3-010 need
-  a lesson on the test day / the day before (setup). Screen texts and layout still to be looked at on the screens.
+  / `.csv`; the Drive sheet is still Pending (read only for the connector) – copy them over. Case text findings corrected in v2.2.
+  Screen texts and layout still to be looked at on the screens.
 
 - **Vitest data = shared DB data (11/12/2026, lead; merged into `develop` 11/12/2026: branch `chore/vitest-full-data` (`9c9df9b`, `98939b9`), merge commit `8c524df`, pushed; on `develop` `npm test` 429/429 old + 124/124 Vitest pass with both local DBs running):** `node scripts/dev-local-db.js --full` starts a second throw-away local PostgreSQL on **port 55433** with the full sample data: schema v0.3 + small seed, then the tables seed-full keeps are set from `server/scripts/seed-full/kept-shared.json` (roles, grade levels, event categories, period times, system/school settings, 97 moderation rules, 63 school events, 4 school years – a READ-ONLY export of the shared DB by the new `scripts/seed-full/export-kept.js`), then `seed-full/backup.js` + `run.js --confirm` run in child processes whose DB_* point at 127.0.0.1:55433 (hard guard; uploads go to a temp folder). Default mode (55432, small seed) unchanged for the old `node:test` files. `tests/helpers/localDb.js` now uses 55433 and skips unless `sa.huynq` exists. Compared with the shared DB (read only, 11/12): the 1444 seed-full users, teachers, parents, semesters, 10A1 teaching assignments and system settings are identical; the shared DB also holds team test data added after the 30/11 seed (63 imported students, school year 2028-2029, class 10D2 deleted, subject CDTOAN, a few transfers/drops, 10A1 students already enrolled in 11A1 of 2027-2028), which the tests do not rely on. Quoc's 124 R5.1 specs rewritten on seed-full accounts (sa.huynq, sm.binhnv, tientdhs000421, lydths000430, ducnkhs000426, vuhtgv000015, vutngv000006, ph.minhnq, ph.trungtk1, ph.nampd, 10A1 teachers tudkgv000010 / dungpngv000005); signIn UTC008/009 follow the shared lock settings (3 attempts, 4 minutes). 124/124 pass on 11/12; the Excel draft's Pre-conditions / Input / Expected and Round 1 (11/12/2026) updated. Guide section 3 and 7 (data rule), new section 11 (step-by-step conversion of an old small-seed test: mapping table small seed → seed-full, SQL, AI-agent prompt) and CLAUDE.md updated: members switch to seed-full accounts when they move their old tests. New read-only `scripts/seed-full/check-accounts.js <usernames>` compares accounts on the shared DB with the local full data. The small seed stays until every old `node:test` file is moved (18 old files still use it via `src/testing/localDb.js`).
 - **Unit tests move to Vitest (10/12/2026, lead; step 1 merged into `develop` 10/12/2026 by the lead: branch `chore/vitest-setup` (`096c5b4`, `e279c14`), merge commit `2c5622f`, pushed; on `develop` `npm test` 429/429 old + 124/124 Vitest pass):** rules and plan in `docs/testing-guide.md`. Tool: Vitest 4.1.12 + `@vitest/ui` + `@vitest/coverage-v8` 4.1.12 + `vite` 7.3.8 (exact versions, devDependencies, MIT; Node >= 20.19 in `engines`). `server/.npmrc` sets `legacy-peer-deps=true` (without it npm 10.9 crashes with "reading 'edgesOut'" on the optional peers of Vite). New tests live in `server/tests/unit/<same path as src>/*.spec.js`, helper `server/tests/helpers/localDb.js`, alias `@src`, files run one after the other (one local DB). `npm test` = `node --test` (the 30 old files in `src/`, 429 tests) then `vitest run`; also `test:unit`, `test:legacy`, `test:watch`, `test:ui`, `test:coverage`, `test:report` (junit.xml). Quoc's 7 R5.1 files (124 cases) are the reference specs. Checked 10/12 on the local DB: 429/429 + 124/124 pass; with the DB stopped 48 pass and 76 skip; junit and coverage reports written (`server/coverage/`, `server/test-results/` git-ignored). README and CLAUDE.md point to the guide. **Owed after the merge:** each owner moves their own old `node:test` files to `tests/unit/` (same name, `.spec.js`, same cases) and deletes the old ones (list per owner in guide section 10); then `npm test` becomes Vitest only. Note: `npm install` removes the `--no-save` `embedded-postgres`; run `npm install --no-save embedded-postgres@17.2.0-beta.15` again.
@@ -1018,10 +1033,7 @@ reactions, attachments) is merged into one place after both are on `develop`.
     group cannot be hidden. **DB: `patch_v0.3_conversation_hidden.sql` (`group_members.hidden_at TIMESTAMPTZ NULL`)
     – run on the shared DB 20/11 by Khanh;** read-only check 21/11: column there, **55 tables**. Schema file updated,
     so `scripts/dev-local-db.js` gets the column.
-  - **Follow-up owed (Khanh):** the small seed still creates "Khối A–D" with no grade
-    (`educonnect_seed_small_v0.3.sql`, from `npm run seed:generate:small`), so a fresh local DB has every-grade types
-    the new SCR-70 cannot show; the seed generator should give each type a grade (or `dev-local-db.js` should apply
-    the split patch).
+  - Follow-up on the small seed ("Khối A–D" with no grade): dropped, the small seed was deleted on 15/12/2026.
   - Not yet clicked through in a browser on `develop`. Still not merged: `feature/fe-08-school-feed` `baaa3a5` (see
     below).
 

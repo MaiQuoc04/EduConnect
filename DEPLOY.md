@@ -468,7 +468,7 @@ Những thứ này chỉ có ý nghĩa khi thử ở production, không phải �
 - [ ] **Email**: chạy quên mật khẩu, kiểm hộp thư thật nhận được OTP.
 - [ ] Mở thẳng một URL sâu (mục 4).
 - [ ] **Đổi mật khẩu mọi tài khoản seed.** Seed dùng chung một mật khẩu, đã ghi trong
-      `database/educonnect_seed_small_v0.3.sql` và file đó nằm trong git.
+      `server/scripts/seed-full/build.js` và file đó nằm trong git.
 
 ---
 
