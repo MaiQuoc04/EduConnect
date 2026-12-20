@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createRule, deleteRule, listRules, testRules, updateRule } from '../../api/moderation.js';
+import { createRule, deleteRule, listRules, previewRule, testRules, updateRule } from '../../api/moderation.js';
 import Icon from '../../components/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { errorText } from '../../messages.js';
@@ -14,7 +14,7 @@ import { LIVE, useLiveVersion } from '../../hooks/useLiveVersion.js';
 // sentence would match, without writing anything.
 
 const MATCH_TEXT = { WORD: 'Từ', PHRASE: 'Cụm từ' };
-const EMPTY_RULE = { pattern: '', matchType: 'WORD', accentInsensitive: false, category: 'INAPPROPRIATE_LANGUAGE', isActive: true };
+const EMPTY_RULE = { pattern: '', accentInsensitive: false, category: 'INAPPROPRIATE_LANGUAGE', isActive: true };
 
 export default function RulesTab({ filters, onFilters }) {
   const toast = useToast();
@@ -190,21 +190,54 @@ function TestSentence() {
   );
 }
 
+/** The tokens after normalisation ("đ.m" -> "đm", "v4i" -> "vai"), not the text as typed. */
+function PatternPreview({ tokens }) {
+  if (!tokens.length) return <span className="field-help">Nội dung này không tạo được từ nào.</span>;
+  const quoted = tokens.map((t) => `"${t}"`).join(' + ');
+  return tokens.length === 1 ? (
+    <span className="field-help">Sẽ khớp như {MATCH_TEXT.WORD}: {quoted} - khớp đúng một từ nguyên vẹn.</span>
+  ) : (
+    <span className="field-help">Sẽ khớp như {MATCH_TEXT.PHRASE}: {quoted} - các từ liền nhau, đúng thứ tự.</span>
+  );
+}
+
 function RuleDialog({ rule, onClose, onSaved }) {
   const isNew = !rule.ruleId;
   const [form, setForm] = useState({
     pattern: rule.pattern,
-    matchType: rule.matchType,
     accentInsensitive: rule.accentInsensitive,
     category: rule.category,
     isActive: rule.isActive,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null); // { pattern, tokens, matchType } from the server, null = nothing to show
   const set = (patch) => {
     setForm((f) => ({ ...f, ...patch }));
     setError('');
   };
+
+  // How the server will normalise the pattern (and so whether it matches as a word or a phrase), 300 ms after typing
+  // stops. A failed preview shows nothing and never blocks saving.
+  useEffect(() => {
+    const pattern = form.pattern;
+    if (!pattern.trim()) {
+      setPreview(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      previewRule(pattern, { signal: controller.signal })
+        .then((data) => setPreview({ pattern, tokens: data.tokens ?? [], matchType: data.matchType }))
+        .catch(() => {
+          if (!controller.signal.aborted) setPreview(null);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.pattern]);
 
   async function save() {
     setBusy(true);
@@ -243,13 +276,7 @@ function RuleDialog({ rule, onClose, onSaved }) {
         <label htmlFor="mod-rule-pattern" className="field-label">Từ hoặc cụm từ</label>
         <input id="mod-rule-pattern" className="input" value={form.pattern} maxLength={100} onChange={(e) => set({ pattern: e.target.value })} autoFocus />
         <span className="field-help">Chữ thường, giữ dấu như người ta gõ. Tên vùng miền đứng riêng không dùng được làm quy tắc.</span>
-      </div>
-      <div className="field">
-        <label htmlFor="mod-rule-match" className="field-label">Kiểu khớp</label>
-        <select id="mod-rule-match" className="input" value={form.matchType} onChange={(e) => set({ matchType: e.target.value })}>
-          <option value="WORD">Từ: khớp đúng một từ nguyên vẹn</option>
-          <option value="PHRASE">Cụm từ: các từ liền nhau, đúng thứ tự</option>
-        </select>
+        {form.pattern.trim() && preview?.pattern === form.pattern && <PatternPreview tokens={preview.tokens} />}
       </div>
       <div className="field">
         <label htmlFor="mod-rule-category" className="field-label">Loại vi phạm</label>
