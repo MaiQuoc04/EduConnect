@@ -4,16 +4,21 @@ import Icon from '../../components/Icon.jsx';
 // Small modal dialog (FE-13). Closes with Escape or the close button; focus moves into the dialog.
 export default function Dialog({ title, icon, tone = 'ink', onClose, children, footer }) {
   const ref = useRef(null);
+  // Callers pass a new onClose on every render: keep the latest one here so the focus below runs only on open.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     const previous = document.activeElement;
     ref.current?.querySelector('input, textarea, button.btn-primary, button.btn-danger-solid')?.focus();
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const onKey = (e) => e.key === 'Escape' && closeRef.current?.();
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
