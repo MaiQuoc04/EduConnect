@@ -162,3 +162,8 @@ export async function deleteRule(req, res) {
 export async function testRules(req, res) {
   res.json(await rules.testRules(req.user, jsonBody(req, ['text'])));
 }
+
+// POST /moderation/rules/preview { pattern }
+export async function previewRule(req, res) {
+  res.json(await rules.previewRule(req.user, jsonBody(req, ['pattern'])));
+}

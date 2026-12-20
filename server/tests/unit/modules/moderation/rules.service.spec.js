@@ -1,5 +1,6 @@
 // Report 5.1, sheet "moderation" (FE-08, AnhNT): createRule() / updateRule() UTC026..UTC032 and testRules()
-// UTC033..UTC036 – rules.service.js. Tab "Quy tắc", moderation phase 6, business-rules §17. Needs the local test
+// UTC033..UTC036 – rules.service.js; matchType derived from the pattern (createRule / updateRule) UTC041..UTC045 and
+// previewRule() UTC046..UTC047 (20/12/2026: the client no longer sends matchType). Tab "Quy tắc", moderation phase 6, business-rules §17. Needs the local test
 // database with the full sample data (node scripts/dev-local-db.js --full); every test is rolled back.
 // Converted from src/modules/moderation/rules.service.test.js (node:test, small seed) on 11/12/2026: same 11 cases,
 // same expected results (docs/testing-guide.md, sections 5-7, 10 and 11).
@@ -26,7 +27,7 @@ import { actorOf, lastLog, rollbackEachTest, skipReason, value } from '../../../
 
 // students.service.js first: avoids the import cycle of utils/moderationNotify.js (see moderation.service.spec.js).
 await import('@src/modules/students/students.service.js');
-const { createRule, updateRule, testRules } = await import('@src/modules/moderation/rules.service.js');
+const { createRule, updateRule, testRules, previewRule } = await import('@src/modules/moderation/rules.service.js');
 const { getModeration, refreshModerationRules } = await import('@src/utils/moderationRules.js');
 const { checkContent } = await import('@src/utils/moderation.js');
 const { pool } = await import('@src/config/db.js');
@@ -65,7 +66,7 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
       expect(await liveRules('đồ ngốc')).toBe(0);
 
       const rule = await createRule(manager, {
-        pattern: '  Đồ   NGỐC  ', matchType: 'PHRASE', category: 'INAPPROPRIATE_LANGUAGE',
+        pattern: '  Đồ   NGỐC  ', category: 'INAPPROPRIATE_LANGUAGE',
       });
 
       const row = await ruleRow(rule.ruleId);
@@ -99,7 +100,7 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
       await insertRule('đồ ngốc');
       const before = { rules: await countOf('moderation_rules'), logs: await ruleLogs() };
 
-      await expect(createRule(manager, { pattern: 'Đồ ngốc', matchType: 'PHRASE', category: 'INAPPROPRIATE_LANGUAGE' }))
+      await expect(createRule(manager, { pattern: 'Đồ ngốc', category: 'INAPPROPRIATE_LANGUAGE' }))
         .rejects.toMatchObject({ status: 409, code: 'MSG_RULE_DUPLICATE' });
 
       expect({ rules: await countOf('moderation_rules'), logs: await ruleLogs() }).toEqual(before);
@@ -109,7 +110,7 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
     test('UTC028 a bare region name', async () => {
       const before = { rules: await countOf('moderation_rules'), logs: await ruleLogs() };
 
-      const err = await createRule(manager, { pattern: 'Nam Kỳ', matchType: 'WORD', category: 'DISCRIMINATION' })
+      const err = await createRule(manager, { pattern: 'Nam Kỳ', category: 'DISCRIMINATION' })
         .then(() => null, (e) => e);
       expect(err).toMatchObject({ status: 400, code: 'MSG_RULE_REGION_NAME' });
       expect(err.details).toEqual({ field: 'pattern' });
@@ -120,7 +121,7 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
     test('UTC029 accent-free matching on a pattern shorter than 3 letters', async () => {
       const before = { rules: await countOf('moderation_rules'), logs: await ruleLogs() };
 
-      const err = await createRule(manager, { pattern: 'ck', matchType: 'WORD', category: 'HARASSMENT', accentInsensitive: true })
+      const err = await createRule(manager, { pattern: 'ck', category: 'HARASSMENT', accentInsensitive: true })
         .then(() => null, (e) => e);
       expect(err).toMatchObject({ status: 400, code: 'MSG_RULE_TOO_SHORT' });
       expect(err.details).toEqual({ field: 'accentInsensitive' });
@@ -130,7 +131,7 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
 
     test('UTC030 a pattern of spaces only', async () => {
       const before = { rules: await countOf('moderation_rules'), logs: await ruleLogs() };
-      const body = { pattern: '   ', matchType: 'WORD', category: 'VIOLENCE' };
+      const body = { pattern: '   ', category: 'VIOLENCE' };
 
       const err = await createRule(manager, body).then(() => null, (e) => e);
       expect(err).toMatchObject({ status: 400, code: 'MSG_REQUIRED', message: 'Please enter a word or phrase.' });
@@ -179,6 +180,70 @@ describe.skipIf(skipReason)('moderation rules – rules.service.js', () => {
       });
       expect(await ruleLogs()).toBe(logs);
       expect(await hiddenNow('Bạn là kẻ xấu xa')).toBe(false); // the rules were not refreshed
+    });
+
+    // matchType is derived from the pattern (normalizeText gives 1 token -> WORD, more -> PHRASE), never sent.
+    // "ngu" and "ngu vãi" are soft-deleted in seed-full, so they can be added again.
+    test('UTC041 create "ngu" (one token) -> matchType WORD', async () => {
+      const rule = await createRule(manager, { pattern: 'ngu', category: 'INAPPROPRIATE_LANGUAGE' });
+
+      expect(rule).toMatchObject({ pattern: 'ngu', matchType: 'WORD' });
+      expect((await ruleRow(rule.ruleId)).matchType).toBe('WORD');
+    });
+
+    test('UTC042 create "ngu vãi" (two tokens) -> matchType PHRASE', async () => {
+      const rule = await createRule(manager, { pattern: 'ngu vãi', category: 'INAPPROPRIATE_LANGUAGE' });
+
+      expect(rule).toMatchObject({ pattern: 'ngu vãi', matchType: 'PHRASE' });
+      expect((await ruleRow(rule.ruleId)).matchType).toBe('PHRASE');
+    });
+
+    test('UTC043 create "đ.m" (glued into one token "đm") -> matchType WORD, pattern stored as typed', async () => {
+      const rule = await createRule(manager, { pattern: 'đ.m', category: 'INAPPROPRIATE_LANGUAGE' });
+
+      expect(rule).toMatchObject({ pattern: 'đ.m', matchType: 'WORD' });
+    });
+
+    test('UTC044 matchType in the body -> 400 MSG_INVALID_PARAM (matchType), nothing written', async () => {
+      const before = { rules: await countOf('moderation_rules'), logs: await ruleLogs() };
+
+      const err = await createRule(manager, { pattern: 'đồ ngốc', matchType: 'WORD', category: 'INAPPROPRIATE_LANGUAGE' })
+        .then(() => null, (e) => e);
+      expect(err).toMatchObject({ status: 400, code: 'MSG_INVALID_PARAM' });
+      expect(err.details).toEqual({ field: 'matchType' });
+
+      expect({ rules: await countOf('moderation_rules'), logs: await ruleLogs() }).toEqual(before);
+    });
+
+    test('UTC045 change the pattern from one word to a phrase -> matchType becomes PHRASE, in the log', async () => {
+      const ruleId = await insertRule('ngu', { matchType: 'WORD' });
+
+      const rule = await updateRule(manager, ruleId, { pattern: 'ngu vãi' });
+
+      expect(rule).toMatchObject({ pattern: 'ngu vãi', matchType: 'PHRASE' });
+      expect((await ruleRow(ruleId)).matchType).toBe('PHRASE');
+      expect(await lastLog('MODERATION_RULE_CHANGE')).toEqual({
+        user_id: manager.userId,
+        target_type: 'MODERATION_RULE',
+        detail: {
+          ruleId,
+          change: { op: 'UPDATE', pattern: { from: 'ngu', to: 'ngu vãi' }, matchType: { from: 'WORD', to: 'PHRASE' } },
+        },
+      });
+    });
+  });
+
+  describe('previewRule() – rules.service.js', () => {
+    test('UTC046 an empty pattern (still being typed) -> no tokens, no error', async () => {
+      expect(await previewRule(manager, { pattern: '' })).toEqual({
+        tokens: [], foldedTokens: [], matchType: 'PHRASE', isRegionName: false,
+      });
+    });
+
+    test('UTC047 "Ngu   VÃI" -> tokens ngu + vãi, matchType PHRASE', async () => {
+      expect(await previewRule(manager, { pattern: 'Ngu   VÃI' })).toEqual({
+        tokens: ['ngu', 'vãi'], foldedTokens: ['ngu', 'vai'], matchType: 'PHRASE', isRegionName: false,
+      });
     });
   });
 

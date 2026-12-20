@@ -10,7 +10,6 @@ import { refreshModerationRules } from '../../utils/moderationRules.js';
 // Every write is in force at once: the answer waits for the new copy of the rules (refreshModerationRules) and is
 // logged (MODERATION_RULE_CHANGE { ruleId, change }).
 
-export const MATCH_TYPES = Object.freeze(['WORD', 'PHRASE']);
 const MAX_PATTERN_LENGTH = 100; // moderation_rules.pattern VARCHAR(100)
 const MIN_FOLDED_LENGTH = 3; // accent-free matching on a shorter pattern hits ordinary words
 const MAX_TEST_LENGTH = 2000; // as a chat message / comment
@@ -60,12 +59,15 @@ export async function listRules(user, { from = null, to = null } = {}) {
  * The checked fields of a rule. pattern: NFC, lower case, trimmed, inner spaces collapsed, 1–100 characters, with at
  * least one letter; never a bare region name (400 MSG_RULE_REGION_NAME, the same check as build-seed.js);
  * accentInsensitive only when the accent-free form has at least 3 letters (400 MSG_RULE_TOO_SHORT). category: one of
- * the 5 categories of the rules; matchType: WORD | PHRASE; booleans must be booleans. `partial` (PATCH): only the
- * fields given are checked, against the current values for the cross-field rules.
+ * the 5 categories of the rules; booleans must be booleans. matchType is not taken from the client (sending it is a
+ * 400 MSG_INVALID_PARAM): it is derived from the pattern – WORD when normalizeText gives one token, PHRASE otherwise,
+ * the same split the matching itself uses (buildRuleIndex) – so the label always says how the rule matches. It is
+ * set whenever the pattern is, so a PATCH that changes the pattern changes it too, and a PATCH of other fields leaves
+ * it alone. `partial` (PATCH): only the fields given are checked, against the current values for the cross-field rules.
  */
 function parseRule(body, { partial = false, current = null } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid('body');
-  const allowed = ['pattern', 'matchType', 'accentInsensitive', 'category', 'isActive'];
+  const allowed = ['pattern', 'accentInsensitive', 'category', 'isActive'];
   const extra = Object.keys(body).find((key) => !allowed.includes(key));
   if (extra) throw invalid(extra);
   const out = {};
@@ -75,10 +77,7 @@ function parseRule(body, { partial = false, current = null } = {}) {
     if (!pattern) throw badRequest('MSG_REQUIRED', 'Please enter a word or phrase.', { field: 'pattern' });
     if ([...pattern].length > MAX_PATTERN_LENGTH || !normalizeText(pattern).tokens.length) throw invalid('pattern');
     out.pattern = pattern;
-  }
-  if (!partial || body.matchType !== undefined) {
-    if (!MATCH_TYPES.includes(body.matchType)) throw invalid('matchType');
-    out.matchType = body.matchType;
+    out.matchType = normalizeText(out.pattern).tokens.length === 1 ? 'WORD' : 'PHRASE';
   }
   if (!partial || body.category !== undefined) {
     if (!CATEGORIES.includes(body.category)) throw invalid('category');
@@ -191,6 +190,25 @@ export async function deleteRule(user, ruleId) {
   if (!rows.length) throw ruleNotFound();
   await afterWrite(user, ruleId, { op: 'DELETE', pattern: rows[0].pattern });
   return { ruleId, deleted: true };
+}
+
+/**
+ * POST /moderation/rules/preview { pattern } – shows the School Manager which tokens the pattern is split into, and so
+ * whether it matches as "Từ" (WORD) or "Cụm từ" (PHRASE). Reads no database, writes nothing. An empty pattern is not
+ * an error (still being typed): it gives no tokens.
+ */
+export async function previewRule(user, body) {
+  assertManager(user);
+  const raw = typeof body?.pattern === 'string' ? body.pattern : '';
+  const pattern = raw.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ');
+  if ([...pattern].length > MAX_PATTERN_LENGTH) throw invalid('pattern');
+  const { tokens, foldedTokens } = normalizeText(pattern);
+  return {
+    tokens,
+    foldedTokens,
+    matchType: tokens.length === 1 ? 'WORD' : 'PHRASE',
+    isRegionName: tokens.length ? isBareRegionName(pattern) : false,
+  };
 }
 
 /**

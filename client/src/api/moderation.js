@@ -36,6 +36,8 @@ export const createRule = async (rule) => (await api.post('/moderation/rules', r
 export const updateRule = async (id, changes) => (await api.patch(`/moderation/rules/${id}`, changes)).data;
 export const deleteRule = async (id) => (await api.delete(`/moderation/rules/${id}`)).data;
 export const testRules = async (text) => (await api.post('/moderation/rules/test', { text })).data;
+export const previewRule = async (pattern, { signal } = {}) =>
+  (await api.post('/moderation/rules/preview', { pattern }, { signal })).data;
 
 // --- message reports ---
 export const getReportSummary = () => get('/moderation/message-reports/summary');

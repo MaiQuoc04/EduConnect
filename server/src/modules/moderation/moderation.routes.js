@@ -29,6 +29,7 @@ router.get('/violations/:id/content', ...manager, ctrl.violationContent);
 router.post('/violations/:id/unhide', ...manager, ctrl.unhide);
 router.get('/rules', ...manager, ctrl.listRules);
 router.post('/rules/test', ...manager, ctrl.testRules);
+router.post('/rules/preview', ...manager, ctrl.previewRule);
 router.post('/rules', ...manager, ctrl.createRule);
 router.patch('/rules/:id', ...manager, ctrl.updateRule);
 router.delete('/rules/:id', ...manager, ctrl.deleteRule);
