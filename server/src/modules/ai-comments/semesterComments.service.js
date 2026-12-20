@@ -249,6 +249,9 @@ export async function saveComment(classIdParam, enrollmentIdParam, body, user) {
   const enrollmentId = parseId(enrollmentIdParam, 'MSG_STUDENT_NOT_FOUND', 'Student not found.');
   const content = readContent(body?.content);
   const approve = body?.approve === true;
+  // Writing by hand has the same condition as generating: every grade book of the semester finalized.
+  const { ready, notFinalized } = await classPayloads(ctx);
+  if (!ready) throw badRequest('MSG_BOOKS_NOT_FINALIZED', 'Every grade book of the semester must be finalized first.', { subjects: notFinalized });
 
   return withTransaction(async (client) => {
     const { rows: enr } = await client.query(

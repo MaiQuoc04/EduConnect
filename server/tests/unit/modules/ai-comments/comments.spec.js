@@ -410,6 +410,7 @@ describe.skipIf(skipReason)('ai-comments (local test database, fake AI)', () => 
         await teacher(who),
       );
     const TOO_LONG = { status: 400, code: 'MSG_COMMENT_TOO_LONG', message: 'The comment is too long.' };
+    beforeEach(() => booksReady());
 
     test('UTC027 vuhtgv000015 writes the 3 parts for tientdhs000421 (no comment yet) -> DRAFT, MANUAL, history EDITED', async () => {
       expect((await put(HOMEROOM)).status).toBe('DRAFT');
@@ -469,6 +470,12 @@ describe.skipIf(skipReason)('ai-comments (local test database, fake AI)', () => 
 
     test('UTC035 tudkgv000010 (not homeroom) -> 403 MSG_NOT_HOMEROOM', async () => {
       await expect(put(ENGLISH)).rejects.toMatchObject(NOT_HOMEROOM);
+    });
+
+    test('a book of the semester not finalized -> 400 MSG_BOOKS_NOT_FINALIZED, nothing saved', async () => {
+      await pool.query('DELETE FROM grade_locks WHERE class_id = $1 AND semester_id = $2', [await classId(), await semesterId()]);
+      await expect(put(HOMEROOM)).rejects.toMatchObject({ status: 400, code: 'MSG_BOOKS_NOT_FINALIZED' });
+      expect(await semesterRow()).toBeUndefined();
     });
   });
 

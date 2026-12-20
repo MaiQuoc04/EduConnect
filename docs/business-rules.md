@@ -1032,7 +1032,7 @@ Boundaries that are easy to get wrong:
   2. **Semester comment (UC-144, SCR-94 “Nhận xét học kỳ”):** one comment per student (enrollment) × semester
      (`student_semester_comments`) in three parts – strengths, points to improve, advice – each at most 400
      characters, at least one filled. Only the **current homeroom teacher** of the class writes, generates and sends
-     (`MSG_NOT_HOMEROOM`); the School Manager reads every class. Generating needs **every grade book of the
+     (`MSG_NOT_HOMEROOM`); the School Manager reads every class. Generating and writing or editing by hand need **every grade book of the
      semester finalized** (`MSG_BOOKS_NOT_FINALIZED`), so the comment states the results the family sees. It runs in
      the background for the class (`ai_comment_jobs`, one running job per class × semester – `MSG_AI_JOB_RUNNING`, no
      limit on how many times a day (lead, 19/12/2026); progress over Socket.io). Statuses `DRAFT` → `PUBLISHED`: there is

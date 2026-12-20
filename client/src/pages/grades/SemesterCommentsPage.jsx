@@ -277,7 +277,7 @@ export default function SemesterCommentsPage() {
         </label>
         {data?.canEdit && (
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => generate()} disabled={!data.ready || generating || busy || !missing}>
+            <button type="button" className="btn btn-primary" onClick={() => generate()} disabled={!data.ready || generating || busy || !missing || Boolean(editing)} title={editing ? 'Đang viết một nhận xét: bấm Lưu hoặc Huỷ trước' : ''}>
               <Icon name="auto_awesome" size="sm" /> Soạn nhận xét cho {missing} học sinh chưa có
             </button>
           </div>
@@ -298,7 +298,7 @@ export default function SemesterCommentsPage() {
             <div className="notice amber" style={{ marginBottom: 12 }}>
               <Icon name="lock_open" />
               <p>
-                Còn {data.notFinalized.length} môn chưa chốt điểm học kỳ này: {data.notFinalized.join(', ')}. Nhận xét chỉ soạn được
+                Còn {data.notFinalized.length} môn chưa chốt điểm học kỳ này: {data.notFinalized.join(', ')}. Nhận xét chỉ soạn và viết được
                 khi mọi môn đã chốt điểm, để nội dung khớp với kết quả phụ huynh nhìn thấy.
               </p>
             </div>
@@ -387,7 +387,7 @@ export default function SemesterCommentsPage() {
                       <div className="actions">
                         {c?.content ? (
                           <>
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY, ...c.content } })}>
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY, ...c.content } })} disabled={!data.ready} title={data.ready ? '' : 'Cần chốt điểm mọi môn trước khi sửa'}>
                               <Icon name="edit" size="sm" /> Sửa
                             </button>
                             {c.status !== 'PUBLISHED' && item.hasData && (
@@ -410,7 +410,7 @@ export default function SemesterCommentsPage() {
                                 <Icon name="auto_awesome" size="sm" /> Soạn bằng AI
                               </button>
                             )}
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY } })}>
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing({ enrollmentId: item.enrollmentId, content: { ...EMPTY } })} disabled={!data.ready} title={data.ready ? '' : 'Cần chốt điểm mọi môn trước khi viết'}>
                               <Icon name="edit" size="sm" /> Tự viết
                             </button>
                           </>

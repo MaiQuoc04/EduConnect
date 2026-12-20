@@ -481,7 +481,7 @@ const ERROR_MESSAGES = {
   MSG_GRADES_FINALIZED: 'Sổ điểm đã chốt. Hãy đề nghị quản lý nhà trường mở khoá.',
   MSG_GRADES_NOT_FINALIZED: 'Sổ điểm này chưa được chốt.',
   // AI-assisted comments proposal (08/12/2026)
-  MSG_BOOKS_NOT_FINALIZED: 'Còn sổ điểm của học kỳ chưa chốt. Nhận xét chỉ soạn được khi mọi môn đã chốt điểm.',
+  MSG_BOOKS_NOT_FINALIZED: 'Còn sổ điểm của học kỳ chưa chốt. Nhận xét chỉ soạn và viết được khi mọi môn đã chốt điểm.',
   MSG_AI_JOB_RUNNING: 'Đang soạn nhận xét cho lớp này. Vui lòng chờ xong rồi thử lại.',
   MSG_AI_RATE_LIMITED: 'Đã dùng hết lượt soạn gợi ý trong khoảng thời gian này. Vui lòng thử lại sau.',
   MSG_AI_SCORES_INCOMPLETE: 'Học sinh chưa đủ điểm của học kỳ nên chưa gợi ý được.',
